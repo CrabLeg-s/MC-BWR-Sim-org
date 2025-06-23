@@ -340,18 +340,62 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(60, 10, "SCRAM BYPASS", true, 3)
 end
 
-function printmfd() -- Manages the small side monitor - error messages and checklists
-    term.setBackgroundColor(colours.black)
-    local w, h = mon2.getSize()
-    local files = fs.list("checklists")
-    for i = 1, #files do
-        local file_chars = string.len((files[i]):gsub(".txt", ""))
-        term.setCursorPos(w/2 - file_chars/2, i+2)
-        term.write((files[i]):gsub(".txt", ""))
+local mfdmenu = "checklists"
+function mfdLoop() -- Manages the small side monitor - error messages and checklists
+    mon2w, mon2h = mon2.getSize()
+    local function printTopBar()
+        term.clear()
+        paintutils.drawFilledBox(1, 1, mon2w, 1, colours.grey)
+        term.setCursorPos(1, 1)
+        term.write(" CHECKLISTS | ANNUNCIATOR       TTK")
+        term.setBackgroundColor(colours.black)
     end
-    paintutils.drawFilledBox(1, 1, w, 1, colours.grey)
-    term.setCursorPos(1, 1)
-    term.write(" CHECKLISTS | ANNUNCIATOR       TTK")
+
+    local function checklistMenu()
+        printTopBar()
+        local files = fs.list("checklists")
+        for i = 1, #files do
+            file_chars = string.len((files[i]):gsub(".txt", ""))
+            term.setCursorPos(mon2w/2 - file_chars/2, i+2)
+            term.write((files[i]):gsub(".txt", ""))
+        end
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        if y == 1 and x > 14 and x < 26 then -- top checklists / annunciators selector menu
+            mfdmenu = "annunciators"
+        elseif y > 2 and y < #files + 3 and x > mon2w/2 - file_chars/2 and x < mon2w/2 + file_chars*2 then
+            for i = 1, #files do
+                if i == y - 2 then
+                    term.redirect(mon2)
+                    printTopBar()
+                    checklistFile = fs.open("checklists/"..files[i], "r")
+                    checklistFileContents = checklistFile.readAll()
+                    term.setCursorPos(1, 3)
+                    write(checklistFileContents)
+                    checklistFile.close()
+                    local event, side, x, y = os.pullEvent("monitor_touch")
+                end
+            end
+        end
+    end
+
+    local function mfdAnnunciators()
+        printTopBar()
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        if y == 1 and x > 1 and x < 12 then -- top checklists / annunciators selector menu
+            mfdmenu = "checklists"
+        end
+    end
+
+    while true do
+        term.redirect(mon2)
+        printTopBar()
+
+        if mfdmenu == "checklists" then
+            checklistMenu()
+        elseif mfdmenu == "annunciators" then
+            mfdAnnunciators()
+        end
+    end
 end
 
 vertical_pos = 1
@@ -363,8 +407,6 @@ function printLoop() -- Main print/update loop
         levelDisplay()
         resolutionSelector()
         printAnnunciators()
-        term.redirect(mon2)
-        printmfd()
         sleep(2)
     end
 end
@@ -413,5 +455,5 @@ function interactLoop() -- Button interactions
 end
 
 while true do
-    parallel.waitForAny(printLoop, interactLoop)
+    parallel.waitForAny(printLoop, interactLoop, mfdLoop)
 end 
