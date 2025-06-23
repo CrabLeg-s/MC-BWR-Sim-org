@@ -1,0 +1,381 @@
+-- FUEL RODS MONITOR --
+
+-- Peripheral setup
+mon1 = peripheral.wrap("top")
+mon2 = peripheral.wrap("right")
+mon3 = peripheral.wrap("monitor_0")
+
+mon3.setBackgroundColor(colours.black)
+mon3.setTextScale(0.5)
+mon3.clear()
+
+mon1.setTextScale(0.5)
+mon1.setBackgroundColor(colors.black)
+mon2.setTextScale(0.5)
+mon2.setBackgroundColor(colors.black)
+
+mon1.clear()
+mon2.clear()
+
+pc_term = term.redirect(mon1)
+
+radial_rods_names = {
+       "2x1", "3x1", "4x1",
+"1x2", "2x2", "3x2", "4x2", "5x2",
+"1x3", "2x3", "3x3", "4x3", "5x3",
+"1x4", "2x4", "3x4", "4x4", "5x4",
+       "2x5", "3x5", "4x5"
+}
+
+local positions = {
+    {13, 3},  {18, 3}, {23, 3},
+    {8, 7},   {13, 7}, {18, 7}, {23, 7}, {28, 7},
+    {8, 11},  {13, 11}, {18, 11}, {23, 11}, {28, 11},
+    {8, 15},  {13, 15}, {18, 15}, {23, 15}, {28, 15},
+    {13, 19}, {18, 19}, {23, 19},
+}
+
+local rods_temps = {
+    {
+        1510, 1240, 1230,
+        1300, 1570, 1230, 1380, 1500,
+        1600, 1390, 1270, 1490, 1320,
+        1350, 1270, 1510, 1480, 1570,
+        1320, 1360, 1530
+    },
+    {
+        1270, 1470, 1300,
+        1490, 1240, 1350, 1290, 1530,
+        1360, 1570, 1240, 1450, 1320,
+        1500, 1560, 1250, 1300, 1330,
+        1490, 1420, 1310
+    },
+    {
+        1490, 1540, 1410,
+        1580, 1300, 1420, 1600, 1380,
+        1470, 1260, 1310, 1360, 1500,
+        1220, 1590, 1400, 1550, 1260,
+        1440, 1570, 1350
+    },
+    {
+        1290, 1470, 1440,
+        1300, 1380, 1310, 1490, 1280,
+        1240, 1430, 1260, 1480, 1220,
+        1550, 1500, 1270, 1460, 1320,
+        1520, 1530, 1370
+    },
+    {
+        1230, 1360, 1390,
+        1250, 1280, 1490, 1310, 1580,
+        1500, 1370, 1570, 1240, 1340,
+        1420, 1530, 1330, 1590, 1400,
+        1220, 1470, 1350
+    }
+}
+
+
+-- color setup
+local colors = {
+    0x0000FF, 0x5555FF, 0xAAAAFF, 0xD7D7FF, 0xFFD7D7, 0xFFAAAA, 0xFF5555, 0xFF0000,
+}
+
+local replacedColors = {
+    colours.orange, colours.magenta, colours.lightBlue, colours.yellow, colours.lime, colours.pink, colours.cyan, colours.purple
+}
+
+for i = 1, 8 do
+    term.setPaletteColor(replacedColors[i], colors[i])
+end
+
+mon3.setPaletteColor(colours.brown, 0x3D1C1C)
+mon3.setPaletteColor(colours.green, 0x3D3D1C)
+mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
+
+
+temp_tolerance = 50 -- value in ˚C - temperature differential resolution, essentially
+
+function getAverageTemp(vertical_pos)
+    local tempSum = 0
+    for i = 1, 21 do
+        tempSum = tempSum + rods_temps[vertical_pos][i]
+    end
+    return tempSum / 21
+end
+
+function levelDisplay()
+    -- Draw the box
+    term.setCursorPos(2, 2)
+    term.setBackgroundColor(colours.grey)
+    term.setTextColor(colours.black)
+    term.write("\x95")
+    for i = 3, 21 do
+        term.setCursorPos(2, i)
+        term.write("\x95")
+    end
+    term.setCursorPos(2, 21)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.grey)
+    term.write("\x8A\x8F\x8F\x8F\x85")
+    term.setCursorPos(6, 2)
+    term.write("\x95")
+    for i = 3, 20 do
+        term.setCursorPos(6, i)
+        term.write("\x95")
+    end
+
+    -- Level text on top
+    term.setCursorPos(3, 2)
+    term.setBackgroundColor(colours.grey)
+    term.setTextColor(colours.white)
+    term.write("LVL")
+    term.setTextColor(colours.black)
+
+
+    -- Get vertical slices average temperatures
+    local vslices = {getAverageTemp(1), getAverageTemp(2), getAverageTemp(3), getAverageTemp(4), getAverageTemp(5)}
+    -- Calculate average temperature of vertical slices
+    local vslice_avg = (vslices[1] + vslices[2] + vslices[3] + vslices[4] + vslices[5])/5
+
+    -- Draw axial temperature gradient
+    for i = 1, 5 do
+        local temp_difference = math.max(1, math.min(8, math.floor(((vslices[i] - vslice_avg + (temp_tolerance/2))/temp_tolerance)*8)+1))
+        local colour = replacedColors[temp_difference]
+        paintutils.drawFilledBox(3, (i*3), 5, (i*3)+2, colour)
+        term.setCursorPos(4, (i*3)+1)
+        term.write(string.format("%d", i))
+    end
+
+    -- Draw the "selected vertical slice" display on the bottom
+    local color = term.getBackgroundColor()
+    term.setTextColor(color)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(3, 18)
+    term.write("\x83\x83\x83")
+    -- This ensures the top bit above the "SEL" text is the same colour as the lowest part of the gradient
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.white)
+    term.setCursorPos(3, 19)
+    term.write("SEL")
+    term.setCursorPos(3, 20)
+    term.write(" "..string.format("%d", vertical_pos).." ")
+    term.setTextColor(colours.black)
+end
+
+function resolutionSelector()
+    term.setCursorPos(14, 23)
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.black)
+    term.write("RES:       ")
+    term.setCursorPos(19, 23)
+    term.write(string.format("%d", temp_tolerance))
+    term.setCursorPos(23, 23)
+    term.setBackgroundColor(colours.grey)
+    term.write(" + ")
+    term.setCursorPos(10, 23)
+    term.write(" - ")
+end
+
+function printTempDisplay(vertical_slice)
+    local average_temp = getAverageTemp(vertical_pos)
+    local function drawBorder(pos1, pos2)
+        term.setCursorPos(pos1-1, pos2-1)
+        term.setBackgroundColor(colours.grey)
+        term.setTextColor(colours.black)
+        term.write("\x97\x83\x83\x83")
+        term.setCursorPos(pos1-1, pos2)
+        term.write("\x95")
+        term.setCursorPos(pos1-1, pos2+1)
+        term.write("\x95")
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.grey)
+        term.setCursorPos(pos1+3, pos2-1)
+        term.write("\x94")
+        term.setCursorPos(pos1+3, pos2)
+        term.write("\x95")
+        term.setCursorPos(pos1+3, pos2+1)
+        term.write("\x95")
+        term.setCursorPos(pos1-1, pos2+2)
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.grey)
+        term.write("\x8A\x8F\x8F\x8F\x85")
+    end
+
+    for i, pos in ipairs(positions) do
+
+        -- Pallete Colour YELLOW COLOUR GETS CHANGED !
+        local temp_difference = math.max(1, math.min(8, math.floor(((rods_temps[vertical_slice][i] - average_temp + (temp_tolerance/2))/temp_tolerance)*8)+1))
+        
+        local colour = replacedColors[temp_difference]
+
+        drawBorder(pos[1], pos[2])
+
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colour)
+    
+        -- Write rod position
+        term.setCursorPos(pos[1], pos[2])
+        term.write(radial_rods_names[i])
+    
+        -- Write temperature (temperature in 10s ˚C)
+        term.setCursorPos(pos[1], pos[2] + 1)
+        term.write(string.format("%d", (rods_temps[vertical_slice][i] / 10)))
+    end
+    drawBorder(8, 19)
+    paintutils.drawFilledBox(8, 19, 10, 20, colours.lightGrey)
+    term.setCursorPos(8, 19)
+    term.setTextColor(colours.white)
+    term.write("_\x18_")
+    term.setCursorPos(9, 20)
+    term.write("\x19")
+end
+
+function printControlRodDisplay()
+    local function drawBorder(pos1, pos2)
+        term.setCursorPos(pos1-1, pos2-1)
+        term.setBackgroundColor(colours.grey)
+        term.setTextColor(colours.black)
+        term.write("\x97\x83\x83\x83")
+        term.setCursorPos(pos1-1, pos2)
+        term.write("\x95")
+        term.setCursorPos(pos1-1, pos2+1)
+        term.write("\x95")
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.grey)
+        term.setCursorPos(pos1+3, pos2-1)
+        term.write("\x94")
+        term.setCursorPos(pos1+3, pos2)
+        term.write("\x95")
+        term.setCursorPos(pos1+3, pos2+1)
+        term.write("\x95")
+        term.setCursorPos(pos1-1, pos2+2)
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.grey)
+        term.write("\x8A\x8F\x8F\x8F\x85")
+    end
+    for i, pos in ipairs(positions) do
+        drawBorder(pos[1]+28, pos[2])
+
+        -- Write rod position
+        term.setTextColor(colours.white)
+        term.setBackgroundColor(colours.grey)
+        term.setCursorPos(pos[1]+28, pos[2])
+        term.write(radial_rods_names[i])
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(pos[1]+28, pos[2]+1)
+        term.write("100") -- replace with rod position, red if withdrawn, green if fully inserted
+    end
+    drawBorder(36, 19)
+    term.setCursorPos(36, 19)
+    term.setBackgroundColor(colours.grey)
+    term.setTextColor(colours.white)
+    term.write("AVG")
+    term.setCursorPos(36, 20)
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.black)
+    term.write("100")
+end
+
+vertical_pos = 1
+function printLoop()
+    while true do
+        printControlRodDisplay()
+        printTempDisplay(vertical_pos)
+        levelDisplay()
+        resolutionSelector()
+        printAnnunciators()
+        sleep(2)
+    end
+end
+
+function interactLoop()
+    while true do
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        local function checkTouched(pos1, pos2, pos3, pos4, x, y)
+            if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
+                return true
+            else
+            return false
+            end
+        end
+    
+        if checkTouched(23, 23, 25, 23, x, y) then -- Increase resolution
+            temp_tolerance = math.min(200, temp_tolerance + 10)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+            resolutionSelector()
+        end
+        if checkTouched(10, 23, 12, 23, x, y) then -- Decrease resolution
+            temp_tolerance = math.max(10, temp_tolerance - 10)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+            resolutionSelector()
+        end
+
+        if checkTouched(8, 20, 10, 20, x, y) then -- Increase vertical slice
+            vertical_pos = math.min(5, vertical_pos + 1)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+        end
+        if checkTouched(8, 19, 10, 19, x, y) then -- Decrease vertical slice
+            vertical_pos = math.max(1, vertical_pos - 1)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+        end
+    end
+end
+
+local annunciatorLevels = {
+    {
+        colours.red, colours.brown -- level 1
+    },
+    {
+        colours.yellow, colours.green -- level 2
+    },
+    {
+        colours.blue, colours.lightBlue -- level 3
+    }
+}
+
+function printAnnunciators()
+    local function annunciator(x, y, name, state, level) -- level = 1, red, warning - 2, yellow, minor caution - 3, blue
+        if state then -- set color
+            mon3.setBackgroundColor(annunciatorLevels[level][1])
+        else
+            mon3.setBackgroundColor(annunciatorLevels[level][2])
+        end
+        mon3.setTextColor(colours.white)
+
+        local nameLength = math.floor(string.len(name))
+
+        -- write the name (1st line)
+        mon3.setCursorPos(x, y)
+        mon3.write("                  ")
+        mon3.setCursorPos(x + 9 - (nameLength/2), y)
+        mon3.write(name)
+
+        -- switch color and write the bottom border part (2nd line)
+        mon3.setTextColor(mon3.getBackgroundColor())
+        mon3.setBackgroundColor(colours.black)
+        mon3.setCursorPos(x, y+1)
+        mon3.write("\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F")
+    end
+
+    -- annunciators:
+    annunciator(2, 6, "LOW PERIOD", false, 1)
+    annunciator(2, 8, "HIGH THERMAL POWER", false, 1)
+    annunciator(2, 10, "LOW THERMAL POWER", false, 2)
+    annunciator(21, 6, "TEMP IMBALANCE", true, 1)
+    annunciator(21, 8, "HALF TRIP", false, 1)
+    annunciator(21, 10, "REACTOR TRIP", true, 1)
+    annunciator(41, 6, "HIGH WATER LVL", false, 1)
+    annunciator(41, 8, "LOW WATER LEVEL", true, 1)
+    annunciator(41, 10, "EXPOSED RODS", true, 1)
+    annunciator(60, 6, "HIGH RPV PRESSURE", false, 1)
+    annunciator(60, 8, "LOW RPV PRESSURE", true, 1)
+    annunciator(60, 10, "SCRAM BYPASS", true, 3)
+end
+
+while true do
+    parallel.waitForAny(printLoop, interactLoop)
+end 
