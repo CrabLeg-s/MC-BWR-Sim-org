@@ -7,19 +7,18 @@ mon3 = peripheral.wrap("monitor_0")
 
 mon3.setBackgroundColor(colours.black)
 mon3.setTextScale(0.5)
-mon3.clear()
-
-mon1.setTextScale(0.5)
 mon1.setBackgroundColor(colors.black)
-mon2.setTextScale(0.5)
+mon1.setTextScale(0.5)
 mon2.setBackgroundColor(colors.black)
+mon2.setTextScale(0.5)
 
 mon1.clear()
 mon2.clear()
+mon3.clear()
 
 pc_term = term.redirect(mon1)
 
-radial_rods_names = {
+local radial_rods_names = {
        "2x1", "3x1", "4x1",
 "1x2", "2x2", "3x2", "4x2", "5x2",
 "1x3", "2x3", "3x3", "4x3", "5x3",
@@ -33,6 +32,14 @@ local positions = {
     {8, 11},  {13, 11}, {18, 11}, {23, 11}, {28, 11},
     {8, 15},  {13, 15}, {18, 15}, {23, 15}, {28, 15},
     {13, 19}, {18, 19}, {23, 19},
+}
+
+local control_rods = {
+     100, 100, 100,
+100, 100, 50, 100, 100,
+100, 50, 50, 50, 100,
+100, 100, 50, 100, 100,
+     100, 100, 100
 }
 
 local rods_temps = {
@@ -102,7 +109,7 @@ function getAverageTemp(vertical_pos)
     return tempSum / 21
 end
 
-function levelDisplay()
+function levelDisplay() -- Prints out the vertical gradient display
     -- Draw the box
     term.setCursorPos(2, 2)
     term.setBackgroundColor(colours.grey)
@@ -151,6 +158,7 @@ function levelDisplay()
     term.setBackgroundColor(colours.grey)
     term.setCursorPos(3, 18)
     term.write("\x83\x83\x83")
+
     -- This ensures the top bit above the "SEL" text is the same colour as the lowest part of the gradient
     term.setBackgroundColor(colours.lightGrey)
     term.setTextColor(colours.white)
@@ -161,7 +169,7 @@ function levelDisplay()
     term.setTextColor(colours.black)
 end
 
-function resolutionSelector()
+function resolutionSelector() -- Prints the resolution selector on the bottom of the radial gradient display
     term.setCursorPos(14, 23)
     term.setTextColor(colours.white)
     term.setBackgroundColor(colours.black)
@@ -175,8 +183,9 @@ function resolutionSelector()
     term.write(" - ")
 end
 
-function printTempDisplay(vertical_slice)
+function printTempDisplay(vertical_slice) -- Prints out the radial temperature gradient display
     local average_temp = getAverageTemp(vertical_pos)
+
     local function drawBorder(pos1, pos2)
         term.setCursorPos(pos1-1, pos2-1)
         term.setBackgroundColor(colours.grey)
@@ -220,7 +229,9 @@ function printTempDisplay(vertical_slice)
         term.setCursorPos(pos[1], pos[2] + 1)
         term.write(string.format("%d", (rods_temps[vertical_slice][i] / 10)))
     end
+
     drawBorder(8, 19)
+
     paintutils.drawFilledBox(8, 19, 10, 20, colours.lightGrey)
     term.setCursorPos(8, 19)
     term.setTextColor(colours.white)
@@ -229,7 +240,8 @@ function printTempDisplay(vertical_slice)
     term.write("\x19")
 end
 
-function printControlRodDisplay()
+function printControlRodDisplay() -- Prints the control rod display
+
     local function drawBorder(pos1, pos2)
         term.setCursorPos(pos1-1, pos2-1)
         term.setBackgroundColor(colours.grey)
@@ -252,6 +264,9 @@ function printControlRodDisplay()
         term.setTextColor(colours.grey)
         term.write("\x8A\x8F\x8F\x8F\x85")
     end
+
+    local rods_sum = 0
+
     for i, pos in ipairs(positions) do
         drawBorder(pos[1]+28, pos[2])
 
@@ -262,82 +277,31 @@ function printControlRodDisplay()
         term.write(radial_rods_names[i])
         term.setTextColor(colours.black)
         term.setBackgroundColor(colours.lightGrey)
-        term.setCursorPos(pos[1]+28, pos[2]+1)
-        term.write("100") -- replace with rod position, red if withdrawn, green if fully inserted
+        term.setCursorPos(pos[1]+28, pos[2]+1) term.write("   ") term.setCursorPos(pos[1]+28, pos[2]+1)
+        term.write(string.format("%d", control_rods[i])) -- replace with rod position, red if withdrawn, green if fully inserted
+        rods_sum = rods_sum + control_rods[i]
     end
+
+    local average_position = rods_sum / 21
     drawBorder(36, 19)
     term.setCursorPos(36, 19)
     term.setBackgroundColor(colours.grey)
     term.setTextColor(colours.white)
     term.write("AVG")
-    term.setCursorPos(36, 20)
     term.setBackgroundColor(colours.lightGrey)
     term.setTextColor(colours.black)
-    term.write("100")
+    term.setCursorPos(36, 20) term.write("   ") term.setCursorPos(36, 20)
+    term.write(string.format("%d", average_position))
 end
 
-vertical_pos = 1
-function printLoop()
-    while true do
-        printControlRodDisplay()
-        printTempDisplay(vertical_pos)
-        levelDisplay()
-        resolutionSelector()
-        printAnnunciators()
-        sleep(2)
-    end
-end
+function printAnnunciators() -- Prints and updates the annunciators on the top monitor
 
-function interactLoop()
-    while true do
-        local event, side, x, y = os.pullEvent("monitor_touch")
-        local function checkTouched(pos1, pos2, pos3, pos4, x, y)
-            if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
-                return true
-            else
-            return false
-            end
-        end
-    
-        if checkTouched(23, 23, 25, 23, x, y) then -- Increase resolution
-            temp_tolerance = math.min(200, temp_tolerance + 10)
-            printTempDisplay(vertical_pos)
-            levelDisplay()
-            resolutionSelector()
-        end
-        if checkTouched(10, 23, 12, 23, x, y) then -- Decrease resolution
-            temp_tolerance = math.max(10, temp_tolerance - 10)
-            printTempDisplay(vertical_pos)
-            levelDisplay()
-            resolutionSelector()
-        end
-
-        if checkTouched(8, 20, 10, 20, x, y) then -- Increase vertical slice
-            vertical_pos = math.min(5, vertical_pos + 1)
-            printTempDisplay(vertical_pos)
-            levelDisplay()
-        end
-        if checkTouched(8, 19, 10, 19, x, y) then -- Decrease vertical slice
-            vertical_pos = math.max(1, vertical_pos - 1)
-            printTempDisplay(vertical_pos)
-            levelDisplay()
-        end
-    end
-end
-
-local annunciatorLevels = {
-    {
-        colours.red, colours.brown -- level 1
-    },
-    {
-        colours.yellow, colours.green -- level 2
-    },
-    {
-        colours.blue, colours.lightBlue -- level 3
+    local annunciatorLevels = {
+        {colours.red, colours.brown}, -- level 1
+        {colours.yellow, colours.green}, -- level 2
+        {colours.blue, colours.lightBlue} -- level 3
     }
-}
 
-function printAnnunciators()
     local function annunciator(x, y, name, state, level) -- level = 1, red, warning - 2, yellow, minor caution - 3, blue
         if state then -- set color
             mon3.setBackgroundColor(annunciatorLevels[level][1])
@@ -374,6 +338,78 @@ function printAnnunciators()
     annunciator(60, 6, "HIGH RPV PRESSURE", false, 1)
     annunciator(60, 8, "LOW RPV PRESSURE", true, 1)
     annunciator(60, 10, "SCRAM BYPASS", true, 3)
+end
+
+function printmfd() -- Manages the small side monitor - error messages and checklists
+    term.setBackgroundColor(colours.black)
+    local w, h = mon2.getSize()
+    local files = fs.list("checklists")
+    for i = 1, #files do
+        local file_chars = string.len((files[i]):gsub(".txt", ""))
+        term.setCursorPos(w/2 - file_chars/2, i+2)
+        term.write((files[i]):gsub(".txt", ""))
+    end
+    paintutils.drawFilledBox(1, 1, w, 1, colours.grey)
+    term.setCursorPos(1, 1)
+    term.write(" CHECKLISTS | ANNUNCIATOR       TTK")
+end
+
+vertical_pos = 1
+function printLoop() -- Main print/update loop
+    while true do
+        term.redirect(mon1)
+        printControlRodDisplay()
+        printTempDisplay(vertical_pos)
+        levelDisplay()
+        resolutionSelector()
+        printAnnunciators()
+        term.redirect(mon2)
+        printmfd()
+        sleep(2)
+    end
+end
+
+function interactLoop() -- Button interactions
+    while true do
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        local function checkTouched(pos1, pos2, pos3, pos4, x, y)
+            if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
+                return true
+            else
+            return false
+            end
+        end
+    
+        if checkTouched(23, 23, 25, 23, x, y) then -- Increase resolution
+            temp_tolerance = math.min(200, temp_tolerance + 10)
+            term.redirect(mon1)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+            resolutionSelector()
+        end
+
+        if checkTouched(10, 23, 12, 23, x, y) then -- Decrease resolution
+            temp_tolerance = math.max(10, temp_tolerance - 10)
+            term.redirect(mon1)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+            resolutionSelector()
+        end
+
+        if checkTouched(8, 20, 10, 20, x, y) then -- Increase vertical slice
+            vertical_pos = math.min(5, vertical_pos + 1)
+            term.redirect(mon1)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+        end
+
+        if checkTouched(8, 19, 10, 19, x, y) then -- Decrease vertical slice
+            vertical_pos = math.max(1, vertical_pos - 1)
+            term.redirect(mon1)
+            printTempDisplay(vertical_pos)
+            levelDisplay()
+        end
+    end
 end
 
 while true do
