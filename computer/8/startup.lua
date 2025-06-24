@@ -4,6 +4,11 @@
 mon1 = peripheral.wrap("top")
 mon2 = peripheral.wrap("right")
 mon3 = peripheral.wrap("monitor_0")
+speaker0 = peripheral.wrap("speaker_0")
+speaker1 = peripheral.wrap("speaker_3")
+
+speaker0.playSound("custom:smallalarm1", 1, 2)
+speaker1.playSound("custom:smallalarm1", 1, 1)
 
 mon3.setBackgroundColor(colours.black)
 mon3.setTextScale(0.5)
@@ -343,6 +348,12 @@ end
 local mfdmenu = "checklists"
 function mfdLoop() -- Manages the small side monitor - error messages and checklists
     mon2w, mon2h = mon2.getSize()
+
+    local function buttonPress()
+        speaker0.playSound("custom:smallalarm1", 0.5, 2)
+        speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
+    end
+
     local function printTopBar()
         term.clear()
         paintutils.drawFilledBox(1, 1, mon2w, 1, colours.grey)
@@ -362,7 +373,9 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         local event, side, x, y = os.pullEvent("monitor_touch")
         if y == 1 and x > 14 and x < 26 then -- top checklists / annunciators selector menu
             mfdmenu = "annunciators"
-        elseif y > 2 and y < #files + 3 and x > mon2w/2 - file_chars/2 and x < mon2w/2 + file_chars*2 then
+            buttonPress()
+        elseif y > 2 and y < #files + 3 and x > mon2w/2 - file_chars/2 and x < mon2w/2 + file_chars*2 then -- open specific checklist 
+            buttonPress()
             for i = 1, #files do
                 if i == y - 2 then
                     term.redirect(mon2)
@@ -383,6 +396,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         local event, side, x, y = os.pullEvent("monitor_touch")
         if y == 1 and x > 1 and x < 12 then -- top checklists / annunciators selector menu
             mfdmenu = "checklists"
+            buttonPress()
         end
     end
 
@@ -412,16 +426,23 @@ function printLoop() -- Main print/update loop
 end
 
 function interactLoop() -- Button interactions
+
+    local function buttonPress()
+        speaker0.playSound("custom:smallalarm1", 0.5, 2)
+        speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
+    end
+
     while true do
         local event, side, x, y = os.pullEvent("monitor_touch")
         local function checkTouched(pos1, pos2, pos3, pos4, x, y)
             if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
+                buttonPress()
                 return true
             else
-            return false
+                return false
             end
         end
-    
+
         if checkTouched(23, 23, 25, 23, x, y) then -- Increase resolution
             temp_tolerance = math.min(200, temp_tolerance + 10)
             term.redirect(mon1)
@@ -456,4 +477,4 @@ end
 
 while true do
     parallel.waitForAny(printLoop, interactLoop, mfdLoop)
-end 
+end
