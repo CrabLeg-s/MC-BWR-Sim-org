@@ -112,7 +112,10 @@ mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 
-mon1.setPaletteColor(colours.brown, 0x3D1C1C)
+mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
+mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
+mon1.setPaletteColor(colours.green, 0x021702) 
+
 
 temp_tolerance = 50 -- value in ˚C - temperature differential resolution, essentially
 
@@ -498,7 +501,7 @@ end
 -- 7 SEGMENT DISPLAY CODE
 -- Should probably make this a library or something
 
-function reactorInstruments() -- APRM, IRM, SRM, period monitoring
+function reactorInstruments() -- APRM, IRM, SRM, period monitoring, control mode
     paintutils.drawBox(63, 2, 83, 6, colours.grey)
     term.setCursorPos(68, 2)
     term.setBackgroundColor(colours.black)
@@ -516,6 +519,37 @@ function reactorInstruments() -- APRM, IRM, SRM, period monitoring
     term.setBackgroundColor(colours.black)
     term.write(" PERIOD [sec] ")
     sevenSeg(8888, 6, 65, 9)
+
+    paintutils.drawBox(86, 8, 106, 12, colours.grey)
+    term.setCursorPos(91, 8)
+    term.setBackgroundColor(colours.black)
+    term.write(" CTRL MODE ")
+
+    paintutils.drawFilledBox(87, 9, 92, 11, colours.green) -- SRM
+    term.setCursorPos(88, 10)
+    term.setTextColor(colours.white)
+    term.write("SRM")
+
+    paintutils.drawFilledBox(93, 9, 99, 11, colours.blue) -- IRM
+    for i = 1, 3 do -- Draw the "borders" between the light blocks
+        term.setTextColor(colours.black)
+        term.setCursorPos(93, i + 8)
+        term.write("\x95")
+        local bg_color = term.getBackgroundColor()
+        term.setBackgroundColor(term.getTextColor())
+        term.setTextColor(bg_color)
+        term.setCursorPos(99, i + 8)
+        term.write("\x95")
+        term.setBackgroundColor(bg_color)
+    end
+    term.setCursorPos(95, 10)
+    term.setTextColor(colours.white)
+    term.write("IRM")
+
+    paintutils.drawFilledBox(100, 9, 105, 11, colours.green) -- RUN
+    term.setCursorPos(102, 10)
+    term.setTextColor(colours.white)
+    term.write("RUN")
 
 end
 
