@@ -89,8 +89,16 @@ local rods_temps = {
 
 -- color setup
 local colors = {
-    0x0000FF, 0x5555FF, 0xAAAAFF, 0xD7D7FF, 0xFFD7D7, 0xFFAAAA, 0xFF5555, 0xFF0000,
+    0x3333AA, -- blue
+    0x6666BB,
+    0x9999CC,
+    0xBBBBDD, -- pale blue (white would be between this and the pale red)
+    0xDDBBBB, -- pale red 
+    0xCC9999,
+    0xBB6666,
+    0xAA3333, -- red
 }
+
 
 local replacedColors = {
     colours.orange, colours.magenta, colours.lightBlue, colours.yellow, colours.lime, colours.pink, colours.cyan, colours.purple
@@ -103,6 +111,8 @@ end
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
+
+mon1.setPaletteColor(colours.brown, 0x3D1C1C)
 
 temp_tolerance = 50 -- value in ˚C - temperature differential resolution, essentially
 
@@ -407,6 +417,7 @@ function printControlRodDisplay() -- Prints the control rod display
         rods_sum = rods_sum + control_rods[i]
     end
 
+    -- average rod position in the bottom left
     local average_position = rods_sum / 21
     drawBorder(36, 19)
     term.setCursorPos(36, 19)
@@ -419,21 +430,92 @@ function printControlRodDisplay() -- Prints the control rod display
     term.write(string.format("%d", average_position))
 end
 
+-- 7 SEGMENT DISPLAY CODE
+
+local sevenSeg = {}
+
+local digits = {
+    ["-"] = {"   ", "\x88\x8c\x84", "   "},
+    ["0"] = {"\x9c\x8c\x94", "\x91 \x91", "\x8d\x8c\x85"},
+    ["1"] = {"  \x94", "  \x91", "  \x85"},
+    ["2"] = {"\x88\x8c\x94", "\x98\x8c\x81", "\x8d\x8c "},
+    ["3"] = {"\x88\x8c\x94", "\x88\x8c\x91", "\x88\x8c\x85"},
+    ["4"] = {"\x94 \x94", "\x89\x8c\x91", "  \x85"},
+    ["5"] = {"\x9c\x8c ", "\x89\x8c\x90", "\x88\x8c\x85"},
+    ["6"] = {"\x9c\x8c ", "\x99\x8c\x90", "\x8d\x8c\x85"},
+    ["7"] = {"\x88\x8c\x94", "  \x91", "  \x85"},
+    ["8"] = {"\x9c\x8c\x94", "\x99\x8c\x91", "\x8d\x8c\x85"},
+    ["9"] = {"\x9c\x8c\x94", "\x89\x8c\x91", "\x88\x8c\x85"},
+    ["i"] = {"\x94  ", "\x91  ", "\x85  "},
+    ["n"] = {"   ", "\x98\x8c\x90", "\x85 \x85"},
+    ["f"] = {"\x9c\x8c\x84", "\x99\x8c ", "\x85  "}
+}
+
+function sevenSeg(num, length, startX, startY)
+    local numStr = string.sub(tostring(num), 1, length)
+    local fullDigits = {}
+
+    for i = 1, #numStr do
+        table.insert(fullDigits, { char = numStr:sub(i, i), color = colours.red })
+    end
+
+    for i = 1, (length - #numStr) do
+        table.insert(fullDigits, { char = "8", color = colours.brown })
+    end
+
+    for row = 1, 3 do
+        term.setCursorPos(startX, startY + row - 1)
+        for _, digit in ipairs(fullDigits) do
+            local rep = digits[digit.char]
+            if rep and rep[row] then
+                term.setTextColor(digit.color)
+                term.write(rep[row])
+            else
+                term.write("   ")
+            end
+        end
+    end
+    term.setTextColor(colours.white)
+end
+
+function removeDecimal(num)
+    -- Convert the number to a string
+    local s = tostring(num)
+    
+    -- Split the number into its integer and fractional parts
+    local intPart, fracPart = string.match(s, "^(%-?%d+)%.?(%d*)$")
+    fracPart = fracPart or ""
+    intPart = intPart or ""
+    local combined = intPart .. fracPart
+    
+    -- Determine where to place the decimal point in the combined number.
+    local decimalPosition = #intPart
+    
+    local newNumber = tonumber(combined)
+    return newNumber, decimalPosition
+end
+
+-- 7 SEGMENT DISPLAY CODE
+-- Should probably make this a library or something
+
 function reactorInstruments() -- APRM, IRM, SRM, period monitoring
-    paintutils.drawBox(65, 2, 90, 6, colours.grey)
-    term.setCursorPos(73, 2)
+    paintutils.drawBox(63, 2, 83, 6, colours.grey)
+    term.setCursorPos(68, 2)
     term.setBackgroundColor(colours.black)
     term.write(" APRM [%] ")
+    sevenSeg(8888, 6, 65, 3)
 
-    paintutils.drawBox(93, 2, 118, 6, colours.grey)
-    term.setCursorPos(98, 2)
+    paintutils.drawBox(86, 2, 106, 6, colours.grey)
+    term.setCursorPos(89, 2)
     term.setBackgroundColor(colours.black)
-    term.write(" GEN LOAD [MWe] ")
+    term.write(" GEN LOAD [MW] ")
+    sevenSeg(8888, 6, 88, 3)
 
-    paintutils.drawBox(65, 8, 90, 12, colours.grey)
-    term.setCursorPos(71, 8)
+    paintutils.drawBox(63, 8, 83, 12, colours.grey)
+    term.setCursorPos(66, 8)
     term.setBackgroundColor(colours.black)
     term.write(" PERIOD [sec] ")
+    sevenSeg(8888, 6, 65, 9)
 
 end
 
