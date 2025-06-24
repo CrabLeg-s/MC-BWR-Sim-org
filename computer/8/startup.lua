@@ -103,7 +103,6 @@ mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 
-
 temp_tolerance = 50 -- value in ˚C - temperature differential resolution, essentially
 
 function getAverageTemp(vertical_pos)
@@ -112,6 +111,28 @@ function getAverageTemp(vertical_pos)
         tempSum = tempSum + rods_temps[vertical_pos][i]
     end
     return tempSum / 21
+end
+
+-- colour setup for flashing stuff
+mfdmenu = "checklists"
+
+local mfd_warn_colours = {colours.grey, colours.red, colours.yellow}
+local flashLoopClock = 0
+
+mfdWarning = true
+
+function flashLoop() -- function for flashing lights/buttons
+    while true do
+        if flashLoopClock == 0 then flashLoopClock = 1 else flashLoopClock = 0 end -- change clock state between 1 and 0 every cycle
+
+        term.redirect(mon2)
+        term.setCursorPos(10, 1)
+        term.setTextColor(colours.white)
+        if mfdmenu == "annunciators" then term.setBackgroundColor(colours.lightGrey) elseif mfdWarning then term.setBackgroundColor(mfd_warn_colours[flashLoopClock + 2]) else term.setBackgroundColor(mfd_warn_colours[1]) end -- flashing light when not selected is managed by flashLoop()
+        term.write("WARN.")
+        term.setBackgroundColor(colours.black)
+        sleep(0.3)
+    end
 end
 
 function levelDisplay() -- Prints out the vertical gradient display
@@ -345,7 +366,6 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(60, 10, "SCRAM BYPASS", true, 3)
 end
 
-local mfdmenu = "checklists"
 function mfdLoop() -- Manages the small side monitor - error messages and checklists
     mon2w, mon2h = mon2.getSize()
 
@@ -358,26 +378,53 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         term.clear()
         paintutils.drawFilledBox(1, 1, mon2w, 1, colours.grey)
         term.setCursorPos(1, 1)
-        term.write(" CHECKLISTS | ANNUNCIATOR       TTK")
+        term.write("       |       |                 ")
+        term.setTextColor(colours.lightBlue)
+        term.write("TTK")
+        term.setTextColor(colours.white)
+        term.setCursorPos(2, 1) -- if menu is selected, set the background color to lightGray
+        if mfdmenu == "checklists" then term.setBackgroundColor(colours.lightGrey) else term.setBackgroundColor(colours.grey) end
+        term.write("CLIST")
+        term.setCursorPos(10, 1)
+        if mfdmenu == "annunciators" then term.setBackgroundColor(colours.lightGrey) elseif mfdWarning then term.setBackgroundColor(mfd_warn_colours[flashLoopClock + 2]) else term.setBackgroundColor(mfd_warn_colours[1]) end -- flashing light when not selected is managed by flashLoop()
+        term.write("WARN.")
+        term.setCursorPos(18, 1)
+        if mfdmenu == "autocontrol" then term.setBackgroundColor(colours.lightGrey) else term.setBackgroundColor(colours.grey) end
+        term.write("AUTOC")
         term.setBackgroundColor(colours.black)
+    end
+
+    local function checkTopBar(x, y) -- check if top bar pressed
+        if y == 1 and x >= 10 and x < 15 then
+            mfdmenu = "annunciators"
+            buttonPress()
+        elseif y == 1 and x >= 18 and x < 23 then
+            mfdmenu = "autocontrol"
+            buttonPress()
+        elseif y == 1 and x >= 2 and x < 7 then
+            mfdmenu = "checklists"
+            buttonPress()
+        end
     end
 
     local function checklistMenu()
         printTopBar()
         local files = fs.list("checklists")
-        for i = 1, #files do
+        for i = 1, #files do -- print checklists list
             file_chars = string.len((files[i]):gsub(".txt", ""))
+            term.setCursorPos(mon2w/2 - 10, i + 2)
+            term.setBackgroundColor(colours.grey)
+            term.write("[                   ]")
             term.setCursorPos(mon2w/2 - file_chars/2, i+2)
             term.write((files[i]):gsub(".txt", ""))
+            term.setBackgroundColor(colours.black)
         end
         local event, side, x, y = os.pullEvent("monitor_touch")
-        if y == 1 and x > 14 and x < 26 then -- top checklists / annunciators selector menu
-            mfdmenu = "annunciators"
-            buttonPress()
-        elseif y > 2 and y < #files + 3 and x > mon2w/2 - file_chars/2 and x < mon2w/2 + file_chars*2 then -- open specific checklist 
+        checkTopBar(x, y) -- check for menu change
+        if y > 2 and y < #files + 3 and x > mon2w/2 - 11 and x < mon2w/2 + 11 then -- check if monitor_touch is in the x axis boundary
             buttonPress()
             for i = 1, #files do
-                if i == y - 2 then
+                if i == y - 2 then -- i (file #) matches y axis of button press
                     term.redirect(mon2)
                     printTopBar()
                     checklistFile = fs.open("checklists/"..files[i], "r")
@@ -385,7 +432,8 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
                     term.setCursorPos(1, 3)
                     write(checklistFileContents)
                     checklistFile.close()
-                    local event, side, x, y = os.pullEvent("monitor_touch")
+                    local event, side, x, y = os.pullEvent("monitor_touch") -- "press any key to continue" except it's a key press
+                    checkTopBar(x, y)
                 end
             end
         end
@@ -394,20 +442,23 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
     local function mfdAnnunciators()
         printTopBar()
         local event, side, x, y = os.pullEvent("monitor_touch")
-        if y == 1 and x > 1 and x < 12 then -- top checklists / annunciators selector menu
-            mfdmenu = "checklists"
-            buttonPress()
-        end
+        checkTopBar(x, y) -- check for menu change
+    end
+
+    local function mfdAutocontrol()
+        printTopBar()
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        checkTopBar(x, y) -- check for menu change
     end
 
     while true do
         term.redirect(mon2)
-        printTopBar()
-
         if mfdmenu == "checklists" then
             checklistMenu()
         elseif mfdmenu == "annunciators" then
             mfdAnnunciators()
+        elseif mfdmenu == "autocontrol" then
+            mfdAutocontrol()
         end
     end
 end
@@ -476,5 +527,5 @@ function interactLoop() -- Button interactions
 end
 
 while true do
-    parallel.waitForAny(printLoop, interactLoop, mfdLoop)
+    parallel.waitForAny(printLoop, interactLoop, mfdLoop, flashLoop)
 end
