@@ -133,7 +133,7 @@ mfdmenu = "checklists"
 local mfd_warn_colours = {colours.grey, colours.red, colours.yellow}
 local flashLoopClock = 0
 
-mfdWarning = false
+mfdWarning = true
 
 function flashLoop() -- function for flashing lights/buttons
     while true do
@@ -524,12 +524,10 @@ function reactorInstruments() -- APRM, IRM, SRM, period monitoring, control mode
     term.setCursorPos(91, 8)
     term.setBackgroundColor(colours.black)
     term.write(" CTRL MODE ")
-
     paintutils.drawFilledBox(87, 9, 92, 11, colours.green) -- SRM
     term.setCursorPos(88, 10)
     term.setTextColor(colours.white)
     term.write("SRM")
-
     paintutils.drawFilledBox(93, 9, 99, 11, colours.blue) -- IRM
     for i = 1, 3 do -- Draw the "borders" between the light blocks
         term.setTextColor(colours.black)
@@ -545,12 +543,10 @@ function reactorInstruments() -- APRM, IRM, SRM, period monitoring, control mode
     term.setCursorPos(95, 10)
     term.setTextColor(colours.white)
     term.write("IRM")
-
     paintutils.drawFilledBox(100, 9, 105, 11, colours.green) -- RUN
     term.setCursorPos(102, 10)
     term.setTextColor(colours.white)
     term.write("RUN")
-
 end
 
 function printAnnunciators() -- Prints and updates the annunciators on the top monitor
@@ -585,17 +581,17 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     end
 
     -- annunciators:
-    annunciator(2, 6, "LOW PERIOD", false, 1)
-    annunciator(2, 8, "HIGH THERMAL POWER", false, 1)
-    annunciator(2, 10, "LOW THERMAL POWER", false, 2)
-    annunciator(21, 6, "TEMP IMBALANCE", true, 1)
-    annunciator(21, 8, "HALF TRIP", false, 1)
+    annunciator(2,  6,  "LOW PERIOD", false, 1)
+    annunciator(2,  8,  "HIGH THERMAL POWER", false, 1)
+    annunciator(2,  10, "LOW THERMAL POWER", false, 2)
+    annunciator(21, 6,  "TEMP IMBALANCE", true, 1)
+    annunciator(21, 8,  "HALF TRIP", false, 1)
     annunciator(21, 10, "REACTOR TRIP", true, 1)
-    annunciator(41, 6, "HIGH WATER LVL", false, 1)
-    annunciator(41, 8, "LOW WATER LEVEL", true, 1)
+    annunciator(41, 6,  "HIGH WATER LVL", false, 1)
+    annunciator(41, 8,  "LOW WATER LEVEL", true, 1)
     annunciator(41, 10, "EXPOSED RODS", true, 1)
-    annunciator(60, 6, "HIGH RPV PRESSURE", false, 1)
-    annunciator(60, 8, "LOW RPV PRESSURE", true, 1)
+    annunciator(60, 6,  "HIGH RPV PRESSURE", false, 1)
+    annunciator(60, 8,  "LOW RPV PRESSURE", true, 1)
     annunciator(60, 10, "SCRAM BYPASS", true, 3)
 end
 
@@ -664,6 +660,15 @@ function interactLoop() -- Button interactions
     end
 end
 
-while true do
-    parallel.waitForAny(printLoop, interactLoop, mfdLoop, flashLoop)
+function graphing()
+    term.redirect(pc_term)
+    shell.run("term_graphs.lua")
 end
+
+function main()
+    while true do
+        parallel.waitForAny(printLoop, interactLoop, mfdLoop, flashLoop)
+    end
+end
+
+parallel.waitForAll(main, graphing)

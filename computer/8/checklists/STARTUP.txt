@@ -1,3 +1,4 @@
-1. Test
-2. Test 2
-3. Testing
+1. Withdraw rods
+2. Set reactor to RUN mode
+3. Make sure reactor doesn't explode
+4. Profit
