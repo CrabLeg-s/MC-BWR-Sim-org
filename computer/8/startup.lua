@@ -24,65 +24,123 @@ mon3.clear()
 
 pc_term = term.redirect(mon1)
 
-local radial_rods_names = {
-       "2x1", "3x1", "4x1",
-"1x2", "2x2", "3x2", "4x2", "5x2",
-"1x3", "2x3", "3x3", "4x3", "5x3",
-"1x4", "2x4", "3x4", "4x4", "5x4",
-       "2x5", "3x5", "4x5"
-}
+
 
 local positions = {
-    {13, 3},  {18, 3}, {23, 3},
-    {8, 7},   {13, 7}, {18, 7}, {23, 7}, {28, 7},
-    {8, 11},  {13, 11}, {18, 11}, {23, 11}, {28, 11},
-    {8, 15},  {13, 15}, {18, 15}, {23, 15}, {28, 15},
-    {13, 19}, {18, 19}, {23, 19},
+    {17, 3}, {20, 3}, {23, 3}, {26, 3},
+
+    {14, 5}, {17, 5}, {20, 5}, {23, 5}, {26, 5}, {29, 5},
+
+    {11, 7}, {14, 7}, {17, 7}, {20, 7}, {23, 7}, {26, 7}, {29, 7}, {32, 7},
+
+    {8, 9},  {11, 9}, {14, 9}, {17, 9}, {20, 9}, {23, 9}, {26, 9}, {29, 9}, {32, 9}, {35, 9},
+
+    {8, 11}, {11, 11}, {14, 11}, {17, 11}, {20, 11}, {23, 11}, {26, 11}, {29, 11}, {32, 11}, {35, 11},
+
+    {8, 13}, {11, 13}, {14, 13}, {17, 13}, {20, 13}, {23, 13}, {26, 13}, {29, 13}, {32, 13}, {35, 13},
+
+    {8, 15}, {11, 15}, {14, 15}, {17, 15}, {20, 15}, {23, 15}, {26, 15}, {29, 15}, {32, 15}, {35, 15},
+
+    {11, 17}, {14, 17}, {17, 17}, {20, 17}, {23, 17}, {26, 17}, {29, 17}, {32, 17},
+
+    {14, 19}, {17, 19}, {20, 19}, {23, 19}, {26, 19}, {29, 19},
+
+    {17, 21}, {20, 21}, {23, 21}, {26, 21},
 }
 
+
 local control_rods = {
-     100, 100, 100,
-100, 100, 50, 100, 100,
-100, 50, 50, 50, 100,
-100, 100, 50, 100, 100,
-     100, 100, 100
+    -- Row 1 (4 values)
+    42, 87, 19, 63,
+
+    -- Row 2 (6 values)
+    75, 8, 94, 21, 56, 38,
+
+    -- Row 3 (8 values)
+    61, 12, 100, 47, 29, 5, 73, 90,
+
+    -- Row 4 (10 values)
+    14, 76, 25, 88, 6, 51, 33, 92, 40, 17,
+
+    -- Row 5 (10 values)
+    3, 99, 45, 68, 24, 83, 11, 36, 57, 71,
+
+    -- Row 6 (10 values)
+    95, 28, 62, 7, 84, 50, 13, 100, 41, 20,
+
+    -- Row 7 (10 values)
+    31, 77, 46, 9, 66, 34, 89, 55, 23, 80,
+
+    -- Row 8 (8 values)
+    4, 70, 48, 26, 99, 15, 64, 39,
+
+    -- Row 9 (6 values)
+    53, 10, 97, 30, 85, 2,
+
+    -- Row 10 (4 values)
+    22, 93, 60, 16,
 }
 
 local rods_temps = {
     {
-        1510, 1240, 1230,
-        1300, 1570, 1230, 1380, 1500,
-        1600, 1390, 1270, 1490, 1320,
-        1350, 1270, 1510, 1480, 1570,
-        1320, 1360, 1530
+        1387, 1421, 1473, 1356,          -- Row 1 (4)
+        1305, 1482, 1376, 1410, 1369, 1450,   -- Row 2 (6)
+        1392, 1318, 1478, 1425, 1360, 1444, 1333, 1481,   -- Row 3 (8)
+        1357, 1462, 1405, 1374, 1490, 1321, 1440, 1386, 1472, 1314,   -- Row 4 (10)
+        1339, 1408, 1455, 1370, 1422, 1365, 1488, 1347, 1419, 1395,   -- Row 5 (10)
+        1470, 1351, 1403, 1380, 1445, 1327, 1468, 1342, 1412, 1368,   -- Row 6 (10)
+        1397, 1453, 1378, 1428, 1340, 1461, 1336, 1406, 1389, 1477,   -- Row 7 (10)
+        1362, 1431, 1345, 1401, 1375, 1458, 1329, 1417,              -- Row 8 (8)
+        1382, 1466, 1359, 1423, 1371, 1490,                           -- Row 9 (6)
+        1405, 1478, 1367, 1439                                      -- Row 10 (4)
     },
     {
-        1270, 1470, 1300,
-        1490, 1240, 1350, 1290, 1530,
-        1360, 1570, 1240, 1450, 1320,
-        1500, 1560, 1250, 1300, 1330,
-        1490, 1420, 1310
+        1401, 1353, 1469, 1386,
+        1325, 1440, 1378, 1490, 1352, 1410,
+        1475, 1330, 1408, 1369, 1451, 1382, 1426, 1497,
+        1347, 1415, 1374, 1459, 1329, 1463, 1391, 1405, 1470, 1362,
+        1384, 1427, 1356, 1468, 1399, 1412, 1345, 1481, 1375, 1438,
+        1367, 1452, 1403, 1339, 1474, 1386, 1421, 1358, 1444, 1392,
+        1416, 1335, 1471, 1380, 1455, 1347, 1406, 1369, 1433, 1372,
+        1419, 1351, 1460, 1388, 1435, 1326, 1448, 1377,
+        1390, 1458, 1336, 1423, 1371, 1487,
+        1409, 1364, 1440, 1382
     },
     {
-        1490, 1540, 1410,
-        1580, 1300, 1420, 1600, 1380,
-        1470, 1260, 1310, 1360, 1500,
-        1220, 1590, 1400, 1550, 1260,
-        1440, 1570, 1350
+        1367, 1435, 1380, 1472,
+        1350, 1408, 1465, 1327, 1442, 1385,
+        1412, 1339, 1451, 1378, 1426, 1361, 1480, 1345,
+        1393, 1447, 1369, 1418, 1334, 1477, 1386, 1405, 1450, 1362,
+        1420, 1348, 1463, 1375, 1409, 1356, 1481, 1391, 1417, 1368,
+        1455, 1337, 1403, 1384, 1428, 1369, 1470, 1342, 1410, 1376,
+        1389, 1453, 1365, 1412, 1338, 1466, 1372, 1407, 1431, 1351,
+        1384, 1472, 1349, 1406, 1370, 1459, 1335, 1415,
+        1362, 1429, 1387, 1460, 1345, 1409,
+        1378, 1451, 1367, 1413
     },
     {
-        1290, 1470, 1440,
-        1300, 1380, 1310, 1490, 1280,
-        1240, 1430, 1260, 1480, 1220,
-        1550, 1500, 1270, 1460, 1320,
-        1520, 1530, 1370
+        1355, 1418, 1372, 1447,
+        1329, 1405, 1381, 1472, 1337, 1426,
+        1369, 1458, 1345, 1401, 1375, 1463, 1392, 1410,
+        1351, 1439, 1386, 1468, 1338, 1412, 1379, 1455, 1342, 1406,
+        1365, 1470, 1382, 1427, 1356, 1444, 1391, 1419, 1368, 1452,
+        1335, 1403, 1387, 1461, 1348, 1417, 1369, 1441, 1395, 1420,
+        1354, 1475, 1380, 1411, 1362, 1459, 1339, 1407, 1378, 1446,
+        1392, 1365, 1428, 1347, 1405, 1384, 1451, 1373,
+        1416, 1368, 1435, 1349, 1409, 1371,
+        1457, 1386, 1412, 1364
     },
     {
-        1230, 1360, 1390,
-        1250, 1280, 1490, 1310, 1580,
-        1500, 1370, 1570, 1240, 1340,
-        1420, 1530, 1330, 1590, 1400,
-        1220, 1470, 1350
+        1380, 1442, 1357, 1471,
+        1369, 1403, 1386, 1450, 1329, 1417,
+        1365, 1472, 1391, 1337, 1410, 1380, 1453, 1367,
+        1420, 1350, 1445, 1378, 1468, 1335, 1406, 1384, 1459, 1372,
+        1408, 1363, 1470, 1385, 1415, 1349, 1430, 1376, 1451, 1369,
+        1427, 1339, 1405, 1389, 1460, 1371, 1412, 1365, 1447, 1382,
+        1403, 1378, 1455, 1364, 1417, 1336, 1440, 1387, 1421, 1358,
+        1370, 1452, 1345, 1410, 1367, 1435, 1381, 1406,
+        1379, 1446, 1361, 1415, 1383, 1457,
+        1369, 1420, 1375, 1448
     }
 }
 
@@ -323,27 +381,21 @@ end
 function printTempDisplay(vertical_slice) -- Prints out the radial temperature gradient display
     local average_temp = getAverageTemp(vertical_pos)
 
-    local function drawBorder(pos1, pos2)
+    local function drawBorder(pos1, pos2, color)
         term.setCursorPos(pos1-1, pos2-1)
-        term.setBackgroundColor(colours.grey)
+        term.setBackgroundColor(color)
         term.setTextColor(colours.black)
-        term.write("\x97\x83\x83\x83")
-        term.setCursorPos(pos1-1, pos2)
-        term.write("\x95")
-        term.setCursorPos(pos1-1, pos2+1)
-        term.write("\x95")
+        term.write("\x83\x83")
         term.setBackgroundColor(colours.black)
-        term.setTextColor(colours.grey)
-        term.setCursorPos(pos1+3, pos2-1)
+        term.setTextColor(color)
         term.write("\x94")
-        term.setCursorPos(pos1+3, pos2)
-        term.write("\x95")
-        term.setCursorPos(pos1+3, pos2+1)
-        term.write("\x95")
-        term.setCursorPos(pos1-1, pos2+2)
+        term.setCursorPos(pos1-1, pos2)
+        term.setBackgroundColor(color)
+        term.setTextColor(colours.black)
+        term.write("  ")
         term.setBackgroundColor(colours.black)
-        term.setTextColor(colours.grey)
-        term.write("\x8A\x8F\x8F\x8F\x85")
+        term.setTextColor(color)
+        term.write("\x95")
     end
 
     for i, pos in ipairs(positions) do
@@ -353,21 +405,19 @@ function printTempDisplay(vertical_slice) -- Prints out the radial temperature g
         
         local colour = replacedColors[temp_difference]
 
-        drawBorder(pos[1], pos[2])
+        drawBorder(pos[1], pos[2], colour)
 
         term.setTextColor(colours.black)
         term.setBackgroundColor(colour)
     
         -- Write rod position
-        term.setCursorPos(pos[1], pos[2])
-        term.write(radial_rods_names[i])
     
         -- Write temperature (temperature in 10s ˚C)
-        term.setCursorPos(pos[1], pos[2] + 1)
-        term.write(string.format("%d", (rods_temps[vertical_slice][i] / 10)))
+        term.setCursorPos(pos[1]-1, pos[2])
+        term.write(string.format("%d", (math.abs(rods_temps[vertical_slice][i] - average_temp)/10)))
     end
 
-    drawBorder(8, 19)
+    drawBorder(8, 19, colours.grey)
 
     paintutils.drawFilledBox(8, 19, 10, 20, colours.lightGrey)
     term.setCursorPos(8, 19)
@@ -379,50 +429,48 @@ end
 
 function printControlRodDisplay() -- Prints the control rod display
 
-    local function drawBorder(pos1, pos2)
+    local function drawBorder(pos1, pos2, color)
         term.setCursorPos(pos1-1, pos2-1)
-        term.setBackgroundColor(colours.grey)
+        term.setBackgroundColor(color)
         term.setTextColor(colours.black)
-        term.write("\x97\x83\x83\x83")
-        term.setCursorPos(pos1-1, pos2)
-        term.write("\x95")
-        term.setCursorPos(pos1-1, pos2+1)
-        term.write("\x95")
+        term.write("\x83\x83")
         term.setBackgroundColor(colours.black)
-        term.setTextColor(colours.grey)
-        term.setCursorPos(pos1+3, pos2-1)
+        term.setTextColor(color)
         term.write("\x94")
-        term.setCursorPos(pos1+3, pos2)
+        term.setCursorPos(pos1+1, pos2)
         term.write("\x95")
-        term.setCursorPos(pos1+3, pos2+1)
-        term.write("\x95")
-        term.setCursorPos(pos1-1, pos2+2)
-        term.setBackgroundColor(colours.black)
-        term.setTextColor(colours.grey)
-        term.write("\x8A\x8F\x8F\x8F\x85")
+        term.setBackgroundColor(color)
+        term.setTextColor(colours.black)
     end
 
     local rods_sum = 0
 
     for i, pos in ipairs(positions) do
-        drawBorder(pos[1]+28, pos[2])
-
         -- Write rod position
-        term.setTextColor(colours.white)
-        term.setBackgroundColor(colours.grey)
-        term.setCursorPos(pos[1]+28, pos[2])
-        term.write(radial_rods_names[i])
         term.setTextColor(colours.black)
         term.setBackgroundColor(colours.lightGrey)
-        term.setCursorPos(pos[1]+28, pos[2]+1) term.write("   ") term.setCursorPos(pos[1]+28, pos[2]+1)
-        if control_rods[i] == 100 then term.setBackgroundColor(colours.red) elseif control_rods[i] == 0 then term.setBackgroundColor(colours.green) end
-        term.write(string.format("%d", control_rods[i]))
+        term.setCursorPos(pos[1]+31, pos[2]) term.write("  ") 
+        if control_rods[i] == 100 then 
+            drawBorder(pos[1]+32, pos[2], colours.red)
+            term.setCursorPos(pos[1]+31, pos[2])
+            term.setBackgroundColor(colours.red) 
+            term.write("XX")
+        elseif control_rods[i] == 0 then 
+            drawBorder(pos[1]+32, pos[2], colours.green)
+            term.setCursorPos(pos[1]+31, pos[2])
+            term.setBackgroundColor(colours.green) 
+            term.write("IN")
+        else
+            drawBorder(pos[1]+32, pos[2], colours.lightGrey)
+            term.setCursorPos(pos[1]+31, pos[2])
+            term.write(string.format("%d", control_rods[i]))
+        end
         rods_sum = rods_sum + control_rods[i]
     end
 
     -- average rod position in the bottom left
     local average_position = rods_sum / 21
-    drawBorder(36, 19)
+    drawBorder(36, 19, colours.grey)
     term.setCursorPos(36, 19)
     term.setBackgroundColor(colours.grey)
     term.setTextColor(colours.white)
@@ -502,49 +550,49 @@ end
 -- Should probably make this a library or something
 
 function reactorInstruments() -- APRM, IRM, SRM, period monitoring, control mode
-    paintutils.drawBox(63, 2, 83, 6, colours.grey)
-    term.setCursorPos(68, 2)
+    paintutils.drawBox(71, 2, 91, 6, colours.grey)
+    term.setCursorPos(76, 2)
     term.setBackgroundColor(colours.black)
     term.write(" APRM [%] ")
-    sevenSeg(8888, 6, 65, 3)
+    sevenSeg(8888, 6, 73, 3)
 
-    paintutils.drawBox(86, 2, 106, 6, colours.grey)
-    term.setCursorPos(89, 2)
+    paintutils.drawBox(94, 2, 114, 6, colours.grey)
+    term.setCursorPos(97, 2)
     term.setBackgroundColor(colours.black)
     term.write(" GEN LOAD [MW] ")
-    sevenSeg(8888, 6, 88, 3)
+    sevenSeg(8888, 6, 96, 3)
 
-    paintutils.drawBox(63, 8, 83, 12, colours.grey)
-    term.setCursorPos(66, 8)
+    paintutils.drawBox(71, 8, 91, 12, colours.grey)
+    term.setCursorPos(74, 8)
     term.setBackgroundColor(colours.black)
     term.write(" PERIOD [sec] ")
-    sevenSeg(8888, 6, 65, 9)
+    sevenSeg(8888, 6, 73, 9)
 
-    paintutils.drawBox(86, 8, 106, 12, colours.grey)
-    term.setCursorPos(91, 8)
+    paintutils.drawBox(94, 8, 114, 12, colours.grey)
+    term.setCursorPos(99, 8)
     term.setBackgroundColor(colours.black)
     term.write(" CTRL MODE ")
-    paintutils.drawFilledBox(87, 9, 92, 11, colours.green) -- SRM
-    term.setCursorPos(88, 10)
+    paintutils.drawFilledBox(95, 9, 100, 11, colours.green) -- SRM
+    term.setCursorPos(96, 10)
     term.setTextColor(colours.white)
     term.write("SRM")
-    paintutils.drawFilledBox(93, 9, 99, 11, colours.blue) -- IRM
+    paintutils.drawFilledBox(101, 9, 107, 11, colours.blue) -- IRM
     for i = 1, 3 do -- Draw the "borders" between the light blocks
         term.setTextColor(colours.black)
-        term.setCursorPos(93, i + 8)
+        term.setCursorPos(101, i + 8)
         term.write("\x95")
         local bg_color = term.getBackgroundColor()
         term.setBackgroundColor(term.getTextColor())
         term.setTextColor(bg_color)
-        term.setCursorPos(99, i + 8)
+        term.setCursorPos(107, i + 8)
         term.write("\x95")
         term.setBackgroundColor(bg_color)
     end
-    term.setCursorPos(95, 10)
+    term.setCursorPos(103, 10)
     term.setTextColor(colours.white)
     term.write("IRM")
-    paintutils.drawFilledBox(100, 9, 105, 11, colours.green) -- RUN
-    term.setCursorPos(102, 10)
+    paintutils.drawFilledBox(108, 9, 113, 11, colours.green) -- RUN
+    term.setCursorPos(110, 10)
     term.setTextColor(colours.white)
     term.write("RUN")
 end
