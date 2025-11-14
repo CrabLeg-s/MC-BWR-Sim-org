@@ -1,4 +1,4 @@
-! TEMPLAR V2 (Minecraft BWR sim) Devlog
+!TEMPLAR V2 (Minecraft BWR sim) Devlog
 AKA CrabLeg's attempt at staying somewhat organized or something
 
 
