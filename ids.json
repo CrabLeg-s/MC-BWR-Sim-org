@@ -1,6 +1,6 @@
 {
-  "computer": 10,
+  "computer": 11,
   "peripheral.monitor": 0,
-  "peripheral.computer": 1,
-  "peripheral.speaker": 1
+  "peripheral.computer": 2,
+  "peripheral.speaker": 4
 }

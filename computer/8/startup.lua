@@ -248,6 +248,8 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         end
     end
 
+
+
     local function checklistMenu()
         printTopBar()
         local files = fs.list("checklists")
@@ -314,10 +316,11 @@ function levelDisplay() -- Prints out the vertical gradient display
         term.setCursorPos(2, i)
         term.write("\x95")
     end
-    term.setCursorPos(2, 21)
-    term.setBackgroundColor(colours.black)
+    term.setCursorPos(6, 21)
     term.setTextColor(colours.grey)
-    term.write("\x8A\x8F\x8F\x8F\x85")
+    term.setBackgroundColor(colours.black)
+    term.write("\x95")
+
     term.setCursorPos(6, 2)
     term.write("\x95")
     for i = 3, 20 do
@@ -355,26 +358,27 @@ function levelDisplay() -- Prints out the vertical gradient display
     term.write("\x83\x83\x83")
 
     -- This ensures the top bit above the "SEL" text is the same colour as the lowest part of the gradient
-    term.setBackgroundColor(colours.lightGrey)
+    term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
     term.setCursorPos(3, 19)
     term.write("SEL")
     term.setCursorPos(3, 20)
+    term.setBackgroundColor(colours.green)
     term.write(" "..string.format("%d", vertical_pos).." ")
     term.setTextColor(colours.black)
 end
 
 function resolutionSelector() -- Prints the resolution selector on the bottom of the radial gradient display
-    term.setCursorPos(14, 23)
+    term.setCursorPos(18, 23)
     term.setTextColor(colours.white)
     term.setBackgroundColor(colours.black)
     term.write("RES:       ")
-    term.setCursorPos(19, 23)
-    term.write(string.format("%d", temp_tolerance))
     term.setCursorPos(23, 23)
+    term.write(string.format("%d", temp_tolerance))
+    term.setCursorPos(27, 23)
     term.setBackgroundColor(colours.grey)
     term.write(" + ")
-    term.setCursorPos(10, 23)
+    term.setCursorPos(14, 23)
     term.write(" - ")
 end
 
@@ -417,13 +421,26 @@ function printTempDisplay(vertical_slice) -- Prints out the radial temperature g
         term.write(string.format("%d", (math.abs(rods_temps[vertical_slice][i] - average_temp)/10)))
     end
 
-    drawBorder(8, 19, colours.grey)
+    -- select up arrow down arrow border
+    term.setCursorPos(2, 22)
+    term.setBackgroundColor(colours.grey)
+    term.setTextColor(colours.black)
+    term.write("\x95")
 
-    paintutils.drawFilledBox(8, 19, 10, 20, colours.lightGrey)
-    term.setCursorPos(8, 19)
+    term.setCursorPos(2, 23)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.grey)
+    term.write("\x8A\x8F\x8F\x8F\x85")
+    term.setCursorPos(6, 22)
+    term.write("\x95")
+
+
+    -- up down arrows
+    paintutils.drawFilledBox(3, 20, 5, 22, colours.black)
+    term.setCursorPos(3, 21)
     term.setTextColor(colours.white)
     term.write("_\x18_")
-    term.setCursorPos(9, 20)
+    term.setCursorPos(4, 22)
     term.write("\x19")
 end
 
@@ -449,36 +466,47 @@ function printControlRodDisplay() -- Prints the control rod display
         -- Write rod position
         term.setTextColor(colours.black)
         term.setBackgroundColor(colours.lightGrey)
-        term.setCursorPos(pos[1]+31, pos[2]) term.write("  ") 
+        term.setCursorPos(pos[1]+32, pos[2]) term.write("  ") 
         if control_rods[i] == 100 then 
-            drawBorder(pos[1]+32, pos[2], colours.red)
-            term.setCursorPos(pos[1]+31, pos[2])
+            drawBorder(pos[1]+33, pos[2], colours.red)
+            term.setCursorPos(pos[1]+32, pos[2])
             term.setBackgroundColor(colours.red) 
             term.write("XX")
         elseif control_rods[i] == 0 then 
-            drawBorder(pos[1]+32, pos[2], colours.green)
-            term.setCursorPos(pos[1]+31, pos[2])
+            drawBorder(pos[1]+33, pos[2], colours.green)
+            term.setCursorPos(pos[1]+32, pos[2])
             term.setBackgroundColor(colours.green) 
             term.write("IN")
         else
-            drawBorder(pos[1]+32, pos[2], colours.lightGrey)
-            term.setCursorPos(pos[1]+31, pos[2])
+            drawBorder(pos[1]+33, pos[2], colours.lightGrey)
+            term.setCursorPos(pos[1]+32, pos[2])
             term.write(string.format("%d", control_rods[i]))
         end
         rods_sum = rods_sum + control_rods[i]
     end
 
     -- average rod position in the bottom left
-    local average_position = rods_sum / 21
-    drawBorder(36, 19, colours.grey)
-    term.setCursorPos(36, 19)
-    term.setBackgroundColor(colours.grey)
-    term.setTextColor(colours.white)
-    term.write("AVG")
+    local average_position = rods_sum / 76
+    term.setCursorPos(41, 19)
+    term.write("\x83\x83\x83")
+    term.setTextColor(term.getBackgroundColor())
+    term.setBackgroundColor(colours.black)
+    term.write("\x94")
+    term.setCursorPos(41, 20)
     term.setBackgroundColor(colours.lightGrey)
     term.setTextColor(colours.black)
-    term.setCursorPos(36, 20) term.write("   ") term.setCursorPos(36, 20)
+    term.write("AVG")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.lightGrey)
+    term.write("\x95")
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.black)
+    term.setCursorPos(41, 21) term.write("   ") term.setCursorPos(41, 21)
     term.write(string.format("%d", average_position))
+    term.setCursorPos(44, 21)
+    term.setTextColor(term.getBackgroundColor())
+    term.setBackgroundColor(colours.black)
+    term.write("\x95")
 end
 
 -- 7 SEGMENT DISPLAY CODE
@@ -549,7 +577,25 @@ end
 -- 7 SEGMENT DISPLAY CODE
 -- Should probably make this a library or something
 
-function reactorInstruments() -- APRM, IRM, SRM, period monitoring, control mode
+function reactorInstruments() -- APRM, IRM, SRM, period monitoring, control mode, coordinates
+    --horizontal coordinates (X)
+    term.setCursorPos(8, 1)
+    term.setBackgroundColor(colours.black)
+    term.write("1  2  3  4  5  6  7  8  9  0")
+
+    term.setCursorPos(41, 1)
+    term.write("1  2  3  4  5  6  7  8  9  0")
+
+    --vertical coordinates (Y)
+
+    for i = 1, 9 do
+        term.setCursorPos(38, 1 + (i*2))
+        term.write(tostring(i))
+    end
+    term.setCursorPos(38, 1 + (10*2))
+    term.write("0")
+
+
     paintutils.drawBox(71, 2, 91, 6, colours.grey)
     term.setCursorPos(76, 2)
     term.setBackgroundColor(colours.black)
@@ -676,7 +722,7 @@ function interactLoop() -- Button interactions
             end
         end
 
-        if checkTouched(23, 23, 25, 23, x, y) then -- Increase resolution
+        if checkTouched(27, 23, 29, 23, x, y) then -- Increase resolution
             temp_tolerance = math.min(200, temp_tolerance + 10)
             term.redirect(mon1)
             printTempDisplay(vertical_pos)
@@ -684,7 +730,7 @@ function interactLoop() -- Button interactions
             resolutionSelector()
         end
 
-        if checkTouched(10, 23, 12, 23, x, y) then -- Decrease resolution
+        if checkTouched(14, 23, 16, 23, x, y) then -- Decrease resolution
             temp_tolerance = math.max(10, temp_tolerance - 10)
             term.redirect(mon1)
             printTempDisplay(vertical_pos)
@@ -692,14 +738,14 @@ function interactLoop() -- Button interactions
             resolutionSelector()
         end
 
-        if checkTouched(8, 20, 10, 20, x, y) then -- Increase vertical slice
+        if checkTouched(3, 21, 5, 21, x, y) then -- Increase vertical slice
             vertical_pos = math.min(5, vertical_pos + 1)
             term.redirect(mon1)
             printTempDisplay(vertical_pos)
             levelDisplay()
         end
 
-        if checkTouched(8, 19, 10, 19, x, y) then -- Decrease vertical slice
+        if checkTouched(3, 22, 5, 22, x, y) then -- Decrease vertical slice
             vertical_pos = math.max(1, vertical_pos - 1)
             term.redirect(mon1)
             printTempDisplay(vertical_pos)
