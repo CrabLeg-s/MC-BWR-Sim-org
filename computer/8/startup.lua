@@ -255,8 +255,6 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         end
     end
 
-
-
     local function checklistMenu()
         printTopBar()
         local files = fs.list("checklists")
@@ -317,7 +315,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
 
         {1, 2, 3},
 
-        {"<", 0}
+        {"\x11", 0, "\x12"}
 
         }
 
@@ -359,28 +357,72 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
                 term.setCursorPos(column*3, row*2 + 1)
                 term.write(tostring(keypad[row][column]))
 
-                if row == 4 and column == 2 then
-                    term.setCursorPos(column*3 +2, row*2)
-                    term.setBackgroundColor(colours.black)
-                    term.setTextColor(colours.grey)
-                    term.write("\x83\x83\x81")
-                end
+                
 
             end 
         end
         -- KEYPAD --
 
-
-        local files = fs.list("setpoints")
-        for i = 1, #files do -- print checklists list
-            file_chars = string.len((files[i]):gsub(".txt", ""))
-            term.setCursorPos(mon2w - 10, i + 2)
+        local boxes = 4
+        term.setCursorPos(11, 3)
+        term.setTextColor(colours.lightGrey)
+        term.setBackgroundColor(colours.black)
+        term.write("--\x10")
+        for i = 1, boxes do 
+            if i == 1 then
+            else
+                term.setBackgroundColor(colours.grey)
+                term.setTextColor(colours.lightGrey)
+                term.setCursorPos(11, i*2 + 1)
+                term.write("SET")
+            end
+            
+            --number displays
+            term.setCursorPos(mon2w - 21, i*2)
+            term.setBackgroundColor(colours.grey)
+            term.setTextColor(colours.black)
+            if i == 1 then for i = 1, 10 do term.write("\x8F") end else
+                for i = 1, 10 do term.write("\x8C") end
+            end
+            term.setCursorPos(mon2w - 21, i*2 + 1)
             term.setBackgroundColor(colours.grey)
             term.setTextColor(colours.white)
             term.write("          ")
-            term.setCursorPos(mon2w - 8, i+2)
+            term.setCursorPos(mon2w - 20, i*2+1)
+            term.setBackgroundColor(colours.black)
+            local val = 1234
+            term.setTextColor(colours.green)
+            term.write(tostring(val))
+            for i = 1, 8 - #tostring(val) do
+                term.write(" ")
+            end
+            term.setBackgroundColor(colours.black)
+            term.setTextColor(colours.grey)
+            if i == boxes then term.setCursorPos(mon2w - 21, i*2+ 2)
+                for i = 1, 10 do term.write("\x83") end
+            end
+        end
+
+        local files = fs.list("setpoints")
+        for i = 1, #files do 
+            file_chars = string.len((files[i]):gsub(".txt", ""))
+            term.setCursorPos(mon2w - 10, i*2)
+            term.setBackgroundColor(colours.grey)
+            term.setTextColor(colours.black)
+            if i == 1 then for i = 1, 10 do term.write("\x8F") end else
+                for i = 1, 10 do term.write("\x8C") end
+            end
+            term.setCursorPos(mon2w - 10, i*2 + 1)
+            term.setBackgroundColor(colours.grey)
+            term.setTextColor(colours.white)
+            term.write("          ")
+            term.setCursorPos(mon2w - 9, i*2+1)
             term.write((files[i]):gsub(".txt", ""))
             term.setBackgroundColor(colours.black)
+            term.setTextColor(colours.grey)
+            if i == #files then term.setCursorPos(mon2w - 10, i*2+ 2)
+                for i = 1, 10 do term.write("\x83") end
+            end
         end
         local event, side, x, y = os.pullEvent("monitor_touch")
         checkTopBar(x, y, side) -- check for menu change
