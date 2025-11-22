@@ -66,35 +66,37 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         term.setBackgroundColor(colours.black)
     end
 
-    local function checkTopBar(x, y) -- check if top bar pressed
-        if y == 1 and x >= 10 and x < 15 then
-            mfdmenu = "annunciators"
-            buttonPress()
-        elseif y == 1 and x >= 18 and x < 23 then
-            mfdmenu = "autocontrol"
-            buttonPress()
-        elseif y == 1 and x >= 2 and x < 7 then
-            mfdmenu = "main"
-            buttonPress()
+    local function checkTopBar(x, y, side) -- check if top bar pressed
+        if side == "right" then
+            if y == 1 and x >= 10 and x < 15 then
+                mfdmenu = "annunciators"
+                buttonPress()
+            elseif y == 1 and x >= 18 and x < 23 then
+                mfdmenu = "autocontrol"
+                buttonPress()
+            elseif y == 1 and x >= 2 and x < 7 then
+                mfdmenu = "main"
+                buttonPress()
+            end
         end
     end
 
     local function mfdAnnunciators()
         printTopBar()
         local event, side, x, y = os.pullEvent("monitor_touch")
-        checkTopBar(x, y) -- check for menu change
+        checkTopBar(x, y, side) -- check for menu change
     end
 
     local function mfdAutocontrol()
         printTopBar()
         local event, side, x, y = os.pullEvent("monitor_touch")
-        checkTopBar(x, y) -- check for menu change
+        checkTopBar(x, y, side) -- check for menu change
     end
 
     local function mfdMain()
         printTopBar()
         local event, side, x, y = os.pullEvent("monitor_touch")
-        checkTopBar(x, y) -- check for menu change
+        checkTopBar(x, y, side) -- check for menu change
     end
 
     while true do

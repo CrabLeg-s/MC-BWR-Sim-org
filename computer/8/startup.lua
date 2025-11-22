@@ -207,6 +207,11 @@ function flashLoop() -- function for flashing lights/buttons
     end
 end
 
+
+
+
+
+
 function mfdLoop() -- Manages the small side monitor - error messages and checklists
     mon2w, mon2h = mon2.getSize()
 
@@ -235,16 +240,18 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         term.setBackgroundColor(colours.black)
     end
 
-    local function checkTopBar(x, y) -- check if top bar pressed
-        if y == 1 and x >= 10 and x < 15 then
-            mfdmenu = "annunciators"
-            buttonPress()
-        elseif y == 1 and x >= 18 and x < 23 then
-            mfdmenu = "autocontrol"
-            buttonPress()
-        elseif y == 1 and x >= 2 and x < 7 then
-            mfdmenu = "checklists"
-            buttonPress()
+    local function checkTopBar(x, y, side) -- check if top bar pressed
+        if side == "right" then
+            if y == 1 and x >= 10 and x < 15 then
+                mfdmenu = "annunciators"
+                buttonPress()
+            elseif y == 1 and x >= 18 and x < 23 then
+                mfdmenu = "autocontrol"
+                buttonPress()
+            elseif y == 1 and x >= 2 and x < 7 then
+                mfdmenu = "checklists"
+                buttonPress()
+            end
         end
     end
 
@@ -263,7 +270,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
             term.setBackgroundColor(colours.black)
         end
         local event, side, x, y = os.pullEvent("monitor_touch")
-        checkTopBar(x, y) -- check for menu change
+        checkTopBar(x, y, side) -- check for menu change
         if y > 2 and y < #files + 3 and x > mon2w/2 - 11 and x < mon2w/2 + 11 then -- check if monitor_touch is in the x axis boundary
             buttonPress()
             for i = 1, #files do
@@ -276,7 +283,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
                     write(checklistFileContents)
                     checklistFile.close()
                     local event, side, x, y = os.pullEvent("monitor_touch") -- "press any key to continue" except it's a key press
-                    checkTopBar(x, y)
+                    checkTopBar(x, y, side)
                 end
             end
         end
@@ -284,14 +291,99 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
 
     local function mfdAnnunciators()
         printTopBar()
+        local warnings = {"MODE MISMATCH", "IPR LVL MISMATCH"}
+        for i = 1, #warnings do -- print checklists list
+            str_chars = string.len(warnings[i])
+            term.setCursorPos(mon2w/2 - 10, i + 2)
+            term.setBackgroundColor(colours.grey)
+            term.write("[                   ]")
+            term.setCursorPos(mon2w/2 - str_chars/2, i+2)
+            term.write(warnings[i])
+            term.setBackgroundColor(colours.black)
+        end
         local event, side, x, y = os.pullEvent("monitor_touch")
-        checkTopBar(x, y) -- check for menu change
+        checkTopBar(x, y, side) -- check for menu change
     end
 
     local function mfdAutocontrol()
         printTopBar()
+
+        -- KEYPAD --
+        local keypad = { 
+
+        {7, 8, 9},
+
+        {4, 5, 6},
+
+        {1, 2, 3},
+
+        {"<", 0}
+
+        }
+
+        for row = 1, #keypad do 
+            for column = 1, #keypad[row] do
+                term.setBackgroundColor(colours.grey)
+                term.setCursorPos(column*3 - 1, row*2 + 1)
+                term.write("  ")
+                term.setBackgroundColor(colours.black)
+                term.setTextColor(colours.grey)
+                term.write("\x95")
+
+                if row == 1 then
+                    term.setCursorPos(column*3 - 1, row*2)
+                    term.setTextColor(colours.black)
+                    term.setBackgroundColor(colours.grey)
+                    term.write("\x8F\x8F")
+                    term.setBackgroundColor(colours.black)
+                    term.setTextColor(colours.grey)
+                    term.write("\x90")
+                end
+
+                term.setCursorPos(column*3 - 1, row*2 + 2)
+                if row < 4 then
+                    term.setBackgroundColor(colours.grey)
+                    term.setTextColor(colours.black)
+                    term.write("\x8C\x8C")
+                    term.setTextColor(colours.grey)
+                    term.setBackgroundColor(colours.black)
+                    term.write("\x91")
+                else
+                    term.setBackgroundColor(colours.black)
+                    term.setTextColor(colours.grey)
+                    term.write("\x83\x83\x81")
+                end
+                term.setBackgroundColor(colours.grey)
+                term.setTextColor(colours.white)
+
+                term.setCursorPos(column*3, row*2 + 1)
+                term.write(tostring(keypad[row][column]))
+
+                if row == 4 and column == 2 then
+                    term.setCursorPos(column*3 +2, row*2)
+                    term.setBackgroundColor(colours.black)
+                    term.setTextColor(colours.grey)
+                    term.write("\x83\x83\x81")
+                end
+
+            end 
+        end
+        -- KEYPAD --
+
+
+        local files = fs.list("setpoints")
+        for i = 1, #files do -- print checklists list
+            file_chars = string.len((files[i]):gsub(".txt", ""))
+            term.setCursorPos(mon2w - 10, i + 2)
+            term.setBackgroundColor(colours.grey)
+            term.setTextColor(colours.white)
+            term.write("          ")
+            term.setCursorPos(mon2w - 8, i+2)
+            term.write((files[i]):gsub(".txt", ""))
+            term.setBackgroundColor(colours.black)
+        end
         local event, side, x, y = os.pullEvent("monitor_touch")
-        checkTopBar(x, y) -- check for menu change
+        checkTopBar(x, y, side) -- check for menu change
     end
 
     while true do
@@ -305,6 +397,11 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         end
     end
 end
+
+
+
+
+
 
 function levelDisplay() -- Prints out the vertical gradient display
     -- Draw the box
