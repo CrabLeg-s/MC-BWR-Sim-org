@@ -138,6 +138,7 @@ function sideBar()
 end
 
 local function updateGraphs()
+    latesttime = time
     for i = 1, #raw_graphs, 1 do
         for j = 1, #raw_graphs[i] - 1, 1 do
             graphs[i][j] = raw_graphs[i][j]
@@ -295,12 +296,21 @@ function printGraphs()
                     term.write("\x86")
                 end
             end
+
+            local posx, posy = term.getCursorPos()
+            local increment = time_multiplier
+            if posy == 6 or posy == 11 or posy == 16 then
+                term.setCursorPos(21, posy)
+                term.setTextColor(colours.grey)
+                term.write(textutils.formatTime(latesttime-(i*time_multiplier*0.02), true)) -- "magic number" = 0.1 - sleep() delay => if sleep delay is 0.08, then 0.02
+            end
         end
     end
 end
 
 function main() 
     while true do
+        time = os.time()
         term.redirect(pc_term)
         term.clear()
         topBar()
