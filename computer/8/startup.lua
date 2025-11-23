@@ -211,6 +211,8 @@ end
 
 
 
+local input = 0
+local setpoints = {100, 10} -- APRM, Balancer tolerance
 
 function mfdLoop() -- Manages the small side monitor - error messages and checklists
     mon2w, mon2h = mon2.getSize()
@@ -308,15 +310,10 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
 
         -- KEYPAD --
         local keypad = { 
-
         {7, 8, 9},
-
         {4, 5, 6},
-
         {1, 2, 3},
-
         {"\x11", 0, "\x12"}
-
         }
 
         for row = 1, #keypad do 
@@ -356,18 +353,18 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
 
                 term.setCursorPos(column*3, row*2 + 1)
                 term.write(tostring(keypad[row][column]))
-
-                
-
             end 
         end
         -- KEYPAD --
 
-        local boxes = 4
+        local boxes = 2
         term.setCursorPos(11, 3)
         term.setTextColor(colours.lightGrey)
         term.setBackgroundColor(colours.black)
         term.write("--\x10")
+
+        local setpoint = "N/A"
+
         for i = 1, boxes do 
             if i == 1 then
             else
@@ -378,6 +375,8 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
             end
             
             --number displays
+            if i == 1 then val = input elseif i == 2 then val = setpoint end -- setpoint only for now
+
             term.setCursorPos(mon2w - 21, i*2)
             term.setBackgroundColor(colours.grey)
             term.setTextColor(colours.black)
@@ -390,7 +389,6 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
             term.write("          ")
             term.setCursorPos(mon2w - 20, i*2+1)
             term.setBackgroundColor(colours.black)
-            local val = 1234
             term.setTextColor(colours.green)
             term.write(tostring(val))
             for i = 1, 8 - #tostring(val) do
@@ -426,6 +424,45 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         end
         local event, side, x, y = os.pullEvent("monitor_touch")
         checkTopBar(x, y, side) -- check for menu change
+
+
+        -- Button presses handler vvv
+        local keypadButtons = {
+            {7, 8, 9},
+            {4, 5, 6},
+            {1, 2, 3},
+            {"return", 0, "changemode"},
+        }
+
+        local buttonPressed = 0
+        local column = 0
+        function checkxAxis(row)
+            if x > 1 and x < 5 then
+                column = 1
+                buttonPress()
+            elseif x > 4 and x < 8 then
+                column = 2
+                buttonPress()
+            elseif x > 7 and x < 11 then
+                column = 3
+                buttonPress()
+            end
+
+            if keypadButtons[row][column] == "return" then
+                input = input:sub(1, -2)
+            elseif x > 1 and x < 11 and #tostring(input) < 8 then
+                input = input..keypadButtons[row][column]
+            end
+        end
+        if y > 2 and y < 5 then
+            checkxAxis(1)
+        elseif y > 4 and y < 7 then
+            checkxAxis(2)
+        elseif y > 6 and y < 9 then
+            checkxAxis(3)
+        elseif y > 8 and y < 11 then
+            checkxAxis(4)
+        end
     end
 
     while true do
