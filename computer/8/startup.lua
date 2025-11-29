@@ -24,6 +24,9 @@ mon3.clear()
 
 pc_term = term.redirect(mon1)
 
+-- comm_manager
+
+os.loadAPI("comm_manager.lua")
 
 
 local positions = {
@@ -225,8 +228,9 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
     local function printTopBar()
         term.clear()
         paintutils.drawFilledBox(1, 1, mon2w, 1, colours.grey)
+        term.setTextColor(colours.white)
         term.setCursorPos(1, 1)
-        term.write("       |       |                 ")
+        term.write("       |       |       |         ")
         term.setTextColor(colours.lightBlue)
         term.write("TTK")
         term.setTextColor(colours.white)
@@ -237,8 +241,11 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         if mfdmenu == "annunciators" then term.setBackgroundColor(colours.lightGrey) elseif mfdWarning then term.setBackgroundColor(mfd_warn_colours[flashLoopClock + 2]) else term.setBackgroundColor(mfd_warn_colours[1]) end -- flashing light when not selected is managed by flashLoop()
         term.write("WARN.")
         term.setCursorPos(18, 1)
-        if mfdmenu == "autocontrol" then term.setBackgroundColor(colours.lightGrey) else term.setBackgroundColor(colours.grey) end
-        term.write("AUTOC")
+        if mfdmenu == "autocontrolpid" then term.setBackgroundColor(colours.lightGrey) else term.setBackgroundColor(colours.grey) end
+        term.write("A.PID")
+        term.setCursorPos(26, 1)
+        if mfdmenu == "autocontrolset" then term.setBackgroundColor(colours.lightGrey) else term.setBackgroundColor(colours.grey) end
+        term.write("A.SET")
         term.setBackgroundColor(colours.black)
     end
 
@@ -248,7 +255,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
                 mfdmenu = "annunciators"
                 buttonPress()
             elseif y == 1 and x >= 18 and x < 23 then
-                mfdmenu = "autocontrol"
+                mfdmenu = "autocontrolpid"
                 buttonPress()
             elseif y == 1 and x >= 2 and x < 7 then
                 mfdmenu = "checklists"
@@ -305,7 +312,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         checkTopBar(x, y, side) -- check for menu change
     end
 
-    local function mfdAutocontrol()
+    local function mfdAutocontrolPID()
         printTopBar()
 
         -- KEYPAD --
@@ -313,7 +320,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         {7, 8, 9},
         {4, 5, 6},
         {1, 2, 3},
-        {"\x11", 0, "\x12"}
+        {"\x11", 0, ","}
         }
 
         for row = 1, #keypad do 
@@ -357,13 +364,13 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         end
         -- KEYPAD --
 
-        local boxes = 2
+        local boxes = 4
         term.setCursorPos(11, 3)
         term.setTextColor(colours.lightGrey)
         term.setBackgroundColor(colours.black)
         term.write("--\x10")
 
-        local setpoint = "N/A"
+        local setpoint = comm_manager.getPID("APRM.txt", 1)
 
         for i = 1, boxes do 
             if i == 1 then
@@ -371,11 +378,27 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
                 term.setBackgroundColor(colours.grey)
                 term.setTextColor(colours.lightGrey)
                 term.setCursorPos(11, i*2 + 1)
-                term.write("SET")
+                if i == 2 then
+                    term.write(" P ")
+                elseif i == 3 then
+                    term.write(" I ")
+                elseif i == 4 then
+                    term.write(" D ")
+                end
             end
             
             --number displays
-            if i == 1 then val = input elseif i == 2 then val = setpoint end -- setpoint only for now
+            if i == 1 then 
+                val = input 
+            elseif i > 1 then 
+                val = comm_manager.getPID("APRM.txt", i - 1) 
+                if val - math.floor(val) == 0 then
+                    val = tostring(math.floor(val))
+                end
+            end 
+
+           
+
 
             term.setCursorPos(mon2w - 21, i*2)
             term.setBackgroundColor(colours.grey)
@@ -401,7 +424,7 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
             end
         end
 
-        local files = fs.list("setpoints")
+        local files = fs.list("setpoints") -- Change this to read the network attached disk
         for i = 1, #files do 
             file_chars = string.len((files[i]):gsub(".txt", ""))
             term.setCursorPos(mon2w - 10, i*2)
@@ -424,45 +447,70 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
         end
         local event, side, x, y = os.pullEvent("monitor_touch")
         checkTopBar(x, y, side) -- check for menu change
-
+        
 
         -- Button presses handler vvv
-        local keypadButtons = {
-            {7, 8, 9},
-            {4, 5, 6},
-            {1, 2, 3},
-            {"return", 0, "changemode"},
-        }
+        if side == "right" then
 
-        local buttonPressed = 0
-        local column = 0
-        function checkxAxis(row)
-            if x > 1 and x < 5 then
-                column = 1
-                buttonPress()
-            elseif x > 4 and x < 8 then
-                column = 2
-                buttonPress()
-            elseif x > 7 and x < 11 then
-                column = 3
-                buttonPress()
+            if x > 10 and x < 14 then
+                if y == 5 then -- P
+                    local value = tonumber(input)
+                    if value ~= nil then
+                        buttonPress()
+                        comm_manager.sendPID("APRM.txt", 1, value)
+                    end
+                elseif y == 7 then -- I
+                    local value = tonumber(input)
+                    if value ~= nil then
+                        buttonPress()
+                        comm_manager.sendPID("APRM.txt", 2, value)
+                    end
+                elseif y == 9 then -- D
+                    local value = tonumber(input)
+                    if value ~= nil then
+                        buttonPress()
+                        comm_manager.sendPID("APRM.txt", 3, value)
+                    end
+                end
             end
 
-            if keypadButtons[row][column] == "return" then
-                input = input:sub(1, -2)
-            elseif x > 1 and x < 11 and #tostring(input) < 8 then
-                input = input..keypadButtons[row][column]
+            local keypadButtons = {
+                {7, 8, 9},
+                {4, 5, 6},
+                {1, 2, 3},
+                {"return", 0, "."},
+            }
+
+            local buttonPressed = 0
+            local column = 0
+            function checkxAxis(row)
+                if x > 1 and x < 5 then
+                    column = 1
+                    buttonPress()
+                elseif x > 4 and x < 8 then
+                    column = 2
+                    buttonPress()
+                elseif x > 7 and x < 11 then
+                    column = 3
+                    buttonPress()
+                end
+
+                if keypadButtons[row][column] == "return" then
+                    input = input:sub(1, -2)
+                elseif x > 1 and x < 11 and #tostring(input) < 8 then
+                    input = input..keypadButtons[row][column]
+                end
             end
-        end
-        if y > 2 and y < 5 then
-            checkxAxis(1)
-        elseif y > 4 and y < 7 then
-            checkxAxis(2)
-        elseif y > 6 and y < 9 then
-            checkxAxis(3)
-        elseif y > 8 and y < 11 then
-            checkxAxis(4)
-        end
+            if y > 2 and y < 5 then
+                checkxAxis(1)
+            elseif y > 4 and y < 7 then
+                checkxAxis(2)
+            elseif y > 6 and y < 9 then
+                checkxAxis(3)
+            elseif y > 8 and y < 11 then
+                checkxAxis(4)
+            end
+        end 
     end
 
     while true do
@@ -471,8 +519,8 @@ function mfdLoop() -- Manages the small side monitor - error messages and checkl
             checklistMenu()
         elseif mfdmenu == "annunciators" then
             mfdAnnunciators()
-        elseif mfdmenu == "autocontrol" then
-            mfdAutocontrol()
+        elseif mfdmenu == "autocontrolpid" then
+            mfdAutocontrolPID()
         end
     end
 end
@@ -940,5 +988,7 @@ function main()
         parallel.waitForAny(printLoop, interactLoop, mfdLoop, flashLoop)
     end
 end
+
+comm_manager.sendPID("APRM.txt", 3, 300)
 
 parallel.waitForAll(main, graphing)

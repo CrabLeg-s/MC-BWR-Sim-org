@@ -302,7 +302,13 @@ function printGraphs()
             if posy == 6 or posy == 11 or posy == 16 then
                 term.setCursorPos(21, posy)
                 term.setTextColor(colours.grey)
-                term.write(textutils.formatTime(latesttime-(i*time_multiplier*0.02), true)) -- "magic number" = 0.1 - sleep() delay => if sleep delay is 0.08, then 0.02
+                if latesttime-(i*time_multiplier*0.02) < 0 then
+                    adjustedtime = 24 + latesttime - (i*time_multiplier*0.02)
+                else
+                    adjustedtime = latesttime-(i*time_multiplier*0.02)
+                end
+
+                term.write(textutils.formatTime(adjustedtime, true)) -- "magic number" = 0.1 - sleep() delay => if sleep delay is 0.08, then 0.02
             end
         end
     end
