@@ -16,7 +16,9 @@ AKA CrabLeg's attempt at staying somewhat organized or something
 ## Variable naming
 
 * Primary loop sections:
-  * Reactor [rct_<x>]
-  * Turbine [trb_<x>]
-  * Condenser [cnd_<x>]
-  * Condensate + feedwater system [fws_<x>]
+  * Reactor [rct_] <- Naming prefix: for example, reactor water inflow (from feedwater pumps) would be rct_water_in
+  * Turbine [trb_]
+  * Condenser [cnd_]
+  * Condensate + feedwater system [fws_]
+
+  Variable names will be listed in a drawio diagram
