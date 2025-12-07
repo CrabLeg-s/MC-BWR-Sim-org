@@ -11,3 +11,12 @@ AKA CrabLeg's attempt at staying somewhat organized or something
 * The main monitors are used mainly for output - all controls on these monitors shouldn't affect the actual simulation in any way (for example changing resolution, cycling through display options, focusing specific desired values etc...)
 * The small monitors next to the terminals - these should have multiple tabs for controlling the simulation itself, or for displaying other less relevant information (mainly warning about control misinput). For example, one tab to manage control rods, one tab to show warnings/notifications (control rod blocks, status changes) or an autocontrol tab to modify PID values
 * Terminals (computers) are used only for the graphing tool for now
+
+
+## Variable naming
+
+* Primary loop sections:
+  * Reactor [rct_<x>]
+  * Turbine [trb_<x>]
+  * Condenser [cnd_<x>]
+  * Condensate + feedwater system [fws_<x>]
