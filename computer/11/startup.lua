@@ -1,5 +1,456 @@
--- TURBINE MONITOR
+-- TURBINE MONITOR --
 
-while true do
-    sleep(0.08)
+-- Peripheral setup
+mon1 = peripheral.wrap("top")
+mon2 = peripheral.wrap("right")
+mon3 = peripheral.wrap("monitor_1")
+speaker0 = peripheral.wrap("speaker_5")
+speaker1 = peripheral.wrap("speaker_6")
+alarmspeaker = peripheral.wrap("speaker_7")
+
+speaker0.playSound("custom:smallalarm1", 1, 2)
+speaker1.playSound("custom:smallalarm1", 1, 1)
+
+mon3.setBackgroundColor(colours.black)
+mon3.setTextScale(0.5)
+mon1.setBackgroundColor(colors.black)
+mon1.setTextScale(0.5)
+mon2.setBackgroundColor(colors.black)
+mon2.setTextScale(0.5)
+
+mon1.clear()
+mon2.clear()
+mon3.clear()
+
+pc_term = term.redirect(mon1)
+
+-- comm_manager
+
+os.loadAPI("comm_manager.lua")
+
+-- color setup
+local colors = {
+    0x3333AA, -- blue
+    0x6666BB,
+    0x9999CC,
+    0xBBBBDD, -- pale blue (white would be between this and the pale red)
+    0xDDBBBB, -- pale red 
+    0xCC9999,
+    0xBB6666,
+    0xAA3333, -- red
+}
+
+-- init values
+rpm = 0
+
+
+local replacedColors = {
+    colours.orange, colours.magenta, colours.lightBlue, colours.yellow, colours.lime, colours.pink, colours.cyan, colours.purple
+}
+
+for i = 1, 8 do
+    term.setPaletteColor(replacedColors[i], colors[i])
 end
+
+mon3.setPaletteColor(colours.brown, 0x3D1C1C)
+mon3.setPaletteColor(colours.green, 0x3D3D1C)
+mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
+
+mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
+mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
+mon1.setPaletteColor(colours.green, 0x021702) 
+
+-- 7 SEGMENT DISPLAY CODE
+
+local sevenSeg = {}
+
+local digits = {
+    ["-"] = {"   ", "\x88\x8c\x84", "   "},
+    ["0"] = {"\x9c\x8c\x94", "\x91 \x91", "\x8d\x8c\x85"},
+    ["1"] = {"  \x94", "  \x91", "  \x85"},
+    ["2"] = {"\x88\x8c\x94", "\x98\x8c\x81", "\x8d\x8c "},
+    ["3"] = {"\x88\x8c\x94", "\x88\x8c\x91", "\x88\x8c\x85"},
+    ["4"] = {"\x94 \x94", "\x89\x8c\x91", "  \x85"},
+    ["5"] = {"\x9c\x8c ", "\x89\x8c\x90", "\x88\x8c\x85"},
+    ["6"] = {"\x9c\x8c ", "\x99\x8c\x90", "\x8d\x8c\x85"},
+    ["7"] = {"\x88\x8c\x94", "  \x91", "  \x85"},
+    ["8"] = {"\x9c\x8c\x94", "\x99\x8c\x91", "\x8d\x8c\x85"},
+    ["9"] = {"\x9c\x8c\x94", "\x89\x8c\x91", "\x88\x8c\x85"},
+    ["i"] = {"\x94  ", "\x91  ", "\x85  "},
+    ["n"] = {"   ", "\x98\x8c\x90", "\x85 \x85"},
+    ["f"] = {"\x9c\x8c\x84", "\x99\x8c ", "\x85  "}
+}
+
+function sevenSeg(num, length, startX, startY)
+    local numStr = string.sub(tostring(num), 1, length)
+    local fullDigits = {}
+
+    for i = 1, #numStr do
+        table.insert(fullDigits, { char = numStr:sub(i, i), color = colours.red })
+    end
+
+    for i = 1, (length - #numStr) do
+        table.insert(fullDigits, { char = "8", color = colours.brown })
+    end
+
+    for row = 1, 3 do
+        term.setCursorPos(startX, startY + row - 1)
+        for _, digit in ipairs(fullDigits) do
+            local rep = digits[digit.char]
+            if rep and rep[row] then
+                term.setTextColor(digit.color)
+                term.write(rep[row])
+            else
+                term.write("   ")
+            end
+        end
+    end
+    term.setTextColor(colours.white)
+end
+
+function removeDecimal(num)
+    -- Convert the number to a string
+    local s = tostring(num)
+    
+    -- Split the number into its integer and fractional parts
+    local intPart, fracPart = string.match(s, "^(%-?%d+)%.?(%d*)$")
+    fracPart = fracPart or ""
+    intPart = intPart or ""
+    local combined = intPart .. fracPart
+    
+    -- Determine where to place the decimal point in the combined number.
+    local decimalPosition = #intPart
+    
+    local newNumber = tonumber(combined)
+    return newNumber, decimalPosition
+end
+
+-- 7 SEGMENT DISPLAY CODE
+-- Should probably make this a library or something
+
+function printDiagram() -- turbine graphic
+
+    term.setCursorPos(2, 2)
+    term.setTextColor(colours.lightGrey)
+    term.write("--\x10\x11--\x07--\x07")
+    term.setCursorPos(8, 3)
+    term.write("|  |")
+    term.setCursorPos(8,4)
+    term.write("\x1F  \x1F  \x07-------\x07------------\x07")
+    term.setCursorPos(22, 5)
+    term.write("|")
+    term.setCursorPos(22, 6)
+    term.write("|")
+    term.setCursorPos(22, 7)
+    term.write("+")
+    term.setCursorPos(35, 5)
+    term.write("|")
+    term.setCursorPos(35, 6)
+    term.write("|")
+    term.setCursorPos(35, 7)
+    term.write("+")
+    term.setCursorPos(8, 5)
+    term.write("\x1E  \x1E  |")
+    term.setCursorPos(8, 6)
+    term.write("|  |")
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.black)
+    term.write("\x8F\x83 ")
+    term.setTextColor(colours.lightGrey)
+    term.setBackgroundColor(colours.black)
+    term.setCursorPos(8, 7)
+    term.write("|  ")
+    term.setTextColor(colours.grey)
+    term.setBackgroundColor(colours.lightGrey)
+    term.write(" HP ")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.lightGrey)
+    term.setCursorPos(8, 8)
+    term.write("|  ")
+    term.write(" \x83\x8F")
+    term.setTextColor(colours.grey)
+    term.setBackgroundColor(colours.lightGrey)
+    term.write(" ")
+    
+
+    function LPright(x, y)
+        term.setBackgroundColor(colours.lightGrey)
+        term.setTextColor(colours.black)
+        term.setCursorPos(x, y+1)
+        term.write("\x8F\x83   ")
+        term.setCursorPos(x+3, y)
+        term.write("\x8F\x83")
+        term.setCursorPos(x, y+2)
+        term.write("     ")
+        term.setCursorPos(x-1, y+3)
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.lightGrey)
+        term.write(" \x83\x8F")
+        term.setBackgroundColor(colours.lightGrey)
+        term.setTextColor(colours.black)
+        term.write("   ")
+        term.setCursorPos(x+3, y+4)
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.lightGrey)
+        term.write("\x83\x8F")
+    end
+
+    function LPleft(x, y)
+        term.setBackgroundColor(colours.lightGrey)
+        term.setTextColor(colours.black)
+        term.setCursorPos(x, y+1)
+        term.write("   \x83\x8F")
+        term.setCursorPos(x, y)
+        term.write("\x83\x8F")
+        term.setCursorPos(x, y+2)
+        term.write("     ")
+        term.setCursorPos(x, y+3)
+        term.setBackgroundColor(colours.lightGrey)
+        term.setTextColor(colours.black)
+        term.write("   ")
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.lightGrey)
+        term.write("\x8F\x83 ")
+        term.setCursorPos(x, y+4)
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(colours.lightGrey)
+        term.write("\x8F\x83 ")
+    end
+
+    LPright(23, 5)
+    LPleft(17, 5)
+    LPright(36, 5)
+    LPleft(30, 5)
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(18, 7)
+    term.write("LP1")
+    term.setCursorPos(24, 7)
+    term.write("LP2")
+    term.setCursorPos(31, 7)
+    term.write("LP3")
+    term.setCursorPos(37, 7)
+    term.write("LP4")
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.black)
+    term.setCursorPos(44, 6)
+    term.write("\x8F\x8F\x8F\x8F\x8F")
+    term.setCursorPos(44, 7)
+    term.setTextColor(colours.grey)
+    term.write(" GEN ")
+    term.setCursorPos(44, 8)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.lightGrey)
+    term.write("\x83\x83\x83\x83\x83")
+    term.setCursorPos(41, 7)
+    term.write("-\x07-")
+    term.setCursorPos(17, 10)
+    term.write("+---------+--+---------+-------\x1A")
+    term.setCursorPos(8, 9)
+    term.write("|")
+    term.setCursorPos(8, 10)
+    term.write("|")
+    term.setCursorPos(8, 11)
+    term.write("\x07------------------------------------\x1A")
+end
+
+function printAnnunciators() -- Prints and updates the annunciators on the top monitor
+
+    local annunciatorLevels = {
+        {colours.red, colours.brown}, -- level 1
+        {colours.yellow, colours.green}, -- level 2
+        {colours.blue, colours.lightBlue} -- level 3
+    }
+
+    local function annunciator(x, y, name, state, level) -- level = 1, red, warning - 2, yellow, minor caution - 3, blue
+        if state then -- set color
+            mon3.setBackgroundColor(annunciatorLevels[level][1])
+        else
+            mon3.setBackgroundColor(annunciatorLevels[level][2])
+        end
+        mon3.setTextColor(colours.white)
+
+        local nameLength = math.floor(string.len(name))
+
+        -- write the name (1st line)
+        mon3.setCursorPos(x, y)
+        mon3.write("                    ")
+        mon3.setCursorPos(x + 10 - (nameLength/2), y)
+        mon3.write(name)
+
+        -- switch color and write the bottom border part (2nd line)
+        mon3.setTextColor(mon3.getBackgroundColor())
+        mon3.setBackgroundColor(colours.black)
+        mon3.setCursorPos(x, y+1)
+        mon3.write("\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F\x8F")
+    end
+
+    -- annunciators:
+
+    annunciator(10, 3,  "TURBINE TRIP", true, 1)
+    annunciator(31, 3,  "TURBINE TROUBLE", true, 2)
+    annunciator(52, 3,  "MSIV TROUBLE", false, 1)
+
+    annunciator(10, 5,  "HIGH VIBRATION", false, 1)
+    annunciator(31, 5,  "CASING TEMP TROUBLE", true, 1)
+    annunciator(52, 5,  "TURNING GEAR ENGAGED", false, 3)
+
+    annunciator(10, 7,  "HIGH DIFF. EXPANSION", false, 1)
+    annunciator(31, 7,  "BEARING TEMP TROUBLE", true, 1)
+    annunciator(52, 7,  "BYPASS VALVE OPEN", false, 3)
+
+    annunciator(10, 9,  "SEALING TROUBLE", false, 1)
+    annunciator(31, 9,  "BEARING FLOW TROUBLE", true, 1)
+    annunciator(52, 9,  "TRIP BYPASS", true, 3)
+end
+
+rpm_target = 3000 -- RPM
+function rpmCloseup(x, y)
+
+    term.setCursorPos(x-3,y)
+    term.setTextColor(colours.red)
+    term.setBackgroundColor(colours.brown)
+    term.write("   |   ")
+    for i = 0, 2 do
+        if rpm >= rpm_target then
+            offset = (rpm - rpm_target) - (i*16)
+            term.setCursorPos(x + i + 1, y)
+            if offset >= 4 and offset < 8 then
+                term.write("\x84")
+            elseif offset >= 8 and offset < 12 then
+                term.write("\x07")
+            elseif offset >= 12 and offset < 16 then
+                term.write("\x88")
+            elseif rpm - 44 >= rpm_target then -- if RPM is right of the range
+                if i == 2 then 
+                    term.write("\x10")
+                end
+            elseif offset >= 16 and offset < 20 then
+                term.write("\x88\x84")
+            end
+        elseif rpm <= rpm_target then
+            offset = (rpm_target - rpm) - (i*16)
+            term.setCursorPos(x - i - 1, y)
+            if offset >= 4 and offset < 8 then
+                term.write("\x88")
+            elseif offset >= 8 and offset < 12 then
+                term.write("\x07")
+            elseif offset >= 12 and offset < 16 then
+                term.write("\x84")
+            elseif rpm + 44 <= rpm_target then -- if RPM is left of the range
+                if i == 2 then 
+                    term.write("\x11")
+                end
+            elseif offset >= 16 and offset < 20 then
+                term.setCursorPos(x - i - 2, y)
+                term.write("\x88\x84")
+            
+            end
+        end
+    end
+    term.setBackgroundColor(colours.black)
+end
+
+synchrodT = 0.08
+led = 0
+dPhase = 0
+
+function synchroscope()
+    local x = 20
+    local y = 15
+    while true do
+        term.redirect(mon1)
+
+        frequency_turbine = rpm/60
+        frequency_grid = 50
+        dPhase = dPhase + 2*math.pi*(frequency_turbine - frequency_grid)*synchrodT
+        dPhase = dPhase % (2*math.pi)  -- keep in [0, 2π)
+    
+        -- map [-1,1] -> [0,17]
+        local led = math.floor((dPhase / (2*math.pi)) * 18)
+
+        -- helper
+        local function draw(i, cx, cy, ch, mode)
+            local selected = (i == led)
+    
+            if mode == "fg" then
+                term.setBackgroundColor(colours.black)
+                term.setTextColor(selected and colours.red or colours.brown)
+            else
+                term.setBackgroundColor(selected and colours.red or colours.brown)
+                term.setTextColor(colours.black)
+            end
+    
+            term.setCursorPos(cx, cy)
+            term.write(ch)
+        end
+    
+        --i, x, y, character, fg/bg
+        draw(0,  x,    y,     "\x05", "fg") -- 1
+        draw(1,  x+1,  y,     "\x07", "fg") -- 2
+        draw(2,  x+2,  y,     "\x90", "fg") -- 3
+        draw(3,  x+2,  y+1,   "\x82", "fg") -- 4
+        draw(4,  x+3,  y+1,   "\x90", "fg") -- 5
+        draw(5, x+3,   y+2,   "\x81", "fg") -- 6
+        draw(6,  x+2,  y+2,   "\x9F", "bg") -- 7
+        draw(7, x+2,   y+3,   "\x81", "fg") -- 8
+        draw(8, x+1,   y+3,   "\x07", "fg") -- 9
+        draw(9, x,     y+3,   "\x16", "fg") -- 10
+        draw(10, x-1,  y+3,   "\x07", "fg") -- 11
+        draw(11, x-2,  y+3,   "\x82", "fg") -- 12
+        draw(12,  x-2, y+2,   "\x90", "fg") -- 13
+        draw(13, x-3,  y+2,   "\x82", "fg") -- 14
+        draw(14, x-3,  y+1,   "\x9F", "bg") -- 15
+        draw(15,  x-2, y+1,   "\x81", "fg") -- 16
+        draw(16,  x-2, y,     "\x9F", "bg") -- 17
+        draw(17,  x-1, y,     "\x07", "fg") -- 18
+
+        sleep(0.08)
+    end
+end
+
+vertical_pos = 1
+function printLoop() -- Main print/update loop
+    while true do
+        term.redirect(mon1)
+        printDiagram()
+        printAnnunciators()
+        rpmCloseup(20, 14)
+        sleep(0.5)
+    end
+end
+
+function interactLoop() -- Button interactions
+
+    local function buttonPress()
+        speaker0.playSound("custom:smallalarm1", 0.5, 2)
+        speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
+    end
+
+    while true do
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        buttonPress()
+    end
+end
+
+function graphing()
+    term.redirect(pc_term)
+    shell.run("term_graphs.lua")
+end
+
+function readUpdates()
+    while true do
+        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
+        sleep(0.08)
+    end
+end
+
+function main()
+    while true do
+        parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope)
+    end
+end
+
+comm_manager.sendPID("APRM.txt", 3, 300)
+
+parallel.waitForAll(main, graphing)
