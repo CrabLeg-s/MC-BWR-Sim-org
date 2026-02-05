@@ -385,8 +385,13 @@ function synchroscope()
             term.write(ch)
         end
     
+        --green led at the top
+        local selected = (0 == led)
+        term.setBackgroundColor(colours.black)
+        term.setTextColor(selected and colours.blue or colours.green)
+        term.setCursorPos(x, y)
+        term.write("\x05")
         --i, x, y, character, fg/bg
-        draw(0,  x,    y,     "\x05", "fg") -- 1
         draw(1,  x+1,  y,     "\x07", "fg") -- 2
         draw(2,  x+2,  y,     "\x90", "fg") -- 3
         draw(3,  x+2,  y+1,   "\x82", "fg") -- 4
