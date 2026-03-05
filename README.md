@@ -1,4 +1,3 @@
-Minecraft version, mods required:
+Minecraft version: Minecraft 1.18.2 | Forge
 
-Minecraft 1.18.2, forge
-CC:Tweaked
+Required mods: CC:Tweaked
