@@ -1,1 +1,4 @@
-How do markdown files work?
+Minecraft version, mods required:
+
+Minecraft 1.18.2, forge
+CC:Tweaked
