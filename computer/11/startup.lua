@@ -27,6 +27,7 @@ pc_term = term.redirect(mon1)
 -- comm_manager
 
 os.loadAPI("comm_manager.lua")
+rpm = 0
 
 -- color setup
 local colors = {
@@ -40,8 +41,7 @@ local colors = {
     0xAA3333, -- red
 }
 
--- init values
-rpm = 0
+
 
 
 local replacedColors = {
@@ -78,7 +78,8 @@ local digits = {
     ["9"] = {"\x9c\x8c\x94", "\x89\x8c\x91", "\x88\x8c\x85"},
     ["i"] = {"\x94  ", "\x91  ", "\x85  "},
     ["n"] = {"   ", "\x98\x8c\x90", "\x85 \x85"},
-    ["f"] = {"\x9c\x8c\x84", "\x99\x8c ", "\x85  "}
+    ["f"] = {"\x9c\x8c\x84", "\x99\x8c ", "\x85  "},
+    ["."] = {"   ", "   ", " \x85 "}
 }
 
 function sevenSeg(num, length, startX, startY)
@@ -304,6 +305,80 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(52, 9,  "TRIP BYPASS", true, 3)
 end
 
+function printDisplays()
+
+    -- RPM
+    term.setTextColor(colours.white)
+    paintutils.drawBox(52, 13, 72, 17, colours.grey)
+    term.setCursorPos(60, 13)
+    term.setBackgroundColor(colours.black)
+    term.write(" RPM ")
+    sevenSeg(rpm, 6, 54, 14)
+
+    -- STEAM FLOW
+    term.setTextColor(colours.white)
+    paintutils.drawBox(29, 13, 49, 17, colours.grey)
+    term.setCursorPos(33, 13)
+    term.setBackgroundColor(colours.black)
+    term.write(" STEAM FLOW ")
+    term.setTextColor(colours.black)
+    paintutils.drawFilledBox(30, 14, 48, 16, colours.lightGrey)
+    term.setCursorPos(31, 14)
+    term.write("BPS: 0 kg/s")
+    term.setCursorPos(31, 15)
+    term.write("TRB: 400 kg/s")
+    term.setCursorPos(31, 16)
+    term.write("CND: 400 kg/s")
+
+    -- PRESSURE
+    term.setTextColor(colours.white)
+    paintutils.drawBox(29, 19, 49, 23, colours.grey)
+    term.setCursorPos(31, 19)
+    term.setBackgroundColor(colours.black)
+    term.write(" PRESSURE  [kPa] ")
+    term.setTextColor(colours.black)
+    paintutils.drawFilledBox(30, 20, 48, 22, colours.lightGrey)
+    term.setCursorPos(32, 20)
+    term.write("MAIN   |   COND")
+    term.setCursorPos(32, 21)
+    term.write("7100   |    60 ")
+    -- ADD PRESSURE RATE
+
+    -- VIBRATION
+    term.setTextColor(colours.white)
+    paintutils.drawBox(61, 19, 72, 23, colours.grey)
+    paintutils.drawBox(61, 21, 72, 23, colours.grey)
+    term.setCursorPos(64, 19)
+    term.setBackgroundColor(colours.black)
+    term.write(" VIBR ")
+    term.setCursorPos(65, 21)
+    term.write(" DE ")
+    term.setBackgroundColor(colours.brown)
+    term.setCursorPos(62, 20)
+    term.write("          ")
+    term.setCursorPos(62, 22)
+    term.write("          ")
+    term.setTextColor(colours.red)
+    term.setCursorPos(63, 20)
+    term.write(math.floor(vibration).." ".."\xB5m") -- vibration
+    term.setCursorPos(62, 22)
+    term.write(" 1500 ".."\xB5m") -- differential expansion
+end
+
+vibration = 0
+function calculateVibration()
+    local amplitude_1 = 141
+    local amplitude_2 = 100
+    local critical_speed_1 = 1900
+    local critical_speed_2 = 5000
+    local width1 = 320
+    local width2 = 1000
+
+    local peak1 = amplitude_1 / (((1+(rpm-critical_speed_1))/width1)^2)
+    local peak2 = amplitude_2 / (((1+(rpm-critical_speed_2))/width2)^2)
+    vibration = peak1 + peak2 - 7.7 -- set rpm = 0 to 0 vibration
+end
+
 rpm_target = 3000 -- RPM
 function rpmCloseup(x, y)
 
@@ -356,8 +431,8 @@ led = 0
 dPhase = 0
 
 function synchroscope()
-    local x = 20
-    local y = 15
+    local x = 55
+    local y = 20
     while true do
         term.redirect(mon1)
 
@@ -420,7 +495,9 @@ function printLoop() -- Main print/update loop
         term.redirect(mon1)
         printDiagram()
         printAnnunciators()
-        rpmCloseup(20, 14)
+        rpmCloseup(55, 19)
+        calculateVibration()
+        printDisplays()
         sleep(0.5)
     end
 end
@@ -455,7 +532,5 @@ function main()
         parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope)
     end
 end
-
-comm_manager.sendPID("APRM.txt", 3, 300)
 
 parallel.waitForAll(main, graphing)

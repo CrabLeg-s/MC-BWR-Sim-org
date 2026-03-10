@@ -19,8 +19,9 @@ end
 
 
 while true do
-    shell.run("reactor", tostring(dT))
-    shell.run("turbine", tostring(dT))
+    --shell.run("reactor", tostring(dT))
+    --shell.run("turbine", tostring(dT))
+    shell.run("condenser", tostring(dT))
 
     turbine()
 

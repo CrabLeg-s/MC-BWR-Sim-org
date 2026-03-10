@@ -1,4 +1,4 @@
-local arguments = { ... }
+arguments = { ... }
 
 os.loadAPI("comm_manager.lua")
 --constants

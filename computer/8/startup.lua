@@ -217,7 +217,7 @@ end
 local input = 0
 local setpoints = {100, 10} -- APRM, Balancer tolerance
 
-function mfdLoop() -- Manages the small side monitor - error messages and checklists
+function mfdLoop() -- Manages the small side monitor
     mon2w, mon2h = mon2.getSize()
 
     local function buttonPress()
@@ -988,7 +988,5 @@ function main()
         parallel.waitForAny(printLoop, interactLoop, mfdLoop, flashLoop)
     end
 end
-
-comm_manager.sendPID("APRM.txt", 3, 300)
 
 parallel.waitForAll(main, graphing)

@@ -1,8 +1,8 @@
 {
   "computer": 16,
-  "peripheral.monitor": 1,
-  "peripheral.computer": 10,
-  "peripheral.speaker": 7,
+  "peripheral.monitor": 2,
+  "peripheral.computer": 11,
+  "peripheral.speaker": 10,
   "peripheral.drive": 0,
   "disk": 0
 }
