@@ -1,18 +1,24 @@
 arguments = { ... }
 
 condenser_volume = 1176 -- m³ 24*7*7
-condenser_steam_temperature = 310 -- K
+--condenser_steam_temperature = 310 -- K
 steam_R = 461.5 -- J/(kg*K)
 
 condenser_tube_ID = 0.020 -- inner diameter
 condenser_tube_OD = 0.022 -- outer diameter
 condenser_tube_length = 48 -- length, m. Condenser length is half of this.
 n_condenser_tubes = 30000
+
 condenser_one_tube_crosssection = 0.00031415 -- one tube area
 condenser_tube_crosssection = condenser_one_tube_crosssection*n_condenser_tubes -- total area for all tubes
-condenser_tube_area = math.pi * condenser_tube_ID * condenser_tube_length * n_condenser_tubes
-cooling_water_temp_inflow = 10 -- °C
-condenser_tube_ID_temp = 30
+condenser_tube_ID_area = math.pi * condenser_tube_ID * condenser_tube_length * n_condenser_tubes * 2
+
+condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n_condenser_tubes * 2
+
+cooling_water_temp_inflow = 20 -- °C
+condenser_tube_ID_temp = 28
+condenser_tube_OD_temp = 34
+
 
 os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
@@ -37,11 +43,12 @@ circ_water_setpoint = comm_manager.getInput("cnd/circulation_water.txt", 3) -- n
 
 
 
+
+-- Tube side heat transfer
 cooling_water_density = steam_properties.getWaterProperties(cooling_water_temp_inflow, "density")
 cooling_water_dynamic_viscosity = steam_properties.getWaterProperties(cooling_water_temp_inflow, "viscosity")
 cooling_water_thermal_conductivity = steam_properties.getWaterProperties(cooling_water_temp_inflow, "conductivity")
 cooling_water_specific_heat = (steam_properties.getWaterProperties(cooling_water_temp_inflow, "specificheat"))
-
 cooling_water_temp_outflow = math.min(condenser_tube_ID_temp - 0.1, (comm_manager.getOutput("cnd/cw_outflow_temp.txt", 1)))
 
 inflow_DT = condenser_tube_ID_temp - cooling_water_temp_inflow
@@ -58,25 +65,38 @@ Prandtl = (cooling_water_specific_heat * cooling_water_dynamic_viscosity) / cool
 -- The Gnielinski correlation is preferable for laminar flow (not used)
 Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
 cw_heat_transfer_coeff = Nusselt*(cooling_water_thermal_conductivity/condenser_tube_ID)
-cw_heat_transfer = cw_heat_transfer_coeff * condenser_tube_area * LMTD
+cw_heat_transfer = cw_heat_transfer_coeff * condenser_tube_ID_area * LMTD
 
 alpha = 0.1 -- damping factor
 cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (cw_heat_transfer / (circ_water_setpoint * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
 cooling_water_temp_outflow = math.min(condenser_tube_ID_temp, cooling_water_temp_outflow)
 
 
+-- Shell side heat transfer
 
+steam_latent_heat = steam_properties.getLatentHeat(condenser_pressure/1000)
+steam_satT = steam_properties.antoineT(condenser_pressure/1000)
 
+condenser_steam_temperature = steam_satT
 
+condensate_film_density = steam_properties.getWaterProperties(steam_satT, "density")
+steam_density = condenser_steam_mass/condenser_volume
+steam_specific_heat = steam_properties.getSpecificHeat(condenser_pressure/1000)
+condensate_film_thermal_conductivity = steam_properties.getWaterProperties(steam_satT, "conductivity")
+condensate_film_viscosity = steam_properties.getWaterProperties(steam_satT, "viscosity")
+condensate_film_specific_heat = steam_properties.getWaterProperties(steam_satT, "specificheat")
 
+h_fg_eff = steam_latent_heat + steam_specific_heat*(condenser_steam_temperature - steam_satT) + 0.68 * (condensate_film_specific_heat/1000) * (steam_satT - condenser_tube_OD_temp)
 
-
-steam_condensation_rate = steam_inflow_rate*steam_inflow_quality - 0.1
+g_constant = 9.81
+steam_heat_transfer_coefficient = n_condenser_tubes^(-1/6) * 0.725 * ((condensate_film_density*(condensate_film_density-steam_density) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*condenser_tube_OD*(steam_satT - condenser_tube_OD_temp)))^(1/4)
+steam_heat_transfer = steam_heat_transfer_coefficient * condenser_tube_OD_area * (condenser_steam_temperature - condenser_tube_OD_temp)
+steam_condensation_rate = steam_inflow_rate*steam_inflow_quality
 
 hotwell_water_mass = hotwell_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - water_outflow_rate + steam_condensation_rate) *dT
 condenser_steam_mass = condenser_steam_mass + ((steam_inflow_rate*steam_inflow_quality) - steam_condensation_rate) * dT
 
-condenser_pressure = (condenser_steam_mass*steam_R*condenser_steam_temperature)/condenser_volume --mRT/V -> Pa
+condenser_pressure = (condenser_steam_mass*steam_R*condenser_steam_temperature + 273.15)/condenser_volume --mRT/V -> Pa
 
 --save new variables
 comm_manager.sendOutput("cnd/cw_outflow_temp.txt", 1, cooling_water_temp_outflow)
@@ -96,4 +116,6 @@ print("Heat transfer coeff: "..cw_heat_transfer_coeff)
 print("Heat transfer: "..cw_heat_transfer /1000000000 .." GW")
 print("T1: "..cooling_water_temp_outflow)
 print("LMTD: "..LMTD)
+print(h_fg_eff)
+print("Heat transfer: "..steam_heat_transfer /1000000000 .." GW")
 print("----------------------------------------")

@@ -14,7 +14,7 @@ speaker1 = peripheral.wrap("speaker_9")
 mon2.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
 mon2.setPaletteColor(colours.cyan, 0x0A6B0A) -- mode selector light
 mon2.setPaletteColor(colours.green, 0x021702) 
-mon2.setPaletteColor(colours.lightBlue, 0x1C1C3D) -- indicator off
+mon2.setPaletteColor(colours.yellow, 0x1C1C3D) -- indicator off
 
 function buttonPress()
     speaker0.playSound("custom:smallalarm1", 0.5, 2)
@@ -26,7 +26,7 @@ function setpointDraw(xpos,ypos,value)
     term.setCursorPos(xpos, ypos)
     term.write("\x1E\x1E\x1E\x1E\x1E ")
 
-    if auto then mancolour = colours.lightBlue else mancolour = colours.blue end
+    if auto then mancolour = colours.yellow else mancolour = colours.blue end
     term.setTextColor(colours.black)
     term.setBackgroundColor(mancolour)
     term.write("\x95")
@@ -45,7 +45,7 @@ function setpointDraw(xpos,ypos,value)
     term.setCursorPos(xpos, ypos + 2)
     term.write("\x1F\x1F\x1F\x1F\x1F ")
 
-    if auto then autocolour = colours.blue else autocolour = colours.lightBlue end
+    if auto then autocolour = colours.blue else autocolour = colours.yellow end
     term.setTextColor(colours.black)
     term.setBackgroundColor(autocolour)
     term.write("\x95")

@@ -149,7 +149,7 @@ end
 local function addHistory(id, value, decimal)
     local values = {value, decimal}
     table.insert(raw_graphs[id], 1, values) -- insert at the start
-    while #raw_graphs[id] > (20 * 21 * 100) do
+    while #raw_graphs[id] > (20 * 21 * 10) do
       table.remove(raw_graphs[id]) -- remove the oldest value at the end
     end
     if pause == false then
