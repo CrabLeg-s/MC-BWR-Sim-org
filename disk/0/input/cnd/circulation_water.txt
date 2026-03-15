@@ -1,7 +1,9 @@
-false
 true
+true
+25000.0
 100.0
 
 -- pump 1
 -- pump 2
+-- pump 3
 -- setpoint

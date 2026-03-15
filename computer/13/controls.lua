@@ -3,33 +3,18 @@ mon2 = peripheral.wrap("right")
 setpoint = 100
 cw_pump_1 = false
 cw_pump_2 = false
+cw_pump_3 = false
+auto = false
 
--- color setup
-local colors = {
-    0x3333AA, -- blue
-    0x6666BB,
-    0x9999CC,
-    0xBBBBDD, -- pale blue (white would be between this and the pale red)
-    0xDDBBBB, -- pale red 
-    0xCC9999,
-    0xBB6666,
-    0xAA3333, -- red
-}
 
 speaker0 = peripheral.wrap("speaker_8")
 speaker1 = peripheral.wrap("speaker_9")
 
-local replacedColors = {
-    colours.orange, colours.magenta, colours.lightBlue, colours.yellow, colours.lime, colours.pink, colours.cyan, colours.purple
-}
-
-for i = 1, 8 do
-    term.setPaletteColor(replacedColors[i], colors[i])
-end
 
 mon2.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
-mon2.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
+mon2.setPaletteColor(colours.cyan, 0x0A6B0A) -- mode selector light
 mon2.setPaletteColor(colours.green, 0x021702) 
+mon2.setPaletteColor(colours.lightBlue, 0x1C1C3D) -- indicator off
 
 function buttonPress()
     speaker0.playSound("custom:smallalarm1", 0.5, 2)
@@ -39,37 +24,40 @@ end
 function setpointDraw(xpos,ypos,value)
     term.setTextColor(colours.lightGrey)
     term.setCursorPos(xpos, ypos)
-    term.write("\x1E\x1E\x1E\x1E ")
+    term.write("\x1E\x1E\x1E\x1E\x1E ")
 
+    if auto then mancolour = colours.lightBlue else mancolour = colours.blue end
     term.setTextColor(colours.black)
-    term.setBackgroundColor(colours.grey)
+    term.setBackgroundColor(mancolour)
     term.write("\x95")
-    term.setTextColor(colours.lightGrey)
+    term.setTextColor(colours.white)
     term.write("MAN.")
 
     term.setCursorPos(xpos, ypos + 1)
     term.setTextColor(colours.red)
     term.setBackgroundColor(colours.brown)
-    for i = 1, 4 - #tostring(math.floor(value)) do
+    for i = 1, 5 - #tostring(math.floor(value)) do
         term.write("0")
     end
     term.write(tostring(math.floor(value)))
     term.setTextColor(colours.lightGrey)
     term.setBackgroundColor(colours.black)
     term.setCursorPos(xpos, ypos + 2)
-    term.write("\x1F\x1F\x1F\x1F ")
+    term.write("\x1F\x1F\x1F\x1F\x1F ")
 
+    if auto then autocolour = colours.blue else autocolour = colours.lightBlue end
     term.setTextColor(colours.black)
-    term.setBackgroundColor(colours.grey)
+    term.setBackgroundColor(autocolour)
     term.write("\x95")
-    term.setTextColor(colours.lightGrey)
+    term.setTextColor(colours.white)
     term.write("AUTO")
     
     term.setBackgroundColor(colours.black)
 end
 
 function setpointInteract(xpos,ypos,clickx,clicky,value)
-    local thousands = math.floor(value / 1000)
+    local tenthousands = math.floor(value / 10000)
+    local thousands = math.floor(value % 10000 / 1000)
     local hundreds = math.floor((value % 1000) / 100)
     local tens = math.floor((value % 100) / 10)
     local ones = value % 10
@@ -77,34 +65,40 @@ function setpointInteract(xpos,ypos,clickx,clicky,value)
     if clicky == ypos then
         if clickx == xpos then
             buttonPress()
-            thousands = thousands + 1
+            tenthousands = tenthousands + 1
         elseif clickx == xpos + 1 then
             buttonPress()
-            hundreds = hundreds + 1
+            thousands = thousands + 1
         elseif clickx == xpos + 2 then
             buttonPress()
-            tens = tens + 1
+            hundreds = hundreds + 1
         elseif clickx == xpos + 3 then
+            buttonPress()
+            tens = tens + 1
+        elseif clickx == xpos + 4 then
             buttonPress()
             ones = ones + 1
         end
     elseif clicky == ypos + 2 then
         if clickx == xpos then 
             buttonPress()
-            thousands = thousands - 1
-        elseif clickx == xpos + 1 then
+            tenthousands = tenthousands - 1
+        elseif clickx == xpos + 1 then 
             buttonPress()
-            hundreds = hundreds - 1
+            thousands = thousands - 1
         elseif clickx == xpos + 2 then
             buttonPress()
-            tens = tens - 1
+            hundreds = hundreds - 1
         elseif clickx == xpos + 3 then
+            buttonPress()
+            tens = tens - 1
+        elseif clickx == xpos + 4 then
             buttonPress()
             ones = ones - 1
         end
     end
 
-    newvalue = math.max(0, math.min(3000, (thousands * 1000 + hundreds * 100 + tens * 10 + ones)))
+    newvalue = math.max(0, math.min(40000, (tenthousands * 10000 + thousands * 1000 + hundreds * 100 + tens * 10 + ones)))
     return newvalue
 end
 
@@ -112,16 +106,18 @@ function condenserCirc(xpos, ypos)
 
     circ1trip = cw_pump_1 and colours.brown or colours.red
     circ1start = cw_pump_1 and colours.brown or colours.red
-    circ2trip = cw_pump_1 and colours.brown or colours.red
-    circ2start = cw_pump_1 and colours.brown or colours.red
+    circ2trip = cw_pump_2 and colours.brown or colours.red
+    circ2start = cw_pump_2 and colours.brown or colours.red
+    circ3trip = cw_pump_1 and colours.brown or colours.red
+    circ3start = cw_pump_1 and colours.brown or colours.red
 
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
-    term.write("CONDENSER CIRCULATION")
+    term.write("CONDENSER CIRCULATION WATER")
 
     local function pump_switch(x, y, name, status)
         trip = status and colours.brown or colours.red
-        start = status and colours.blue or colours.green
+        start = status and colours.cyan or colours.green
 
         -- write pump name
         term.setCursorPos(x, y)
@@ -157,6 +153,7 @@ function condenserCirc(xpos, ypos)
     end
     pump_switch(xpos + 1, ypos + 1, "CW_1", cw_pump_1)
     pump_switch(xpos + 6, ypos + 1, "CW_2", cw_pump_2)
+    pump_switch(xpos + 11, ypos + 1, "CW_3", cw_pump_3)
 end
 
 function main()
@@ -176,7 +173,7 @@ function main()
 end
 
 function draw()
-    setpointDraw(14, 4, setpoint)
+    setpointDraw(19, 4, setpoint)
     condenserCirc(2, 3)
 end
 
@@ -186,7 +183,7 @@ function interact() -- Button interactions
         draw()
         local event, side, x, y = os.pullEvent("monitor_touch")
         if side == "right" then 
-            setpoint = setpointInteract(14,4,x,y,setpoint)
+            setpoint = setpointInteract(19,4,x,y,setpoint)
             comm_manager.sendInput("cnd/circulation_water.txt", 3, setpoint)
 
             local function checkTouched(pos1, pos2, pos3, pos4, x, y)
@@ -214,6 +211,18 @@ function interact() -- Button interactions
                 cw_pump_2 = true
                 comm_manager.sendInput("cnd/circulation_water.txt", 2, cw_pump_2)
                 draw()
+            elseif checkTouched(13, 5, 14, 6, x, y) then
+                cw_pump_3 = false
+                comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
+                draw()
+            elseif checkTouched(15, 5, 17, 6, x, y) then
+                cw_pump_3 = true
+                comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
+                draw()
+            elseif checkTouched(25, 4, 30, 4, x, y) then
+                auto = false
+            elseif checkTouched(25, 6, 30, 6, x, y) then
+                auto = true
             end
         end
     end

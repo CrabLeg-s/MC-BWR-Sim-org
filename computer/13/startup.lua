@@ -30,27 +30,6 @@ os.loadAPI("comm_manager.lua")
 
 condenser_pressure = 0
 
--- color setup
-local colors = {
-    0x3333AA, -- blue
-    0x6666BB,
-    0x9999CC,
-    0xBBBBDD, -- pale blue (white would be between this and the pale red)
-    0xDDBBBB, -- pale red 
-    0xCC9999,
-    0xBB6666,
-    0xAA3333, -- red
-}
-
-
-
-local replacedColors = {
-    colours.orange, colours.magenta, colours.lightBlue, colours.yellow, colours.lime, colours.pink, colours.cyan, colours.purple
-}
-
-for i = 1, 8 do
-    term.setPaletteColor(replacedColors[i], colors[i])
-end
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)

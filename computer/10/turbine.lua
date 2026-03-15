@@ -1,5 +1,7 @@
 arguments = { ... }
 os.loadAPI("comm_manager.lua")
+os.loadAPI("steam_properties.lua")
+
 dT = tonumber(arguments[1])
 
 rpm = 0

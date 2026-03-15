@@ -1,5 +1,7 @@
 -- MAIN SIMULATION LOOP
 os.loadAPI("comm_manager.lua")
+os.loadAPI("steam_properties.lua")
+
 dT = 0.08
 time = 0
 
