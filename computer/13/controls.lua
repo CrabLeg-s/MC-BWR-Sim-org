@@ -184,7 +184,7 @@ function interact() -- Button interactions
         local event, side, x, y = os.pullEvent("monitor_touch")
         if side == "right" then 
             setpoint = setpointInteract(19,4,x,y,setpoint)
-            comm_manager.sendInput("cnd/circulation_water.txt", 3, setpoint)
+            comm_manager.sendInput("cnd/circulation_water.txt", 4, setpoint)
 
             local function checkTouched(pos1, pos2, pos3, pos4, x, y)
                 if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
