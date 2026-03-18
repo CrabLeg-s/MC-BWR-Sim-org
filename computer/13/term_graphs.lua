@@ -12,14 +12,14 @@ local function buttonPress()
 end
 
 resolution = 1 -- 1 -> scale 1-100, 2 -> scale 1-200 etc...
-time_multiplier = 1 -- 1 -> 15 seconds for cycle
+time_multiplier = 1 -- 1 -> 20 seconds for cycle
 pause = false
 
 local graphTitles = {
-    {20, 1, colours.red, "APR"},
-    {20, 2, colours.green, "PERIOD"},
-    {30, 1, colours.blue, "GEN LOAD"},
-    {30, 2, colours.cyan, "SIN X"},
+    {17, 1, colours.red, "PRESS [hPa]"},
+    {17, 2, colours.green, "CW [t/s × 10]"},
+    {34, 1, colours.blue, "N/A"},
+    {34, 2, colours.cyan, "N/A"},
 }
 
 function topBar()
@@ -112,10 +112,10 @@ function sideBar()
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.green)
     term.write("     ")
-    local len1 = tostring(time_multiplier * 15)
+    local len1 = tostring(time_multiplier * 20)
     local len2 = #len1
     term.setCursorPos(w - 3 - math.floor(len2 / 2), 9)
-    term.write(tostring(time_multiplier * 15))
+    term.write(tostring(time_multiplier * 20))
 
     term.setBackgroundColor(colours.lightGrey)
     term.setTextColor(colours.white)
@@ -157,43 +157,6 @@ local function addHistory(id, value, decimal)
     end
 end
 
-i = 0.002
-j = 0.005
-k = 0.001
-x = 0
-z = 2.1
-w = 4.2
--- sine wave for testing
-function wave()
-    if x > 6.283185 then x = 0 end
-    x = x + i
-    local y = (math.sin(x) + 1) * 500
-
-    local val = math.floor(y)
-    local decimal = math.floor((y - val) * 2)
-    addHistory(1, val, decimal)
-end
-
-function wave2()
-    if z > 6.283185 then z = 0 end
-    z = z + j
-    local y = (math.sin(z) + 1) * 50
-
-    local val = math.floor(y)
-    local decimal = math.floor((y - val) * 2)
-    addHistory(2, val, decimal)
-end
-
-function wave3()
-    if w > 6.283185 then w = 0 end
-    w = w + k
-    local y = (math.sin(w) + 1) * 50
-
-    local val = math.floor(y)
-    local decimal = math.floor((y - val) * 2)
-    addHistory(3, val, decimal)
-end
-
 
 function printGraphs()
     for j = 1, #graphs, 1 do
@@ -201,7 +164,7 @@ function printGraphs()
         local raw_history = graphs[j]
         local history = {}
 
-        for a = 1, #raw_history - 10, (10 * time_multiplier) do
+        for a = 1, #raw_history - 10, (1 * time_multiplier) do
             full_value = (raw_history[a][1] + raw_history[a][2] / 2) / 100 * 42 + 2
 
             local val = math.floor(full_value / resolution) 
@@ -314,6 +277,18 @@ function printGraphs()
     end
 end
 
+function updateValues()
+    condenser_pressure = (comm_manager.getOutput("cnd/condenser_pressure.txt", 1)/100)
+    local val = math.floor(condenser_pressure)
+    local decimal = math.floor((condenser_pressure - val) * 2)
+    addHistory(1, val, decimal)
+
+    cw_flow = (comm_manager.getInput("cnd/circulation_water.txt", 4)/100)
+    local val = math.floor(cw_flow)
+    local decimal = math.floor((cw_flow - val) * 2)
+    addHistory(2, val, decimal)
+end
+
 function main() 
     while true do
         time = os.time()
@@ -322,11 +297,9 @@ function main()
         topBar()
         timeBar()
         sideBar()
-        wave()
-        wave2()
-        wave3()
+        updateValues()
         printGraphs()
-        sleep(0.08)
+        sleep(1)
     end
 end
 
@@ -357,6 +330,12 @@ function clickHandle()
                 end
             end
         end
+        term.redirect(pc_term)
+        term.clear()
+        topBar()
+        timeBar()
+        sideBar()
+        printGraphs()
     end
 end
 

@@ -29,7 +29,12 @@ pc_term = term.redirect(mon1)
 os.loadAPI("comm_manager.lua")
 
 condenser_pressure = 0
-
+steam_inflow = 0
+condensate_outflow = 0
+sjae_outflow = 0
+hotwell_level = 0
+hotwell_temp = 0
+steam_temp = 0
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
@@ -240,11 +245,11 @@ function printDisplays()
     term.setTextColor(colours.black)
     paintutils.drawFilledBox(39, 3, 56, 5, colours.lightGrey)
     term.setCursorPos(40, 3)
-    term.write("SJAE: 10 kg/s")
+    term.write("SJAE: "..math.floor(sjae_outflow).." kg/s")
     term.setCursorPos(40, 4)
     term.write("CAR: 0 kg/s")
     term.setCursorPos(40, 5)
-    term.write("CEP: 2090 kg/s")
+    term.write("CEP: "..math.floor(condensate_outflow).." kg/s")
 
     term.setTextColor(colours.white)
     paintutils.drawBox(38, 8, 57, 11, colours.grey)
@@ -254,9 +259,9 @@ function printDisplays()
     term.setTextColor(colours.black)
     paintutils.drawFilledBox(39, 9, 56, 10, colours.lightGrey)
     term.setCursorPos(40, 9)
-    term.write("RATE: 2100 kg/s")
+    term.write("RATE: "..math.floor(steam_inflow).." kg/s")
     term.setCursorPos(40, 10)
-    term.write("TEMP: 40 °C")
+    term.write("TEMP: "..math.floor(steam_temp).." °C")
 
     term.setTextColor(colours.white)
     paintutils.drawBox(60, 8, 77, 11, colours.grey)
@@ -266,9 +271,9 @@ function printDisplays()
     term.setTextColor(colours.black)
     paintutils.drawFilledBox(61, 9, 76, 10, colours.lightGrey)
     term.setCursorPos(62, 9)
-    term.write("LEVEL: 4.45 m")
+    term.write("LEVEL: "..math.floor(hotwell_level).." m")
     term.setCursorPos(62, 10)
-    term.write("TEMP: 30 °C")
+    term.write("TEMP: "..math.floor(hotwell_temp).." °C")
 
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
@@ -312,7 +317,13 @@ end
 
 function readUpdates()
     while true do
+        steam_temp = comm_manager.getOutput("cnd/steam_temp.txt", 1)
         condenser_pressure = comm_manager.getOutput("cnd/condenser_pressure.txt", 1)
+        steam_inflow = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
+        condensate_outflow = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
+        sjae_outflow = comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1)
+        hotwell_level = comm_manager.getOutput("cnd/hotwell_level.txt", 1)
+        hotwell_temp = comm_manager.getOutput("cnd/hotwell_temp.txt", 1)
         sleep(0.08)
     end
 end

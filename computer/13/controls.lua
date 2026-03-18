@@ -1,6 +1,8 @@
 mon2 = peripheral.wrap("right")
 
 setpoint = 100
+cw_flow = setpoint
+
 cw_pump_1 = false
 cw_pump_2 = false
 cw_pump_3 = false
@@ -156,6 +158,17 @@ function condenserCirc(xpos, ypos)
     pump_switch(xpos + 11, ypos + 1, "CW_3", cw_pump_3)
 end
 
+
+function calculateValues()
+    if setpoint > cw_flow then
+        cw_flow = cw_flow + 50
+    elseif setpoint < cw_flow then
+        cw_flow = cw_flow - 50
+    end
+
+    comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_flow)
+end
+
 function main()
     while true do
         term.redirect(mon2)
@@ -168,6 +181,9 @@ function main()
         term.setCursorPos(2, 1)
         term.write("OFGAS | HOTWL")
         term.setBackgroundColor(colours.black)
+
+        calculateValues()
+
         sleep(0.1)
     end
 end
@@ -184,7 +200,6 @@ function interact() -- Button interactions
         local event, side, x, y = os.pullEvent("monitor_touch")
         if side == "right" then 
             setpoint = setpointInteract(19,4,x,y,setpoint)
-            comm_manager.sendInput("cnd/circulation_water.txt", 4, setpoint)
 
             local function checkTouched(pos1, pos2, pos3, pos4, x, y)
                 if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 

@@ -3,6 +3,10 @@ arguments = { ... }
 condenser_volume = 1176 -- m³ 24*7*7
 --condenser_steam_temperature = 310 -- K
 steam_R = 461.5 -- J/(kg*K)
+NCG_R = 286.9 -- J/(kg*K) for NCGs (air)
+steam_molar_mass = 18.015 --kg/mol
+ncg_molar_mass = 28.97 --kg/mol, this is for air (turbine sealing leakage)
+mixture_molar_mass = 46.985 --kg/mol
 
 condenser_tube_ID = 0.019 -- inner diameter
 condenser_tube_OD = 0.020 -- outer diameter
@@ -15,7 +19,10 @@ condenser_tube_crosssection = condenser_one_tube_crosssection*n_condenser_tubes 
 condenser_tube_ID_area = math.pi * condenser_tube_ID * condenser_tube_length * n_condenser_tubes
 condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n_condenser_tubes
 
-cooling_water_temp_inflow = 20 -- °C
+-- variable in the future
+cooling_water_temp_inflow = 25 -- °C
+ncg_inleakage = 0.02 --kg/s
+sjae_mass_flow = 4 -- kg/s
 
 wall_thermal_conductivity = 17 -- Grade 7 Titanium (Ti-0.2Pd) - used for seawater
 Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
@@ -51,6 +58,8 @@ steam_satP = comm_manager.getOutput("cnd/steam_satP.txt", 1)
 steam_latent_heat = steam_properties.getLatentHeat(condenser_pressure/1000)
 steam_satT = steam_properties.antoineT(steam_satP/1000)
 steam_condensation_rate = comm_manager.getOutput("cnd/steam_condensation_rate.txt", 1)
+ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
+
 
 -- Can add superheated steam temp...
 condenser_steam_temperature = steam_satT
@@ -78,7 +87,20 @@ Prandtl = (cooling_water_specific_heat * cooling_water_dynamic_viscosity) / cool
 -- Dittus–Boelter equation is most suitable for turbulent flow. Low (laminar) flow at Re < 10000 results in (supposedly) inaccurate heat transfer coefficients.
 -- The Gnielinski correlation is preferable for laminar flow (supposedly) (not used)
 Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
-cw_heat_transfer_coeff = Nusselt*(cooling_water_thermal_conductivity/condenser_tube_ID)
+
+--NCG stuff--
+if condenser_steam_mass == 0 or ncg_mass == 0 then -- prevent division by zero
+    f_NCG = 1
+    ncg_fraction = 0
+else
+
+    ncg_fraction = ncg_mass / condenser_steam_mass
+    local term1 = (1 - ncg_fraction) ^ 0.95
+    local term2 = (1 + (ncg_fraction / (1 - ncg_fraction)) * (steam_molar_mass / ncg_molar_mass)) ^ (-0.5)
+    f_NCG = term1 * term2
+end
+-- f_NCG - coefficient based on the presence of non condensable gases in the condenser
+cw_heat_transfer_coeff = f_NCG * Nusselt*(cooling_water_thermal_conductivity/condenser_tube_ID)
 
 
 
@@ -126,10 +148,22 @@ hotwell_water_mass = hotwell_water_mass + ((steam_inflow_rate*(1-steam_inflow_qu
 condenser_steam_mass = math.max(0.1, (condenser_steam_mass + ((steam_inflow_rate*steam_inflow_quality) - steam_condensation_rate) * dT))
 
 steam_satP = (condenser_steam_mass*steam_R*(steam_satT + 273.15))/condenser_volume
-condenser_pressure = (condenser_steam_mass*steam_R*(condenser_steam_temperature + 273.15))/condenser_volume --mRT/V -> Pa
+
+
+local pressure_steam = (condenser_steam_mass*steam_R*(condenser_steam_temperature + 273.15))/condenser_volume --mRT/V -> Pa
+local pressure_ncg = (ncg_mass * NCG_R * (condenser_steam_temperature + 273.15))/condenser_volume--mRT/V -> Pa
+
+condenser_pressure = pressure_steam + pressure_ncg  -- Pa
 
 
 
+-- SJAE
+local n_ncg   = ncg_mass / ncg_molar_mass -- ncg moles
+local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
+local y_ncg   = n_ncg / (n_ncg + n_steam)  -- mole/volume fraction
+local sjae_ncg_extracted   = sjae_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
+local sjae_steam_extracted = sjae_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
+ncg_mass = ncg_mass + ncg_inleakage - sjae_ncg_extracted * dT
 
 
 --save new variables
@@ -139,6 +173,9 @@ comm_manager.sendOutput("cnd/hotwell_water_mass.txt", 1, hotwell_water_mass)
 comm_manager.sendOutput("cnd/condenser_steam_mass.txt", 1, condenser_steam_mass)
 comm_manager.sendOutput("cnd/condenser_pressure.txt", 1, condenser_pressure)
 comm_manager.sendOutput("cnd/steam_satP.txt", 1, steam_satP)
+comm_manager.sendOutput("cnd/ncg_mass.txt", 1, ncg_mass)
+comm_manager.sendOutput("cnd/sjae_suction_flow.txt", 1, sjae_mass_flow)
+comm_manager.sendOutput("cnd/steam_temp.txt", 1, condenser_steam_temperature)
 
 comm_manager.sendOutput("cnd/tube_ID_temp.txt", 1, condenser_tube_ID_temp)
 comm_manager.sendOutput("cnd/tube_OD_temp.txt", 1, condenser_tube_OD_temp)
@@ -152,13 +189,14 @@ print("circ water flow: "..circ_water_setpoint)
 print("flow velocity "..cooling_water_flow_velocity.." m/s")
 print(Reynold.."   "..Prandtl.."   "..Nusselt)
 print("Heat transfer coeff water: "..cw_heat_transfer_coeff)
-print("T1: "..cooling_water_temp_outflow)
-print(h_fg_eff)
-print(steam_heat_transfer_coefficient)
+print("Heat transfer coeff steam: "..steam_heat_transfer_coefficient)
+print("NCG Fraction: "..ncg_fraction.." m: "..ncg_mass)
+print("CW Outflow temp: "..cooling_water_temp_outflow)
 print("Heat transfer: "..heat_transfer /1000000000 .." GW")
 print(condenser_tube_ID_temp)
 print(condenser_tube_OD_temp)
-print("Rshell: "..Rshell)
-print("Rwall: "..Rwall)
-print("Rtube: "..Rtube)
+print("SJAE:")
+print("NCG: "..sjae_ncg_extracted)
+print("STEAM: "..sjae_steam_extracted)
+
 print("----------------------------------------")
