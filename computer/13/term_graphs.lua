@@ -7,8 +7,8 @@ speaker0 = peripheral.wrap("speaker_8")
 speaker1 = peripheral.wrap("speaker_9")
 
 local function buttonPress()
-    speaker0.playSound("custom:smallalarm1", 0.5, 3)
-    speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
+    --speaker0.playSound("custom:smallalarm1", 0.5, 3)
+    speaker1.playSound("minecraft:block.lever.click", 0.5, 2)
 end
 
 resolution = 1 -- 1 -> scale 1-100, 2 -> scale 1-200 etc...
@@ -46,11 +46,11 @@ function topBar()
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
     term.setCursorPos(1, 3)
-    term.write("     |   |   |   |   |    |   |   |   | ")
+    term.write(" \x19  |   |   |   |   \x19   |   |   |   |   \x19") 
     term.write(resolution * 100 + (horizontal_offset * resolution))
     term.setCursorPos(22, 3)
     term.write(resolution * 50 + (horizontal_offset * resolution))
-    term.setCursorPos(2, 3)
+    term.setCursorPos(3, 3)
     term.write(horizontal_offset * resolution)
 end
 
@@ -197,10 +197,10 @@ function printGraphs()
         local history = {}
 
         for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
-            full_value = ((raw_history[a][1] + raw_history[a][2] / 2) / 100 * 42 + 2) - (horizontal_offset*resolution*0.42)
+            full_value = (((raw_history[a][1] + raw_history[a][2] / 2) * 0.4 + 2) - ((horizontal_offset+2)*resolution*0.4))/resolution
 
-            local val = math.floor(full_value / resolution) 
-            local decimal = math.floor(((full_value / resolution) - val) * 2)
+            local val = math.floor(full_value) 
+            local decimal = math.floor(((full_value) - val) * 2)
 
             if val < 2 then val = 2 decimal = 0
             elseif val > 43 then val = 43 decimal = 1 end
@@ -337,7 +337,111 @@ function main()
     end
 end
 
+function handleClick(button, x, y)
+    local w, h = term.getSize(pc_term)
+    
+
+    if button == 1 then
+        if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
+            buttonPress()
+            if pause then pause = false else pause = true end
+        elseif x > w - 6 and x < w - 3 then -- left
+            if y == 6 then -- scale
+                if resolution <= 1 then
+                    resolution = math.max(0.25, resolution / 2)
+                else
+                    resolution = math.max(1, resolution - 1)
+                end
+                buttonPress()
+
+            elseif y == 10 then -- speed
+                time_multiplier = math.max(1, time_multiplier - 1)
+                buttonPress()
+            end
+        elseif x > w - 3 and x < w then -- right
+            if y == 6 then -- scale
+                if resolution < 1 then
+                    resolution = resolution * 2
+                else
+                    resolution = math.min(40, resolution + 1)
+                end
+                buttonPress()
+            elseif y == 10 then -- speed
+                time_multiplier = math.min(100, time_multiplier + 1)
+                buttonPress()
+            end
+        end
+
+        if x >= w - 5 and x <= w - 1 then
+            if y == 12 then -- up
+                vertical_offset = math.max(0, vertical_offset - 5)
+                buttonPress()
+            elseif y == 14 then -- down
+                vertical_offset = math.min(400, vertical_offset + 5)
+                buttonPress()
+            end
+        end
+        if x >= w - 5 and x <= w - 4 and y == 13 then -- left
+            horizontal_offset = math.max(0, horizontal_offset - 5)
+
+            buttonPress()
+        end
+        if x >= w - 2 and x <= w - 1 and y == 13 then -- right
+            horizontal_offset = math.min(400, horizontal_offset + 5)
+            buttonPress()
+        end
+    end
+    term.redirect(pc_term)
+    term.clear()
+    topBar()
+    timeBar()
+    sideBar()
+    printGraphs()
+end
+
 function clickHandle()
+    local w, h = term.getSize(pc_term)
+    local held = false
+    local heldButton, heldX, heldY
+    local timerId = nil
+
+    local function isAutoclickRegion(x, y, w, h)
+        return x > w - 6 and y > 3 and y < h - 4
+    end
+
+    while true do
+        local event, p1, p2, p3 = os.pullEvent()
+
+        if event == "mouse_click" then
+            heldButton, heldX, heldY = p1, p2, p3
+
+            -- fire immediately
+            handleClick(p1, p2, p3)
+
+            -- start repeat timer (10 CPS = 0.1s)
+            if isAutoclickRegion(heldX, heldY, w, h) then
+                held = true
+                timerId = os.startTimer(0.02)
+            else
+                held = false
+                timerId = nil
+            end
+
+        elseif event == "mouse_up" then
+            held = false
+
+        elseif event == "timer" and p1 == timerId then
+            if held then
+                handleClick(heldButton, heldX, heldY)
+                timerId = os.startTimer(0.02) -- restart timer
+            end
+        end
+    end
+end
+
+
+
+function clickHandleOld()
     while true do
         local w, h = term.getSize(pc_term)
         local event, button, x, y = os.pullEvent("mouse_click")
