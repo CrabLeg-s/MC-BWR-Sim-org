@@ -1,7 +1,7 @@
 true
 true
 false
-35000.0
+100.0
 
 -- pump 1
 -- pump 2

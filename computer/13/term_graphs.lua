@@ -63,7 +63,7 @@ function timeBar()
 
     for i = 6, h, 3 do
         term.setCursorPos(1, i)
-        term.write("-")
+        term.write("\xAF")
     end
 
     term.setCursorPos(1, h)
