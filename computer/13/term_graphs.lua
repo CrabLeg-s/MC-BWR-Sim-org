@@ -197,7 +197,7 @@ function printGraphs()
         local history = {}
 
         for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
-            full_value = (((raw_history[a][1] + raw_history[a][2] / 2) * 0.4 + 2) - ((horizontal_offset+2)*resolution*0.4))/resolution
+            full_value = (((raw_history[a][1] + raw_history[a][2] / 2) * 0.4 + (2*resolution)) - ((horizontal_offset+2)*resolution*0.4))/resolution
 
             local val = math.floor(full_value) 
             local decimal = math.floor(((full_value) - val) * 2)
