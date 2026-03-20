@@ -15,10 +15,13 @@ resolution = 1 -- 1 -> scale 1-100, 2 -> scale 1-200 etc...
 time_multiplier = 1 -- 1 -> 20 seconds for cycle
 pause = false
 
+vertical_offset = 0
+horizontal_offset = 0
+
 local graphTitles = {
     {17, 1, colours.red, "PRESS [hPa]"},
     {17, 2, colours.green, "CW [t/s × 10]"},
-    {34, 1, colours.blue, "N/A"},
+    {34, 1, colours.blue, "SJAE [g/s * 10]"},
     {34, 2, colours.cyan, "N/A"},
 }
 
@@ -43,10 +46,12 @@ function topBar()
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
     term.setCursorPos(1, 3)
-    term.write(" 0   |   |   |   |   |    |   |   |   | ")
-    term.write(resolution * 100)
+    term.write("     |   |   |   |   |    |   |   |   | ")
+    term.write(resolution * 100 + (horizontal_offset * resolution))
     term.setCursorPos(22, 3)
-    term.write(resolution * 50)
+    term.write(resolution * 50 + (horizontal_offset * resolution))
+    term.setCursorPos(2, 3)
+    term.write(horizontal_offset * resolution)
 end
 
 function timeBar()
@@ -124,14 +129,41 @@ function sideBar()
     term.setCursorPos(w - 2, 10)
     term.write("\xBB ")
 
+
+    term.setCursorPos(w - 5, 12)
+    term.setTextColor(colours.grey)
+    term.write("__")
+    term.setTextColor(colours.white)
+    term.write("\x1E")
+    term.setTextColor(colours.grey)
+    term.write("__")
+    term.setBackgroundColor(colours.lightGrey)
+    term.setTextColor(colours.white)
+    term.setCursorPos(w - 5, 13)
+    term.write(" \xAB")
+    term.setCursorPos(w - 2, 13)
+    term.write("\xBB ")
+    term.setCursorPos(w - 5, 14)
+    term.setTextColor(colours.grey)
+    term.write("\xAF\xAF")
+    term.setTextColor(colours.white)
+    term.write("\x1F")
+    term.setTextColor(colours.grey)
+    term.write("\xAF\xAF")
+
+
+
     local colour = 0
     if pause then colour = colours.green else colour = colours.red end
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.grey)
-    term.setCursorPos(w - 5, 12)
-    term.write("\x8F\x8F\x8F\x8F\x8F")
-    term.setCursorPos(w - 5, 13)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.green)
+    term.setCursorPos(w - 5, 17)
+    realtime = textutils.formatTime(time, true)
+    if #realtime == 4 then write("0") end
+    term.write(realtime)
+    term.setCursorPos(w - 5, 18)
     term.setTextColor(colours.white)
+    term.setBackgroundColor(colour)
     if pause then term.write(" RUN ") else term.write("PAUSE") end
 
     term.setBackgroundColor(colours.black)
@@ -164,8 +196,8 @@ function printGraphs()
         local raw_history = graphs[j]
         local history = {}
 
-        for a = 1, #raw_history - 10, (1 * time_multiplier) do
-            full_value = (raw_history[a][1] + raw_history[a][2] / 2) / 100 * 42 + 2
+        for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
+            full_value = ((raw_history[a][1] + raw_history[a][2] / 2) / 100 * 42 + 2) - (horizontal_offset*resolution*0.42)
 
             local val = math.floor(full_value / resolution) 
             local decimal = math.floor(((full_value / resolution) - val) * 2)
@@ -265,11 +297,8 @@ function printGraphs()
             if posy == 6 or posy == 11 or posy == 16 then
                 term.setCursorPos(21, posy)
                 term.setTextColor(colours.grey)
-                if latesttime-(i*time_multiplier*0.02) < 0 then
-                    adjustedtime = 24 + latesttime - (i*time_multiplier*0.02)
-                else
-                    adjustedtime = latesttime-(i*time_multiplier*0.02)
-                end
+               
+                adjustedtime = (latesttime - (vertical_offset/60) -(i*time_multiplier*0.02))%24
 
                 term.write(textutils.formatTime(adjustedtime, true)) -- "magic number" = 0.1 - sleep() delay => if sleep delay is 0.08, then 0.02
             end
@@ -287,6 +316,11 @@ function updateValues()
     local val = math.floor(cw_flow)
     local decimal = math.floor((cw_flow - val) * 2)
     addHistory(2, val, decimal)
+
+    sjae_outflow = (comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1) * 100)
+    local val = math.floor(sjae_outflow)
+    local decimal = math.floor((sjae_outflow - val) * 2)
+    addHistory(3, val, decimal)
 end
 
 function main() 
@@ -309,12 +343,16 @@ function clickHandle()
         local event, button, x, y = os.pullEvent("mouse_click")
         term.redirect(pc_term)
         if button == 1 then
-            if x > w - 6 and x < w and y > 11 and y < 14 then -- pause/run
+            if x > w - 6 and x < w and y > 16 and y < 19 then -- pause/run
                 buttonPress()
                 if pause then pause = false else pause = true end
             elseif x > w - 6 and x < w - 3 then -- left
                 if y == 6 then -- scale
-                    resolution = math.max(1, resolution - 1)
+                    if resolution <= 1 then
+                        resolution = math.max(0.25, resolution / 2)
+                    else
+                        resolution = math.max(1, resolution - 1)
+                    end
                     buttonPress()
                 elseif y == 10 then -- speed
                     time_multiplier = math.max(1, time_multiplier - 1)
@@ -322,12 +360,35 @@ function clickHandle()
                 end
             elseif x > w - 3 and x < w then -- right
                 if y == 6 then -- scale
-                    resolution = math.min(40, resolution + 1)
+                    if resolution < 1 then
+                        resolution = resolution * 2
+                    else
+                        resolution = math.min(40, resolution + 1)
+                    end
                     buttonPress()
                 elseif y == 10 then -- speed
                     time_multiplier = math.min(100, time_multiplier + 1)
                     buttonPress()
                 end
+            end
+
+            if x >= w - 5 and x <= w - 1 then
+                if y == 12 then -- up
+                    vertical_offset = math.max(0, vertical_offset - 5)
+                    buttonPress()
+                elseif y == 14 then -- down
+                    vertical_offset = math.min(400, vertical_offset + 5)
+                    buttonPress()
+                end
+            end
+            if x >= w - 5 and x <= w - 4 and y == 13 then -- left
+                horizontal_offset = math.max(0, horizontal_offset - 5)
+
+                buttonPress()
+            end
+            if x >= w - 2 and x <= w - 1 and y == 13 then -- right
+                horizontal_offset = math.min(400, horizontal_offset + 5)
+                buttonPress()
             end
         end
         term.redirect(pc_term)

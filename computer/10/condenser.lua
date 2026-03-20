@@ -21,7 +21,6 @@ condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n
 
 -- variable in the future
 cooling_water_temp_inflow = 25 -- °C
-ncg_inleakage = 0.02 --kg/s
 sjae_mass_flow = 4 -- kg/s
 
 wall_thermal_conductivity = 17 -- Grade 7 Titanium (Ti-0.2Pd) - used for seawater
@@ -64,6 +63,18 @@ ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
 -- Can add superheated steam temp...
 condenser_steam_temperature = steam_satT
 
+sjae_count = comm_manager.getInput("cnd/sjae.txt", 1)
+motive_flow_per_sjae = comm_manager.getInput("cnd/sjae.txt", 2)
+
+local sjae_motive_flow = motive_flow_per_sjae * sjae_count
+local suction_fraction_0 = 0.05
+local sjae_motive_pressure = 7100000
+local sjae_discharge_pressure = 101000
+-- SJAE
+suction_fraction = suction_fraction_0*((condenser_pressure / 6000)^0.3)*((sjae_motive_pressure / 7100000)^0.5)*((sjae_discharge_pressure / 101000)^(-0.6))
+sjae_mass_flow = suction_fraction * sjae_motive_flow
+
+ncg_inleakage = math.max(0, -((condenser_pressure/1000)-101)*0.0001)
 
 
 -- Tube side heat transfer
@@ -165,6 +176,7 @@ local sjae_ncg_extracted   = sjae_mass_flow * y_ncg * (ncg_molar_mass / mixture_
 local sjae_steam_extracted = sjae_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
 ncg_mass = ncg_mass + ncg_inleakage - sjae_ncg_extracted * dT
 
+condenser_steam_mass = condenser_steam_mass - sjae_steam_extracted * dT
 
 --save new variables
 comm_manager.sendOutput("cnd/steam_condensation_rate.txt", 1, steam_condensation_rate)
@@ -198,5 +210,6 @@ print(condenser_tube_OD_temp)
 print("SJAE:")
 print("NCG: "..sjae_ncg_extracted)
 print("STEAM: "..sjae_steam_extracted)
+
 
 print("----------------------------------------")
