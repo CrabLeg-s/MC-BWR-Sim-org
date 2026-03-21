@@ -21,7 +21,7 @@ horizontal_offset = 0
 local graphTitles = {
     {17, 1, colours.red, "PRESS [hPa]"},
     {17, 2, colours.green, "CW [t/s × 10]"},
-    {34, 1, colours.blue, "SJAE [g/s * 10]"},
+    {34, 1, colours.blue, "SJAE [dg/s]"},
     {34, 2, colours.cyan, "N/A"},
 }
 
@@ -47,6 +47,9 @@ function topBar()
     term.setTextColor(colours.white)
     term.setCursorPos(1, 3)
     term.write(" \x19  |   |   |   |   \x19   |   |   |   |   \x19") 
+    if #tostring(resolution * 100 + (horizontal_offset * resolution)) > 3 then
+        term.setCursorPos(41 - #tostring(resolution * 100 + (horizontal_offset * resolution)), 3)
+    end
     term.write(resolution * 100 + (horizontal_offset * resolution))
     term.setCursorPos(22, 3)
     term.write(resolution * 50 + (horizontal_offset * resolution))
@@ -317,7 +320,7 @@ function updateValues()
     local decimal = math.floor((cw_flow - val) * 2)
     addHistory(2, val, decimal)
 
-    sjae_outflow = (comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1) * 100)
+    sjae_outflow = (comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1) * 10)
     local val = math.floor(sjae_outflow)
     local decimal = math.floor((sjae_outflow - val) * 2)
     addHistory(3, val, decimal)
@@ -348,7 +351,7 @@ function handleClick(button, x, y)
         elseif x > w - 6 and x < w - 3 then -- left
             if y == 6 then -- scale
                 if resolution <= 1 then
-                    resolution = math.max(0.25, resolution / 2)
+                    resolution = math.max(0.125, resolution / 2)
                 else
                     resolution = math.max(1, resolution - 1)
                 end
@@ -436,71 +439,6 @@ function clickHandle()
                 timerId = os.startTimer(0.02) -- restart timer
             end
         end
-    end
-end
-
-
-
-function clickHandleOld()
-    while true do
-        local w, h = term.getSize(pc_term)
-        local event, button, x, y = os.pullEvent("mouse_click")
-        term.redirect(pc_term)
-        if button == 1 then
-            if x > w - 6 and x < w and y > 16 and y < 19 then -- pause/run
-                buttonPress()
-                if pause then pause = false else pause = true end
-            elseif x > w - 6 and x < w - 3 then -- left
-                if y == 6 then -- scale
-                    if resolution <= 1 then
-                        resolution = math.max(0.25, resolution / 2)
-                    else
-                        resolution = math.max(1, resolution - 1)
-                    end
-                    buttonPress()
-                elseif y == 10 then -- speed
-                    time_multiplier = math.max(1, time_multiplier - 1)
-                    buttonPress()
-                end
-            elseif x > w - 3 and x < w then -- right
-                if y == 6 then -- scale
-                    if resolution < 1 then
-                        resolution = resolution * 2
-                    else
-                        resolution = math.min(40, resolution + 1)
-                    end
-                    buttonPress()
-                elseif y == 10 then -- speed
-                    time_multiplier = math.min(100, time_multiplier + 1)
-                    buttonPress()
-                end
-            end
-
-            if x >= w - 5 and x <= w - 1 then
-                if y == 12 then -- up
-                    vertical_offset = math.max(0, vertical_offset - 5)
-                    buttonPress()
-                elseif y == 14 then -- down
-                    vertical_offset = math.min(400, vertical_offset + 5)
-                    buttonPress()
-                end
-            end
-            if x >= w - 5 and x <= w - 4 and y == 13 then -- left
-                horizontal_offset = math.max(0, horizontal_offset - 5)
-
-                buttonPress()
-            end
-            if x >= w - 2 and x <= w - 1 and y == 13 then -- right
-                horizontal_offset = math.min(400, horizontal_offset + 5)
-                buttonPress()
-            end
-        end
-        term.redirect(pc_term)
-        term.clear()
-        topBar()
-        timeBar()
-        sideBar()
-        printGraphs()
     end
 end
 

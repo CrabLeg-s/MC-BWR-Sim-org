@@ -34,35 +34,42 @@ dT = tonumber(arguments[1])
 
 --read variables
 
+local function nanOr(val, default)
+    if val == "NaN" then return default else return tonumber(val) end
+end
+
 --condenser sim values
 steam_inflow_rate = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
 steam_inflow_quality = comm_manager.getOutput("cnd/steam_inflow_quality.txt", 1)
 water_outflow_rate = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
-hotwell_water_mass = comm_manager.getOutput("cnd/hotwell_water_mass.txt", 1)
-condenser_steam_mass = comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1)
-condenser_pressure = comm_manager.getOutput("cnd/condenser_pressure.txt", 1)
+hotwell_water_mass = nanOr(comm_manager.getOutput("cnd/hotwell_water_mass.txt", 1), 5000)
+condenser_steam_mass = nanOr(comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1), 100)
+condenser_pressure = nanOr(comm_manager.getOutput("cnd/condenser_pressure.txt", 1), 6000)
 
 --input values (pump...)
 circ_water_pump1 = comm_manager.getInput("cnd/circulation_water.txt", 1) -- boolean
 circ_water_pump2 = comm_manager.getInput("cnd/circulation_water.txt", 2) -- boolean
 circ_water_pump3 = comm_manager.getInput("cnd/circulation_water.txt", 3) -- boolean
 circ_water_setpoint = comm_manager.getInput("cnd/circulation_water.txt", 4) -- number setpoint
+vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1) -- 0-100%
 
 -- wall temps
-condenser_tube_ID_temp = comm_manager.getOutput("cnd/tube_ID_temp.txt", 1)
-condenser_tube_OD_temp = comm_manager.getOutput("cnd/tube_OD_temp.txt", 1)
+condenser_tube_ID_temp = nanOr(comm_manager.getOutput("cnd/tube_ID_temp.txt", 1), 30)
+condenser_tube_OD_temp = nanOr(comm_manager.getOutput("cnd/tube_OD_temp.txt", 1), 30)
 
 -- shell side steam stuff
-steam_satP = comm_manager.getOutput("cnd/steam_satP.txt", 1)
+steam_satP = nanOr(comm_manager.getOutput("cnd/steam_satP.txt", 1), 101000)
 steam_latent_heat = steam_properties.getLatentHeat(condenser_pressure/1000)
 steam_satT = steam_properties.antoineT(steam_satP/1000)
-steam_condensation_rate = comm_manager.getOutput("cnd/steam_condensation_rate.txt", 1)
-ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
+steam_condensation_rate = nanOr(comm_manager.getOutput("cnd/steam_condensation_rate.txt", 1), 600)
+ncg_mass = nanOr(comm_manager.getOutput("cnd/ncg_mass.txt", 1), 1)
 
 
 -- Can add superheated steam temp...
 condenser_steam_temperature = steam_satT
 
+
+-- SJAE
 sjae_count = comm_manager.getInput("cnd/sjae.txt", 1)
 motive_flow_per_sjae = comm_manager.getInput("cnd/sjae.txt", 2)
 
@@ -70,16 +77,27 @@ local sjae_motive_flow = motive_flow_per_sjae * sjae_count
 local suction_fraction_0 = 0.05
 local sjae_motive_pressure = 7100000
 local sjae_discharge_pressure = 101000
--- SJAE
 suction_fraction = suction_fraction_0*((condenser_pressure / 6000)^0.3)*((sjae_motive_pressure / 7100000)^0.5)*((sjae_discharge_pressure / 101000)^(-0.6))
 sjae_mass_flow = suction_fraction * sjae_motive_flow
 
-ncg_inleakage = math.max(0, -((condenser_pressure/1000)-101)*0.0001)
 
+-- Vacuum breaker
+atmospheric_P = 101325
+if vacuum_breaker == 0 then
+    vacuum_breaker_flow = 0
+elseif condenser_pressure < atmospheric_P then
+    discharge_coeff = 0.7
+    vacuum_breaker_orifice_area = (vacuum_breaker/6000)
+    vacuum_breaker_flow = math.max(0, (discharge_coeff * vacuum_breaker_orifice_area * atmospheric_P * (math.sqrt((2.8/(0.4*NCG_R*20+273.15))*(((condenser_pressure/atmospheric_P)^1.42857143)-(condenser_pressure/atmospheric_P)^5)))))
+else vacuum_breaker_flow = 0
+end
+
+ncg_inleakage = math.max(0, -((condenser_pressure/1000)-101)*0.001)
+ncg_inleakage = ncg_inleakage + vacuum_breaker_flow
 
 -- Tube side heat transfer
 -- Use average temp between inflow & outflow to calculate values below !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-cooling_water_temp_outflow = math.min(condenser_tube_ID_temp - 0.1, (comm_manager.getOutput("cnd/cw_outflow_temp.txt", 1)))
+cooling_water_temp_outflow = math.min(condenser_tube_ID_temp - 0.1, (nanOr(comm_manager.getOutput("cnd/cw_outflow_temp.txt", 1), 30)))
 cooling_water_temp_average = (cooling_water_temp_inflow + cooling_water_temp_outflow) / 2
 
 cooling_water_density = steam_properties.getWaterProperties(cooling_water_temp_average, "density")
@@ -174,7 +192,7 @@ local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
 local y_ncg   = n_ncg / (n_ncg + n_steam)  -- mole/volume fraction
 local sjae_ncg_extracted   = sjae_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
 local sjae_steam_extracted = sjae_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
-ncg_mass = ncg_mass + ncg_inleakage - sjae_ncg_extracted * dT
+ncg_mass = ncg_mass + (ncg_inleakage - sjae_ncg_extracted) * dT
 
 condenser_steam_mass = condenser_steam_mass - sjae_steam_extracted * dT
 
@@ -203,6 +221,7 @@ print(Reynold.."   "..Prandtl.."   "..Nusselt)
 print("Heat transfer coeff water: "..cw_heat_transfer_coeff)
 print("Heat transfer coeff steam: "..steam_heat_transfer_coefficient)
 print("NCG Fraction: "..ncg_fraction.." m: "..ncg_mass)
+print(ncg_inleakage)
 print("CW Outflow temp: "..cooling_water_temp_outflow)
 print("Heat transfer: "..heat_transfer /1000000000 .." GW")
 print(condenser_tube_ID_temp)

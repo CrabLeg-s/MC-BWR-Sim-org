@@ -13,7 +13,7 @@ sjae_4 = false
 car_1 = false
 car_2 = false
 
-atmosphere_valve = 100
+vacuum_breaker = 100
 auto = false
 
 
@@ -168,10 +168,10 @@ function SJAE(xpos, ypos)
     pump_switch(xpos + 16, ypos + 1, "SJE4", sjae_4)
 end
 
-function ATMVLV(xpos, ypos)
+function VACBRK(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos + 1, ypos)
-    term.write("ATMVLV")
+    term.write("VACBRK")
 
     x = xpos + 1
     y = ypos + 1
@@ -183,10 +183,14 @@ function ATMVLV(xpos, ypos)
     term.setCursorPos(x + 1, y)
     term.setBackgroundColor(colours.brown)
     term.setTextColor(colours.red)
-    for i = 1, 4 - #tostring(math.floor(atmosphere_valve)) do
-        term.write("0")
+    if vacuum_breaker == 0 then
+        term.write("CLSD")
+    else
+        for i = 1, 4 - #tostring(math.floor(vacuum_breaker)) do
+            term.write("0")
+        end
+        term.write(tostring(math.floor(vacuum_breaker)))
     end
-    term.write(tostring(math.floor(atmosphere_valve)))
     
     --buttons
     term.setCursorPos(x, y + 1)
@@ -220,7 +224,14 @@ function calculateValues()
     elseif setpoint < cw_flow then
         cw_flow = cw_flow - 50
     end
+    count = 0
+    if sjae_1 then count = count + 1 end
+    if sjae_2 then count = count + 1 end
+    if sjae_3 then count = count + 1 end
+    if sjae_4 then count = count + 1 end
 
+    comm_manager.sendInput("cnd/sjae.txt", 1, count)
+    comm_manager.sendInput("cnd/vacuum_breaker.txt", 1, vacuum_breaker)
     comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_flow)
 end
 
@@ -247,7 +258,7 @@ function draw()
     setpointDraw(19, 4, setpoint)
     condenserCirc(2, 3)
     SJAE(2, 7)
-    ATMVLV(23, 7)
+    VACBRK(23, 7)
     CAR(31, 7)
 end
 
@@ -321,15 +332,12 @@ function interact() -- Button interactions
                 auto = false
             elseif checkTouched(25, 6, 30, 6, x, y) then
                 auto = true
+            elseif checkTouched(24, 9, 26, 10, x, y) then
+                vacuum_breaker = math.max(0, vacuum_breaker - 10)
+            elseif checkTouched(27, 9, 29, 10, x, y) then
+                vacuum_breaker = math.min(100, vacuum_breaker + 10)
             end
 
-            count = 0
-            if sjae_1 then count = count + 1 end
-            if sjae_2 then count = count + 1 end
-            if sjae_3 then count = count + 1 end
-            if sjae_4 then count = count + 1 end
-
-            comm_manager.sendInput("cnd/sjae.txt", 1, count)
         end
     end
 end
