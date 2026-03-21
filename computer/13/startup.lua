@@ -35,6 +35,8 @@ sjae_outflow = 0
 hotwell_level = 0
 hotwell_temp = 0
 steam_temp = 0
+car_outflow = 0
+vacuum_breaker = 0
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
@@ -43,6 +45,78 @@ mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
 mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
 mon1.setPaletteColor(colours.green, 0x021702) 
+
+alarms = {
+    sjae = {
+        condition = function()
+            return math.floor(sjae_outflow) <= 0
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm1",
+        pitch = 1,
+        speaker = speaker1,
+        delay = 0.3
+    },
+
+    high_vacuum = {
+        condition = function()
+            return math.floor(condenser_pressure) < 4000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm2",
+        pitch = 1,
+        speaker = speaker1,
+        delay = 0.5
+    },
+
+    low_vacuum = {
+        condition = function()
+            return math.floor(condenser_pressure) > 8000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm2",
+        pitch = 1,
+        speaker = speaker1,
+        delay = 0.5
+    },
+
+    no_vacuum = {
+        condition = function()
+            return math.floor(condenser_pressure) > 16000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm4",
+        pitch = 0.8,
+        speaker = speaker0,
+        delay = 1
+    },
+
+    vacuum_breaker = {
+        condition = function()
+            return math.floor(vacuum_breaker) > 0
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm1",
+        pitch = 1,
+        speaker = alarmspeaker,
+        delay = 0.3
+    }
+}
 
 -- 7 SEGMENT DISPLAY CODE
 
@@ -114,6 +188,7 @@ end
 -- Should probably make this a library or something
 
 function printDiagram() -- condenser graphic
+    term.redirect(mon1)
     term.setTextColor(colours.lightGrey)
     term.setCursorPos(2, 10)
     term.write("--+")
@@ -177,7 +252,7 @@ function printDiagram() -- condenser graphic
 end
 
 function printAnnunciators() -- Prints and updates the annunciators on the top monitor
-
+    term.redirect(mon3)
     local annunciatorLevels = {
         {colours.red, colours.brown}, -- level 1
         {colours.yellow, colours.green}, -- level 2
@@ -209,25 +284,96 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
 
     -- annunciators:
 
-    annunciator(10, 3,  "LOW VACUUM", true, 1)
-    annunciator(31, 3,  "CAR IN USE", true, 2)
-    annunciator(52, 3,  "", false, 1)
+    annunciator(10, 3,  "LOW VACUUM", alarms.low_vacuum.output, 1)
+    annunciator(31, 3,  "NO VACUUM", alarms.no_vacuum.output, 1)
+    annunciator(52, 3,  "VACUUM BREAKER", alarms.vacuum_breaker.output, 1)
 
-    annunciator(10, 5,  "HIGH VACUUM", false, 1)
-    annunciator(31, 5,  "NO SJAE", true, 1)
+    annunciator(10, 5,  "HIGH VACUUM", alarms.high_vacuum.output, 1)
+    annunciator(31, 5,  "NO SJAE", alarms.sjae.output, 1)
     annunciator(52, 5,  "", false, 3)
 
     annunciator(10, 7,  "HOTWELL LEVEL LOW", false, 1)
-    annunciator(31, 7,  "HIGH INFLOW TEMP", true, 1)
+    annunciator(31, 7,  "", false, 1)
     annunciator(52, 7,  "", false, 3)
 
     annunciator(10, 9,  "HOTWELL LEVEL HIGH", false, 1)
-    annunciator(31, 9,  "NO VACUUM", true, 1)
+    annunciator(31, 9,  "CAR IN USE", math.floor(car_outflow) > 0, 2)
     annunciator(52, 9,  "", false, 3)
 end
 
-function printDisplays()
 
+function annunciatorHandler()
+    local flash_state = false
+
+    while true do
+        flash_state = not flash_state
+
+        for name, alarm in pairs(alarms) do
+            local condition = alarm.condition()
+
+            -- latch active
+            if condition then
+                alarm.active = true
+            end
+
+            -- acknowledge handling
+            if rs.getInput("left") and alarm.active then
+                alarm.acknowledged = true
+            end
+
+            -- reset logic
+            if not condition then
+                alarm.active = false
+                alarm.acknowledged = false
+            end
+
+            -- output logic
+            if alarm.active then
+                if alarm.acknowledged then
+                    alarm.output = true
+                else
+                    alarm.output = flash_state
+                end
+            else
+                alarm.output = false
+            end
+        end
+
+
+        printAnnunciators()
+        sleep(0.5)
+    end
+end
+
+local alarm_time = {}
+
+function alarmSoundHandler()
+    while true do
+        for name, alarm in pairs(alarms) do
+            if alarm.active and alarm.acknowledged == false then
+                -- initialize counter if needed
+                alarm_time[name] = (alarm_time[name] or 0) + 0.1
+
+                if alarm_time[name] >= alarm.delay then
+                    -- play sound
+                    -- play sound: alarm.sound
+                    alarm.speaker.playSound(alarm.sound, 1.6, alarm.pitch)
+
+                    -- reset counter
+                    alarm_time[name] = 0
+                end
+            else
+                -- reset counter when alarm clears
+                alarm_time[name] = 0
+            end
+        end
+
+        sleep(0.1)
+    end
+end
+
+function printDisplays()
+    term.redirect(mon1)
     -- PRESSURE
     term.setTextColor(colours.white)
     paintutils.drawBox(60, 2, 77, 6, colours.grey)
@@ -247,7 +393,7 @@ function printDisplays()
     term.setCursorPos(40, 3)
     term.write("SJAE: "..math.floor(sjae_outflow).." kg/s")
     term.setCursorPos(40, 4)
-    term.write("CAR: 0 kg/s")
+    term.write("CAR: "..math.floor(car_outflow).." kg/s")
     term.setCursorPos(40, 5)
     term.write("CEP: "..math.floor(condensate_outflow).." kg/s")
 
@@ -284,7 +430,6 @@ function printLoop() -- Main print/update loop
     while true do
         term.redirect(mon1)
         printDiagram()
-        printAnnunciators()
         printDisplays()
         sleep(0.5)
     end
@@ -322,15 +467,17 @@ function readUpdates()
         steam_inflow = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
         condensate_outflow = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
         sjae_outflow = comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1)
+        car_outflow = comm_manager.getOutput("cnd/car_outflow.txt", 1)
         hotwell_level = comm_manager.getOutput("cnd/hotwell_level.txt", 1)
         hotwell_temp = comm_manager.getOutput("cnd/hotwell_temp.txt", 1)
+        vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1)
         sleep(0.08)
     end
 end
 
 function main()
     while true do
-        parallel.waitForAny(printLoop, interactLoop, readUpdates)
+        parallel.waitForAny(printLoop, interactLoop, readUpdates, annunciatorHandler, alarmSoundHandler)
     end
 end
 

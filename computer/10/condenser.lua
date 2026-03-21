@@ -7,6 +7,7 @@ NCG_R = 286.9 -- J/(kg*K) for NCGs (air)
 steam_molar_mass = 18.015 --kg/mol
 ncg_molar_mass = 28.97 --kg/mol, this is for air (turbine sealing leakage)
 mixture_molar_mass = 46.985 --kg/mol
+atmospheric_P = 101325
 
 condenser_tube_ID = 0.019 -- inner diameter
 condenser_tube_OD = 0.020 -- outer diameter
@@ -21,7 +22,6 @@ condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n
 
 -- variable in the future
 cooling_water_temp_inflow = 25 -- °C
-sjae_mass_flow = 4 -- kg/s
 
 wall_thermal_conductivity = 17 -- Grade 7 Titanium (Ti-0.2Pd) - used for seawater
 Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
@@ -80,9 +80,16 @@ local sjae_discharge_pressure = 101000
 suction_fraction = suction_fraction_0*((condenser_pressure / 6000)^0.3)*((sjae_motive_pressure / 7100000)^0.5)*((sjae_discharge_pressure / 101000)^(-0.6))
 sjae_mass_flow = suction_fraction * sjae_motive_flow
 
+-- CAR
+car_count = math.floor(tonumber(comm_manager.getInput("cnd/car.txt", 1)))
+if condenser_pressure > 7000 then
+    car_mass_flow = car_count * (math.log(condenser_pressure-7000))
+else
+    car_mass_flow = 0
+end
+
 
 -- Vacuum breaker
-atmospheric_P = 101325
 if vacuum_breaker == 0 then
     vacuum_breaker_flow = 0
 elseif condenser_pressure < atmospheric_P then
@@ -192,9 +199,12 @@ local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
 local y_ncg   = n_ncg / (n_ncg + n_steam)  -- mole/volume fraction
 local sjae_ncg_extracted   = sjae_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
 local sjae_steam_extracted = sjae_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
-ncg_mass = ncg_mass + (ncg_inleakage - sjae_ncg_extracted) * dT
 
-condenser_steam_mass = condenser_steam_mass - sjae_steam_extracted * dT
+local car_steam_extracted = car_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
+local car_ncg_extracted = car_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass)
+
+ncg_mass = ncg_mass + (ncg_inleakage - sjae_ncg_extracted - car_ncg_extracted) * dT
+condenser_steam_mass = condenser_steam_mass - (sjae_steam_extracted + car_steam_extracted) * dT
 
 --save new variables
 comm_manager.sendOutput("cnd/steam_condensation_rate.txt", 1, steam_condensation_rate)
@@ -206,6 +216,7 @@ comm_manager.sendOutput("cnd/steam_satP.txt", 1, steam_satP)
 comm_manager.sendOutput("cnd/ncg_mass.txt", 1, ncg_mass)
 comm_manager.sendOutput("cnd/sjae_suction_flow.txt", 1, sjae_mass_flow)
 comm_manager.sendOutput("cnd/steam_temp.txt", 1, condenser_steam_temperature)
+comm_manager.sendOutput("cnd/car_outflow.txt", 1, car_mass_flow)
 
 comm_manager.sendOutput("cnd/tube_ID_temp.txt", 1, condenser_tube_ID_temp)
 comm_manager.sendOutput("cnd/tube_OD_temp.txt", 1, condenser_tube_OD_temp)
@@ -229,6 +240,8 @@ print(condenser_tube_OD_temp)
 print("SJAE:")
 print("NCG: "..sjae_ncg_extracted)
 print("STEAM: "..sjae_steam_extracted)
+print(car_mass_flow)
+print(car_count)
 
 
 print("----------------------------------------")

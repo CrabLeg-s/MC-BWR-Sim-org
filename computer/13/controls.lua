@@ -1,6 +1,6 @@
 mon2 = peripheral.wrap("right")
 
-setpoint = 100
+setpoint = 25200
 cw_flow = setpoint
 
 cw_pump_1 = false
@@ -13,7 +13,7 @@ sjae_4 = false
 car_1 = false
 car_2 = false
 
-vacuum_breaker = 100
+vacuum_breaker = 0
 auto = false
 
 
@@ -229,8 +229,13 @@ function calculateValues()
     if sjae_2 then count = count + 1 end
     if sjae_3 then count = count + 1 end
     if sjae_4 then count = count + 1 end
-
     comm_manager.sendInput("cnd/sjae.txt", 1, count)
+
+    count = 0
+    if car_1 then count = count + 1 end
+    if car_2 then count = count + 1 end
+    comm_manager.sendInput("cnd/car.txt", 1, count)
+
     comm_manager.sendInput("cnd/vacuum_breaker.txt", 1, vacuum_breaker)
     comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_flow)
 end
@@ -336,6 +341,19 @@ function interact() -- Button interactions
                 vacuum_breaker = math.max(0, vacuum_breaker - 10)
             elseif checkTouched(27, 9, 29, 10, x, y) then
                 vacuum_breaker = math.min(100, vacuum_breaker + 10)
+
+            elseif checkTouched(32, 9, 33, 10, x, y) then
+                car_1 = false
+                draw()
+            elseif checkTouched(34, 9, 36, 10, x, y) then
+                car_1 = true
+                draw()
+            elseif checkTouched(37, 9, 38, 10, x, y) then
+                car_2 = false
+                draw()
+            elseif checkTouched(39, 9, 41, 10, x, y) then
+                car_2 = true
+                draw()
             end
 
         end
