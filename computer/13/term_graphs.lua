@@ -20,7 +20,7 @@ horizontal_offset = 0
 
 local graphTitles = {
     {17, 1, colours.red, "PRESS [hPa]"},
-    {17, 2, colours.green, "CW [t/s × 10]"},
+    {17, 2, colours.green, "N/A"},
     {34, 1, colours.blue, "SJAE [dg/s]"},
     {34, 2, colours.cyan, "N/A"},
 }
@@ -184,7 +184,7 @@ end
 local function addHistory(id, value, decimal)
     local values = {value, decimal}
     table.insert(raw_graphs[id], 1, values) -- insert at the start
-    while #raw_graphs[id] > (20 * 21 * 10) do
+    while #raw_graphs[id] > (20 * 21) do
       table.remove(raw_graphs[id]) -- remove the oldest value at the end
     end
     if pause == false then
@@ -314,11 +314,6 @@ function updateValues()
     local val = math.floor(condenser_pressure)
     local decimal = math.floor((condenser_pressure - val) * 2)
     addHistory(1, val, decimal)
-
-    cw_flow = (comm_manager.getInput("cnd/circulation_water.txt", 4)/100)
-    local val = math.floor(cw_flow)
-    local decimal = math.floor((cw_flow - val) * 2)
-    addHistory(2, val, decimal)
 
     sjae_outflow = (comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1) * 10)
     local val = math.floor(sjae_outflow)

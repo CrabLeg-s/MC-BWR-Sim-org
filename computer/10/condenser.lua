@@ -1,6 +1,6 @@
 arguments = { ... }
 
-condenser_volume = 1176 -- m³ 24*7*7
+condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
 --condenser_steam_temperature = 310 -- K
 steam_R = 461.5 -- J/(kg*K)
 NCG_R = 286.9 -- J/(kg*K) for NCGs (air)
@@ -43,14 +43,20 @@ steam_inflow_rate = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
 steam_inflow_quality = comm_manager.getOutput("cnd/steam_inflow_quality.txt", 1)
 water_outflow_rate = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
 hotwell_water_mass = nanOr(comm_manager.getOutput("cnd/hotwell_water_mass.txt", 1), 5000)
-condenser_steam_mass = nanOr(comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1), 100)
+condenser_steam_mass = nanOr(comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1), 25)
 condenser_pressure = nanOr(comm_manager.getOutput("cnd/condenser_pressure.txt", 1), 6000)
 
 --input values (pump...)
 circ_water_pump1 = comm_manager.getInput("cnd/circulation_water.txt", 1) -- boolean
 circ_water_pump2 = comm_manager.getInput("cnd/circulation_water.txt", 2) -- boolean
 circ_water_pump3 = comm_manager.getInput("cnd/circulation_water.txt", 3) -- boolean
-circ_water_setpoint = comm_manager.getInput("cnd/circulation_water.txt", 4) -- number setpoint
+circ_water_pump4 = comm_manager.getInput("cnd/circulation_water.txt", 4) -- boolean
+count = 0
+if circ_water_pump1 == "true" then count = count + 1 end
+if circ_water_pump2 == "true" then count = count + 1 end
+if circ_water_pump3 == "true" then count = count + 1 end
+if circ_water_pump4 == "true" then count = count + 1 end
+circ_water_setpoint = count * 9000
 vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1) -- 0-100%
 
 -- wall temps
@@ -166,7 +172,7 @@ Rshell = 1/(steam_heat_transfer_coefficient*condenser_tube_OD_area)
 --Rwall is constant, scroll up :3
 Rtube = 1/(cw_heat_transfer_coeff*condenser_tube_ID_area)
 
-heat_transfer = (steam_satT - cooling_water_temp_average) / (Rshell + Rwall + Rtube)
+heat_transfer = math.min(4000000000, ((steam_satT - cooling_water_temp_average) / (Rshell + Rwall + Rtube)))
 
 condenser_tube_OD_temp = steam_satT - heat_transfer * Rshell
 condenser_tube_ID_temp = cooling_water_temp_average + heat_transfer * Rtube
@@ -235,13 +241,8 @@ print("NCG Fraction: "..ncg_fraction.." m: "..ncg_mass)
 print(ncg_inleakage)
 print("CW Outflow temp: "..cooling_water_temp_outflow)
 print("Heat transfer: "..heat_transfer /1000000000 .." GW")
-print(condenser_tube_ID_temp)
-print(condenser_tube_OD_temp)
 print("SJAE:")
 print("NCG: "..sjae_ncg_extracted)
 print("STEAM: "..sjae_steam_extracted)
-print(car_mass_flow)
-print(car_count)
-
 
 print("----------------------------------------")

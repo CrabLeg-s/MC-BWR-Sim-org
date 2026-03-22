@@ -27,7 +27,10 @@ pc_term = term.redirect(mon1)
 -- comm_manager
 
 os.loadAPI("comm_manager.lua")
+os.loadAPI("sound_manager.lua")
 
+cp_1 = true
+cp_2 = true
 condenser_pressure = 0
 steam_inflow = 0
 condensate_outflow = 0
@@ -45,6 +48,7 @@ mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
 mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
 mon1.setPaletteColor(colours.green, 0x021702) 
+mon1.setPaletteColor(colours.orange, 0x5C6273)
 
 alarms = {
     sjae = {
@@ -56,7 +60,7 @@ alarms = {
         output = false,
 
         sound = "custom:smallalarm1",
-        pitch = 1,
+        pitch = 1.3,
         speaker = speaker1,
         delay = 0.3
     },
@@ -69,10 +73,9 @@ alarms = {
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm2",
+        sound = "custom:smallalarm5",
         pitch = 1,
-        speaker = speaker1,
-        delay = 0.5
+        delay = 0.4
     },
 
     low_vacuum = {
@@ -83,10 +86,9 @@ alarms = {
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm2",
+        sound = "custom:smallalarm5",
         pitch = 1,
-        speaker = speaker1,
-        delay = 0.5
+        delay = 0.4
     },
 
     no_vacuum = {
@@ -97,9 +99,21 @@ alarms = {
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm4",
-        pitch = 0.8,
-        speaker = speaker0,
+        sound = "custom:smallalarm9",
+        pitch = 1,
+        delay = 1
+    },
+    
+    car_use = {
+        condition = function()
+            return math.floor(car_outflow) > 0
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 0,
         delay = 1
     },
 
@@ -111,10 +125,22 @@ alarms = {
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm1",
+        sound = "custom:smallalarm6",
         pitch = 1,
-        speaker = alarmspeaker,
-        delay = 0.3
+        delay = 2
+    },
+
+    cp_trip = {
+        condition = function()
+            return cp_1 == "false" or cp_2 == "false"
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm8",
+        pitch = 0.8,
+        delay = 0.2
     }
 }
 
@@ -293,20 +319,22 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(52, 5,  "", false, 3)
 
     annunciator(10, 7,  "HOTWELL LEVEL LOW", false, 1)
-    annunciator(31, 7,  "", false, 1)
+    annunciator(31, 7,  "COND PUMP TRIP", alarms.cp_trip.output, 1)
     annunciator(52, 7,  "", false, 3)
 
     annunciator(10, 9,  "HOTWELL LEVEL HIGH", false, 1)
-    annunciator(31, 9,  "CAR IN USE", math.floor(car_outflow) > 0, 2)
+    annunciator(31, 9,  "CAR IN USE", alarms.car_use.output, 2)
     annunciator(52, 9,  "", false, 3)
 end
 
 
 function annunciatorHandler()
     local flash_state = false
+    local prev_active_states = {}  -- track previous active state for all alarms
 
     while true do
         flash_state = not flash_state
+        local any_changed = false
 
         for name, alarm in pairs(alarms) do
             local condition = alarm.condition()
@@ -337,8 +365,20 @@ function annunciatorHandler()
             else
                 alarm.output = false
             end
+
+            -- check if this alarm changed state
+            if prev_active_states[name] ~= alarm.output then
+                any_changed = true
+            end
+
+            -- update previous state
+            prev_active_states[name] = alarm.output
         end
 
+        -- play global sound if any alarm changed
+        if any_changed then
+            alarmspeaker.playSound("minecraft:block.lever.click", 0.3, 2)
+        end
 
         printAnnunciators()
         sleep(0.5)
@@ -357,8 +397,7 @@ function alarmSoundHandler()
                 if alarm_time[name] >= alarm.delay then
                     -- play sound
                     -- play sound: alarm.sound
-                    alarm.speaker.playSound(alarm.sound, 1.6, alarm.pitch)
-
+                    sound_manager.playSound(alarm.sound, alarm.pitch)
                     -- reset counter
                     alarm_time[name] = 0
                 end
@@ -372,54 +411,107 @@ function alarmSoundHandler()
     end
 end
 
+function Box(x, y, w, h, colour, bgcolour)
+    if bgcolour then
+        paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)
+    end
+
+    bgcolour = bgcolour or colours.black
+
+    term.setBackgroundColor(colour)
+    term.setTextColor(colours.black)
+
+    --sides
+    for i = 0, h - 3 do
+        term.setCursorPos(x, y + i)
+        term.write("\x95")
+    end
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colour)
+    for i = 0, h - 3 do
+        term.setCursorPos(x + w - 1, y + i)
+        term.write("\x95")
+    end
+
+    --top/bottom
+    term.setCursorPos(x, y-1)
+    term.setBackgroundColor(colour)
+    term.setTextColor(colours.black)
+    term.write("\x9F")
+    for i = 1, w - 2 do
+        term.write("\x8F")
+    end
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colour)
+    term.write("\x90")
+    term.setCursorPos(x, y+h-2)
+    term.write("\x82")
+    for i = 1, w - 2 do
+        term.write("\x83")
+    end
+    term.write("\x81")
+    term.setBackgroundColor(bgcolour)
+end
+
 function printDisplays()
     term.redirect(mon1)
+
     -- PRESSURE
     term.setTextColor(colours.white)
-    paintutils.drawBox(60, 2, 77, 6, colours.grey)
-    term.setCursorPos(62, 2)
+    paintutils.drawBox(40, 3, 57, 7, colours.grey)
+    term.setCursorPos(44, 3)
     term.setBackgroundColor(colours.black)
-    term.write(" PRESS. [kPa] ")
-    sevenSeg(condenser_pressure / 1000, 5, 62, 3)
+    term.write(" PRESSURE ")
+    sevenSeg(condenser_pressure / 1000, 5, 42, 4)
 
-    -- STEAM FLOW
-    term.setTextColor(colours.white)
-    paintutils.drawBox(38, 2, 57, 6, colours.grey)
-    term.setCursorPos(44, 2)
-    term.setBackgroundColor(colours.black)
-    term.write(" OUTFLOW ")
-    term.setTextColor(colours.black)
-    paintutils.drawFilledBox(39, 3, 56, 5, colours.lightGrey)
-    term.setCursorPos(40, 3)
-    term.write("SJAE: "..math.floor(sjae_outflow).." kg/s")
-    term.setCursorPos(40, 4)
-    term.write("CAR: "..math.floor(car_outflow).." kg/s")
-    term.setCursorPos(40, 5)
-    term.write("CEP: "..math.floor(condensate_outflow).." kg/s")
+    
 
-    term.setTextColor(colours.white)
-    paintutils.drawBox(38, 8, 57, 11, colours.grey)
-    term.setCursorPos(44, 8)
-    term.setBackgroundColor(colours.black)
-    term.write(" INFLOW ")
+    -- SJAE TRAIN DETAIL
+    Box(39, 18, 19, 7, colours.orange, colours.lightGrey)
+    term.setCursorPos(40, 18)
+    term.setBackgroundColor(colours.lightBlue)
     term.setTextColor(colours.black)
-    paintutils.drawFilledBox(39, 9, 56, 10, colours.lightGrey)
-    term.setCursorPos(40, 9)
-    term.write("RATE: "..math.floor(steam_inflow).." kg/s")
-    term.setCursorPos(40, 10)
-    term.write("TEMP: "..math.floor(steam_temp).." °C")
+    term.write(" \xF8TTK")
+    term.write("  INTERCOND ")
 
-    term.setTextColor(colours.white)
-    paintutils.drawBox(60, 8, 77, 11, colours.grey)
-    term.setCursorPos(64, 8)
-    term.setBackgroundColor(colours.black)
-    term.write(" HOTWELL ")
+    term.setBackgroundColor(colours.lightGrey)
+    term.setCursorPos(41, 19)
+    term.write("IFLOW \x1A")
+
+    term.setCursorPos(41, 20)
+    term.write("OFLOW \x1A")
+
+    term.setCursorPos(41, 21)
+    term.write("PRS   \x1A")
+
+    term.setCursorPos(43, 22)
+    term.write("\xAB TRAIN A \xBB")
+
+    -- CW PUMPS
+    Box(58, 18, 19, 7, colours.orange, colours.lightGrey)
+    term.setCursorPos(59, 18)
+    term.setBackgroundColor(colours.lightBlue)
     term.setTextColor(colours.black)
-    paintutils.drawFilledBox(61, 9, 76, 10, colours.lightGrey)
-    term.setCursorPos(62, 9)
-    term.write("LEVEL: "..math.floor(hotwell_level).." m")
-    term.setCursorPos(62, 10)
-    term.write("TEMP: "..math.floor(hotwell_temp).." °C")
+    term.write(" \xF8TTK")
+    term.write("   CW PUMPS ")
+
+    term.setBackgroundColor(colours.lightGrey)
+    term.setCursorPos(60, 19)
+    term.write("CWP-1  |")
+    term.setCursorPos(59, 20)
+    term.write("_TRIP___|________")
+
+    term.setCursorPos(60, 21)
+    term.write("CWP-2  |")
+    term.setCursorPos(60, 22)
+    term.write("TRIP   |")
+
+    term.setCursorPos(70, 19)
+    term.write("CWP-3")
+    term.setCursorPos(70, 20)
+    term.write("START")
+
+
 
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
@@ -461,7 +553,9 @@ function controls()
 end
 
 function readUpdates()
+    previous_condenser_pressure = 0
     while true do
+        previous_condenser_pressure = condenser_pressure
         steam_temp = comm_manager.getOutput("cnd/steam_temp.txt", 1)
         condenser_pressure = comm_manager.getOutput("cnd/condenser_pressure.txt", 1)
         steam_inflow = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
@@ -471,6 +565,10 @@ function readUpdates()
         hotwell_level = comm_manager.getOutput("cnd/hotwell_level.txt", 1)
         hotwell_temp = comm_manager.getOutput("cnd/hotwell_temp.txt", 1)
         vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1)
+        cp_1 = comm_manager.getInput("cnd/condensate_extraction.txt", 1)
+        cp_2 = comm_manager.getInput("cnd/condensate_extraction.txt", 2)
+
+
         sleep(0.08)
     end
 end

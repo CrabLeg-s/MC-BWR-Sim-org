@@ -1,20 +1,34 @@
 mon2 = peripheral.wrap("right")
+flash_state = true
 
-setpoint = 25200
-cw_flow = setpoint
 
-cw_pump_1 = false
-cw_pump_2 = false
-cw_pump_3 = false
+condenser_pressure = 0
+
+
+
+cw_pump_1 = true
+cw_pump_2 = true
+cw_pump_3 = true
+cw_pump_4 = true
+
+cep_1 = true
+cep_2 = true
+
 sjae_1 = true
 sjae_2 = true
 sjae_3 = true
 sjae_4 = false
+
+sjae_A = true
+sjae_B = true
+
 car_1 = false
 car_2 = false
 
+hotwell_makeup = true
+hotwell_drain = false
+
 vacuum_breaker = 0
-auto = false
 
 
 speaker0 = peripheral.wrap("speaker_8")
@@ -23,12 +37,18 @@ speaker1 = peripheral.wrap("speaker_9")
 
 mon2.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
 mon2.setPaletteColor(colours.cyan, 0x0A6B0A) -- mode selector light
-mon2.setPaletteColor(colours.green, 0x021702) 
-mon2.setPaletteColor(colours.yellow, 0x1C1C3D) -- indicator off
+mon2.setPaletteColor(colours.green, 0x021702) -- indicator off
+mon2.setPaletteColor(colours.yellow, 0x1C1C3D) 
 
-function pump_switch(x, y, name, status)
-    trip = status and colours.brown or colours.red
-    start = status and colours.cyan or colours.green
+function pump_switch(x, y, name, status, flashoff)
+
+    if not flashoff then
+        trip = status and colours.brown or colours.red
+        start = status and colours.cyan or colours.green
+    else
+        trip = flash_state and colours.brown or colours.red
+        start = colours.green
+    end
 
     -- write pump name
     term.setCursorPos(x, y)
@@ -68,104 +88,90 @@ function buttonPress()
     speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
 end
 
-function setpointDraw(xpos,ypos,value)
+function setpointDraw(xpos, ypos, value, digits)
+    digits = digits or 5  -- default to 5 digits (ten-thousands)
+    local maxValue = 10 ^ digits - 1
+
+    -- top arrows
     term.setTextColor(colours.lightGrey)
     term.setCursorPos(xpos, ypos)
-    term.write("\x1E\x1E\x1E\x1E\x1E ")
+    term.write(string.rep("\x1E", digits) .. " ")
 
-    if auto then mancolour = colours.yellow else mancolour = colours.blue end
-    term.setTextColor(colours.black)
-    term.setBackgroundColor(mancolour)
-    term.write("\x95")
-    term.setTextColor(colours.white)
-    term.write("MAN.")
-
+    -- print value
     term.setCursorPos(xpos, ypos + 1)
     term.setTextColor(colours.red)
     term.setBackgroundColor(colours.brown)
-    for i = 1, 5 - #tostring(math.floor(value)) do
+    for i = 1, digits - #tostring(math.floor(value)) do
         term.write("0")
     end
     term.write(tostring(math.floor(value)))
+
+    -- bottom arrows
     term.setTextColor(colours.lightGrey)
     term.setBackgroundColor(colours.black)
     term.setCursorPos(xpos, ypos + 2)
-    term.write("\x1F\x1F\x1F\x1F\x1F ")
-
-    if auto then autocolour = colours.blue else autocolour = colours.yellow end
-    term.setTextColor(colours.black)
-    term.setBackgroundColor(autocolour)
-    term.write("\x95")
-    term.setTextColor(colours.white)
-    term.write("AUTO")
-    
+    term.write(string.rep("\x1F", digits) .. " ")
     term.setBackgroundColor(colours.black)
 end
 
-function setpointInteract(xpos,ypos,clickx,clicky,value)
-    local tenthousands = math.floor(value / 10000)
-    local thousands = math.floor(value % 10000 / 1000)
-    local hundreds = math.floor((value % 1000) / 100)
-    local tens = math.floor((value % 100) / 10)
-    local ones = value % 10
+function setpointInteract(xpos, ypos, clickx, clicky, value, digits)
+    digits = digits or 5  -- default to 5 digits (ten-thousands)
+    local maxValue = 10 ^ digits - 1
 
-    if clicky == ypos then
-        if clickx == xpos then
+    local digitValues = {}
+    local remaining = math.floor(value)
+    for i = digits, 1, -1 do
+        local place = 10 ^ (i - 1)
+        digitValues[digits - i + 1] = math.floor(remaining / place)
+        remaining = remaining % place
+    end
+
+    if clicky == ypos or clicky == ypos + 2 then
+        local delta = (clicky == ypos) and 1 or -1
+        local col = clickx - xpos + 1  -- 1-indexed column
+        if col >= 1 and col <= digits then
             buttonPress()
-            tenthousands = tenthousands + 1
-        elseif clickx == xpos + 1 then
-            buttonPress()
-            thousands = thousands + 1
-        elseif clickx == xpos + 2 then
-            buttonPress()
-            hundreds = hundreds + 1
-        elseif clickx == xpos + 3 then
-            buttonPress()
-            tens = tens + 1
-        elseif clickx == xpos + 4 then
-            buttonPress()
-            ones = ones + 1
-        end
-    elseif clicky == ypos + 2 then
-        if clickx == xpos then 
-            buttonPress()
-            tenthousands = tenthousands - 1
-        elseif clickx == xpos + 1 then 
-            buttonPress()
-            thousands = thousands - 1
-        elseif clickx == xpos + 2 then
-            buttonPress()
-            hundreds = hundreds - 1
-        elseif clickx == xpos + 3 then
-            buttonPress()
-            tens = tens - 1
-        elseif clickx == xpos + 4 then
-            buttonPress()
-            ones = ones - 1
+            digitValues[col] = digitValues[col] + delta
         end
     end
-    newvalue = math.max(0, math.min(40000, (tenthousands * 10000 + thousands * 1000 + hundreds * 100 + tens * 10 + ones)))
-    return newvalue
+
+    -- Reassemble value from digit array
+    local newvalue = 0
+    for i = 1, digits do
+        local place = 10 ^ (digits - i)
+        newvalue = newvalue + digitValues[i] * place
+    end
+
+    return math.max(0, math.min(maxValue, newvalue))
 end
 
-function condenserCirc(xpos, ypos)
+function CW(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
-    term.write("CONDENSER CIRCULATION WATER")
+    term.write("COND CIRCWATER PUMPS")
 
-    pump_switch(xpos + 1, ypos + 1, "CW_1", cw_pump_1)
-    pump_switch(xpos + 6, ypos + 1, "CW_2", cw_pump_2)
-    pump_switch(xpos + 11, ypos + 1, "CW_3", cw_pump_3)
+    pump_switch(xpos + 1, ypos + 1, "CWP1", cw_pump_1)
+    pump_switch(xpos + 6, ypos + 1, "CWP2", cw_pump_2)
+    pump_switch(xpos + 11, ypos + 1, "CWP3", cw_pump_3)
+    pump_switch(xpos + 16, ypos + 1, "CWP4", cw_pump_4)
 end
 
 function SJAE(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos + 1, ypos)
-    term.write("SJAE  OFFGAS  SYSTEM")
+    term.write("SJAE  STAGE 1 OFFGAS")
     pump_switch(xpos + 1, ypos + 1, "SJE1", sjae_1)
     pump_switch(xpos + 6, ypos + 1, "SJE2", sjae_2)
     pump_switch(xpos + 11, ypos + 1, "SJE3", sjae_3)
     pump_switch(xpos + 16, ypos + 1, "SJE4", sjae_4)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos + 21, ypos + 2)
+    term.write("\x1A")
+    term.setCursorPos(xpos + 23, ypos)
+    term.write("STAGE 2 AB")
+    pump_switch(xpos + 23, ypos + 1, "SJEA", sjae_A)
+    pump_switch(xpos + 28, ypos + 1, "SJEB", sjae_B)
 end
 
 function VACBRK(xpos, ypos)
@@ -213,17 +219,27 @@ function CAR(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos + 1, ypos)
     term.write("CAR SYSTEM")
-    pump_switch(xpos + 1, ypos + 1, "CAR1", car_1)
-    pump_switch(xpos + 6, ypos + 1, "CAR2", car_2)
+    pump_switch(xpos + 1, ypos + 1, "CAR1", car_1, condenser_pressure < 12000)
+    pump_switch(xpos + 6, ypos + 1, "CAR2", car_2, condenser_pressure < 12000)
+end
 
+function CEP(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos + 1, ypos)
+    term.write("COND PUMPS")
+    pump_switch(xpos + 1, ypos + 1, "CP-1", cep_1)
+    pump_switch(xpos + 6, ypos + 1, "CP-2", cep_2)
+end
+
+function HW(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos + 1, ypos)
+    term.write("HOTWELL  LEVEL")
+    pump_switch(xpos + 1, ypos + 1, "HWMU", hotwell_makeup)
+    pump_switch(xpos + 6, ypos + 1, "HWDN", hotwell_drain)
 end
 
 function calculateValues()
-    if setpoint > cw_flow then
-        cw_flow = cw_flow + 50
-    elseif setpoint < cw_flow then
-        cw_flow = cw_flow - 50
-    end
     count = 0
     if sjae_1 then count = count + 1 end
     if sjae_2 then count = count + 1 end
@@ -237,7 +253,6 @@ function calculateValues()
     comm_manager.sendInput("cnd/car.txt", 1, count)
 
     comm_manager.sendInput("cnd/vacuum_breaker.txt", 1, vacuum_breaker)
-    comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_flow)
 end
 
 function main()
@@ -250,7 +265,7 @@ function main()
         term.write("TTK")
         term.setTextColor(colours.white)
         term.setCursorPos(2, 1)
-        term.write("OFGAS | HOTWL")
+        term.write("CONDENSER CONTROL PANEL")
         term.setBackgroundColor(colours.black)
 
         calculateValues()
@@ -260,11 +275,13 @@ function main()
 end
 
 function draw()
-    setpointDraw(19, 4, setpoint)
-    condenserCirc(2, 3)
+    CW(2, 3)
     SJAE(2, 7)
-    VACBRK(23, 7)
-    CAR(31, 7)
+    VACBRK(23, 3)
+    CAR(42, 3)
+    CEP(31, 3)
+    HW(38, 7)
+    setpointDraw(50, 8, "100", 3)
 end
 
 function interact() -- Button interactions
@@ -273,7 +290,6 @@ function interact() -- Button interactions
         draw()
         local event, side, x, y = os.pullEvent("monitor_touch")
         if side == "right" then 
-            setpoint = setpointInteract(19,4,x,y,setpoint)
 
             local function checkTouched(pos1, pos2, pos3, pos4, x, y)
                 if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
@@ -284,6 +300,7 @@ function interact() -- Button interactions
                 end
             end
             term.redirect(mon2)
+
 
             if checkTouched(3, 9, 4, 10, x, y) then
                 sjae_1 = false
@@ -309,6 +326,16 @@ function interact() -- Button interactions
             elseif checkTouched(20, 9, 22, 10, x, y) then
                 sjae_4 = true
                 draw()
+
+            elseif checkTouched(25, 9, 26, 10, x, y) then
+                sjae_A = false
+            elseif checkTouched(27, 9, 29, 10, x, y) then
+                sjae_A = true
+            elseif checkTouched(30, 9, 31, 10, x, y) then
+                sjae_B = false
+            elseif checkTouched(32, 9, 33, 10, x, y) then
+                sjae_B = true
+
             elseif checkTouched(3, 5, 4, 6, x, y) then
                 cw_pump_1 = false
                 comm_manager.sendInput("cnd/circulation_water.txt", 1, cw_pump_1)
@@ -333,31 +360,86 @@ function interact() -- Button interactions
                 cw_pump_3 = true
                 comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
                 draw()
-            elseif checkTouched(25, 4, 30, 4, x, y) then
-                auto = false
-            elseif checkTouched(25, 6, 30, 6, x, y) then
-                auto = true
-            elseif checkTouched(24, 9, 26, 10, x, y) then
+            elseif checkTouched(18, 5, 19, 6, x, y) then
+                cw_pump_4 = false
+                comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_pump_4)
+                draw()
+            elseif checkTouched(20, 5, 22, 6, x, y) then
+                cw_pump_4 = true
+                comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_pump_4)
+                draw()
+
+
+            elseif checkTouched(24, 5, 26, 6, x, y) then
                 vacuum_breaker = math.max(0, vacuum_breaker - 10)
-            elseif checkTouched(27, 9, 29, 10, x, y) then
+            elseif checkTouched(27, 5, 29, 6, x, y) then
                 vacuum_breaker = math.min(100, vacuum_breaker + 10)
 
-            elseif checkTouched(32, 9, 33, 10, x, y) then
+
+            elseif checkTouched(43, 5, 44, 6, x, y) then
                 car_1 = false
                 draw()
-            elseif checkTouched(34, 9, 36, 10, x, y) then
-                car_1 = true
+            elseif checkTouched(45, 5, 47, 6, x, y) then
+                if condenser_pressure > 12000 then car_1 = true end
                 draw()
-            elseif checkTouched(37, 9, 38, 10, x, y) then
+            elseif checkTouched(48, 5, 49, 6, x, y) then
                 car_2 = false
                 draw()
-            elseif checkTouched(39, 9, 41, 10, x, y) then
-                car_2 = true
+            elseif checkTouched(50, 5, 52, 6, x, y) then
+                if condenser_pressure > 12000 then car_2 = true end
                 draw()
+
+
+            elseif checkTouched(39, 9, 40, 10, x, y) then
+                hotwell_makeup = false
+            elseif checkTouched(41, 9, 43, 10, x, y) then
+                hotwell_makeup = true
+                hotwell_drain = false
+            elseif checkTouched(44, 9, 45, 10, x, y) then
+                hotwell_drain = false
+            elseif checkTouched(46, 9, 48, 10, x, y) then
+                hotwell_drain = true
+                hotwell_makeup = false
+
+
+            elseif checkTouched(32, 5, 33, 6, x, y) then
+                cep_1 = false
+                comm_manager.sendInput("cnd/condensate_extraction.txt", 1, cep_1)
+            elseif checkTouched(34, 5, 36, 6, x, y) then
+                cep_1 = true
+                comm_manager.sendInput("cnd/condensate_extraction.txt", 1, cep_1)
+            elseif checkTouched(37, 5, 38, 6, x, y) then
+                cep_2 = false
+                comm_manager.sendInput("cnd/condensate_extraction.txt", 2, cep_2)
+            elseif checkTouched(39, 5, 41, 6, x, y) then
+                cep_2 = true
+                comm_manager.sendInput("cnd/condensate_extraction.txt", 2, cep_2)
             end
+
 
         end
     end
 end
 
-parallel.waitForAny(main, interact)
+function readUpdates()
+    while true do
+        condenser_pressure = tonumber(comm_manager.getOutput("cnd/condenser_pressure.txt", 1))
+        if condenser_pressure < 12000 then 
+            car_1 = false
+            car_2 = false 
+        end
+        sleep(0.08)
+    end
+end
+
+function flashloop()
+    while true do
+        sleep(0.5)
+        flash_state = not flash_state
+        term.redirect(mon2)
+        draw()
+    end
+end
+
+
+parallel.waitForAny(main, interact, flashloop, readUpdates)

@@ -527,10 +527,15 @@ function readUpdates()
     end
 end
 
+function controls()
+    term.redirect(mon2)
+    shell.run("controls.lua")
+end
+
 function main()
     while true do
         parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope)
     end
 end
 
-parallel.waitForAll(main, graphing)
+parallel.waitForAll(main, graphing, controls)
