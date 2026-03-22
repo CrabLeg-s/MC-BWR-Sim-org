@@ -2,9 +2,6 @@
 
 AKA CrabLeg's attempt at staying somewhat organized or something
 
-
-![Core control panel](https://cdn.discordapp.com/attachments/1416344218292715641/1438967373129580585/image.png?ex=6918ce4c&is=69177ccc&hm=b53c74a68829c8449900a649f26863a99676499e3632201b6028674bf7943693&)
-
 ## Current monitor layout concept:
 
 * Top monitor is used for annunciators - self explanatory.
@@ -12,3 +9,4 @@ AKA CrabLeg's attempt at staying somewhat organized or something
 * The small monitors next to the terminals - these should have multiple tabs for controlling the simulation itself, or for displaying other less relevant information (mainly warning about control misinput). For example, one tab to manage control rods, one tab to show warnings/notifications (control rod blocks, status changes) or an autocontrol tab to modify PID values
 * Terminals (computers) are used only for the graphing tool for now
 
+https://cdn.discordapp.com/attachments/920042420132007966/1485077007682240573/2026-03-21_20-48-08.mp4?ex=69c08d3e&is=69bf3bbe&hm=7a5f857c4dff9d9b33a335bb1bd6f61eeec9ddfb29d3df2341155753052b9de6&
