@@ -1,6 +1,6 @@
 true
 true
-false
+true
 false
 -- pump 1
 -- pump 2

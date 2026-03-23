@@ -379,50 +379,56 @@ function calculateVibration()
     vibration = peak1 + peak2 - 7.7 -- set rpm = 0 to 0 vibration
 end
 
-rpm_target = 3000 -- RPM
-function rpmCloseup(x, y)
+function horizontalGauge(x, y, value, target, half_width, scale)
+    local step = scale / 4  -- sub-character granularity (4 sub-steps per char)
+    local range = half_width * scale  -- total value range shown on one side
 
-    term.setCursorPos(x-3,y)
+    -- Draw background and center marker
+    term.setCursorPos(x - half_width, y)
     term.setTextColor(colours.red)
     term.setBackgroundColor(colours.brown)
-    term.write("   |   ")
-    for i = 0, 2 do
-        if rpm >= rpm_target then
-            offset = (rpm - rpm_target) - (i*16)
+    term.write(string.rep(" ", half_width) .. "|" .. string.rep(" ", half_width))
+
+    local delta = value - target  -- positive = right of target, negative = left
+
+    for i = 0, half_width - 1 do
+        local offset
+        if delta >= 0 then
+            offset = delta - (i * scale)
             term.setCursorPos(x + i + 1, y)
-            if offset >= 4 and offset < 8 then
+            if offset >= step and offset < step * 2 then
                 term.write("\x84")
-            elseif offset >= 8 and offset < 12 then
+            elseif offset >= step * 2 and offset < step * 3 then
                 term.write("\x07")
-            elseif offset >= 12 and offset < 16 then
+            elseif offset >= step * 3 and offset < scale then
                 term.write("\x88")
-            elseif rpm - 44 >= rpm_target then -- if RPM is right of the range
-                if i == 2 then 
+            elseif delta >= range then  -- out of range, show arrow at edge
+                if i == half_width - 1 then
                     term.write("\x10")
                 end
-            elseif offset >= 16 and offset < 20 then
-                term.write("\x88\x84")
+            elseif offset >= scale and offset < scale + step then
+                term.write("\x88\x84")  -- spills into next segment
             end
-        elseif rpm <= rpm_target then
-            offset = (rpm_target - rpm) - (i*16)
+        else
+            offset = (-delta) - (i * scale)
             term.setCursorPos(x - i - 1, y)
-            if offset >= 4 and offset < 8 then
+            if offset >= step and offset < step * 2 then
                 term.write("\x88")
-            elseif offset >= 8 and offset < 12 then
+            elseif offset >= step * 2 and offset < step * 3 then
                 term.write("\x07")
-            elseif offset >= 12 and offset < 16 then
+            elseif offset >= step * 3 and offset < scale then
                 term.write("\x84")
-            elseif rpm + 44 <= rpm_target then -- if RPM is left of the range
-                if i == 2 then 
+            elseif (-delta) >= range then  -- out of range, show arrow at edge
+                if i == half_width - 1 then
                     term.write("\x11")
                 end
-            elseif offset >= 16 and offset < 20 then
+            elseif offset >= scale and offset < scale + step then
                 term.setCursorPos(x - i - 2, y)
                 term.write("\x88\x84")
-            
             end
         end
     end
+
     term.setBackgroundColor(colours.black)
 end
 
@@ -495,7 +501,7 @@ function printLoop() -- Main print/update loop
         term.redirect(mon1)
         printDiagram()
         printAnnunciators()
-        rpmCloseup(55, 19)
+        horizontalGauge(55, 19, rpm, 3000, 3, 16)
         calculateVibration()
         printDisplays()
         sleep(0.5)

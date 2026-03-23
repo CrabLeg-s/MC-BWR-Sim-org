@@ -304,28 +304,20 @@ function interact() -- Button interactions
 
             if checkTouched(3, 9, 4, 10, x, y) then
                 sjae_1 = false
-                draw()
             elseif checkTouched(5, 9, 6, 10, x, y) then
                 sjae_1 = true
-                draw()
             elseif checkTouched(8, 9, 9, 10, x, y) then
                 sjae_2 = false
-                draw()
             elseif checkTouched(10, 9, 12, 10, x, y) then
                 sjae_2 = true
-                draw()
             elseif checkTouched(13, 9, 15, 10, x, y) then
                 sjae_3 = false
-                draw()
             elseif checkTouched(15, 9, 17, 10, x, y) then
                 sjae_3 = true
-                draw()
             elseif checkTouched(18, 9, 20, 10, x, y) then
                 sjae_4 = false
-                draw()
             elseif checkTouched(20, 9, 22, 10, x, y) then
                 sjae_4 = true
-                draw()
 
             elseif checkTouched(25, 9, 26, 10, x, y) then
                 sjae_A = false
@@ -339,35 +331,27 @@ function interact() -- Button interactions
             elseif checkTouched(3, 5, 4, 6, x, y) then
                 cw_pump_1 = false
                 comm_manager.sendInput("cnd/circulation_water.txt", 1, cw_pump_1)
-                draw()
             elseif checkTouched(5, 5, 7, 6, x, y) then
                 cw_pump_1 = true
                 comm_manager.sendInput("cnd/circulation_water.txt", 1, cw_pump_1)
-                draw()
             elseif checkTouched(8, 5, 9, 6, x, y) then
                 cw_pump_2 = false
                 comm_manager.sendInput("cnd/circulation_water.txt", 2, cw_pump_2)
-                draw()
             elseif checkTouched(10, 5, 12, 6, x, y) then
                 cw_pump_2 = true
                 comm_manager.sendInput("cnd/circulation_water.txt", 2, cw_pump_2)
-                draw()
             elseif checkTouched(13, 5, 14, 6, x, y) then
                 cw_pump_3 = false
                 comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
-                draw()
             elseif checkTouched(15, 5, 17, 6, x, y) then
                 cw_pump_3 = true
                 comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
-                draw()
             elseif checkTouched(18, 5, 19, 6, x, y) then
                 cw_pump_4 = false
                 comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_pump_4)
-                draw()
             elseif checkTouched(20, 5, 22, 6, x, y) then
                 cw_pump_4 = true
                 comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_pump_4)
-                draw()
 
 
             elseif checkTouched(24, 5, 26, 6, x, y) then
@@ -378,16 +362,12 @@ function interact() -- Button interactions
 
             elseif checkTouched(43, 5, 44, 6, x, y) then
                 car_1 = false
-                draw()
             elseif checkTouched(45, 5, 47, 6, x, y) then
                 if condenser_pressure > 12000 then car_1 = true end
-                draw()
             elseif checkTouched(48, 5, 49, 6, x, y) then
                 car_2 = false
-                draw()
             elseif checkTouched(50, 5, 52, 6, x, y) then
                 if condenser_pressure > 12000 then car_2 = true end
-                draw()
 
 
             elseif checkTouched(39, 9, 40, 10, x, y) then

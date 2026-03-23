@@ -48,7 +48,11 @@ mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
 mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
 mon1.setPaletteColor(colours.green, 0x021702) 
-mon1.setPaletteColor(colours.orange, 0x5C6273)
+mon1.setPaletteColor(colours.orange, 0x2E2927)
+mon1.setPaletteColor(colours.lightBlue, 0x78452A)
+mon1.setPaletteColor(colours.grey, 0x262626)
+
+
 
 alarms = {
     sjae = {
@@ -453,42 +457,168 @@ function Box(x, y, w, h, colour, bgcolour)
     term.setBackgroundColor(bgcolour)
 end
 
+function thickBox(x, y, w, h, colour, bgcolour)
+    if bgcolour then
+        paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)
+    end
+
+    bgcolour = bgcolour or colours.black
+
+    term.setBackgroundColor(colour)
+    term.setTextColor(colours.black)
+
+    --sides
+    for i = 0, h - 3 do
+        term.setCursorPos(x, y + i)
+        term.write(" ")
+    end
+    for i = 0, h - 3 do
+        term.setCursorPos(x + w - 1, y + i)
+        term.write(" ")
+    end
+
+    --top/bottom
+    term.setCursorPos(x, y-1)
+    term.setBackgroundColor(colour)
+    term.setTextColor(colours.black)
+    for i = 1, w do
+        term.write("\x83")
+    end
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colour)
+    term.setCursorPos(x, y+h-2)
+    for i = 1, w do
+        term.write("\x8F")
+    end
+    term.setBackgroundColor(bgcolour)
+end
+
+function horizontalGauge(x, y, value, target, half_width, scale)
+    local step = scale / 4  -- sub-character granularity (4 sub-steps per char)
+    local range = half_width * scale  -- total value range shown on one side
+
+    -- Draw background and center marker
+    term.setCursorPos(x - half_width, y)
+    term.setTextColor(colours.red)
+    term.setBackgroundColor(colours.brown)
+    term.write(string.rep(" ", half_width) .. "|" .. string.rep(" ", half_width))
+
+    local delta = value - target  -- positive = right of target, negative = left
+
+    for i = 0, half_width - 1 do
+        local offset
+        if delta >= 0 then
+            offset = delta - (i * scale)
+            term.setCursorPos(x + i + 1, y)
+            if offset >= step and offset < step * 2 then
+                term.write("\x84")
+            elseif offset >= step * 2 and offset < step * 3 then
+                term.write("\x07")
+            elseif offset >= step * 3 and offset < scale then
+                term.write("\x88")
+            elseif delta >= range then  -- out of range, show arrow at edge
+                if i == half_width - 1 then
+                    term.write("\x10")
+                end
+            elseif offset >= scale and offset < scale + step then
+                term.write("\x88\x84")  -- spills into next segment
+            end
+        else
+            offset = (-delta) - (i * scale)
+            term.setCursorPos(x - i - 1, y)
+            if offset >= step and offset < step * 2 then
+                term.write("\x88")
+            elseif offset >= step * 2 and offset < step * 3 then
+                term.write("\x07")
+            elseif offset >= step * 3 and offset < scale then
+                term.write("\x84")
+            elseif (-delta) >= range then  -- out of range, show arrow at edge
+                if i == half_width - 1 then
+                    term.write("\x11")
+                end
+            elseif offset >= scale and offset < scale + step then
+                term.setCursorPos(x - i - 2, y)
+                term.write("\x88\x84")
+            end
+        end
+    end
+
+    term.setBackgroundColor(colours.black)
+end
+
+local pressure_history = {}
+
+
 function printDisplays()
     term.redirect(mon1)
 
     -- PRESSURE
     term.setTextColor(colours.white)
-    paintutils.drawBox(40, 3, 57, 7, colours.grey)
-    term.setCursorPos(44, 3)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(39, 3)
+    term.write("     PRESSURE    ")
     term.setBackgroundColor(colours.black)
-    term.write(" PRESSURE ")
-    sevenSeg(condenser_pressure / 1000, 5, 42, 4)
+    sevenSeg(condenser_pressure / 1000, 5, 41, 4)
+    thickBox(38, 3, 19, 6, colours.orange)
 
-    
+    thickBox(38, 9, 19, 3, colours.orange)
+
+    local pressure_roc = 0
+    local roc_interval = 5  -- measure rate of change over this many timesteps
+
+    -- Inside your timestep function:
+    table.insert(pressure_history, (condenser_pressure))
+    if #pressure_history > roc_interval then
+        table.remove(pressure_history, 1)
+        pressure_roc = (condenser_pressure) - pressure_history[1]
+    end
+
+    horizontalGauge(47, 9, pressure_roc*10, 0, 8, 3)
+
+
+    -- HOTWELL
+    thickBox(58, 12, 19, 6, colours.orange, colours.lightGrey)
+    term.setCursorPos(59, 12)
+    term.setBackgroundColor(colours.lightBlue)
+    term.setTextColor(colours.black)
+    term.write(" \xF8TTK")
+    term.write("  CIRCWATER ")
+
+    term.setBackgroundColor(colours.lightGrey)
+    term.setCursorPos(60, 13)
+    term.write("T_IN  \x1A")
+
+    term.setCursorPos(60, 14)
+    term.write("T_OUT \x1A")
+
+    term.setCursorPos(60, 15)
+    term.write("TTD   \x1A")
+
+
 
     -- SJAE TRAIN DETAIL
-    Box(39, 18, 19, 7, colours.orange, colours.lightGrey)
-    term.setCursorPos(40, 18)
+    thickBox(38, 18, 19, 7, colours.orange, colours.lightGrey)
+    term.setCursorPos(39, 18)
     term.setBackgroundColor(colours.lightBlue)
     term.setTextColor(colours.black)
     term.write(" \xF8TTK")
     term.write("  INTERCOND ")
 
     term.setBackgroundColor(colours.lightGrey)
-    term.setCursorPos(41, 19)
+    term.setCursorPos(40, 19)
     term.write("IFLOW \x1A")
 
-    term.setCursorPos(41, 20)
+    term.setCursorPos(40, 20)
     term.write("OFLOW \x1A")
 
-    term.setCursorPos(41, 21)
+    term.setCursorPos(40, 21)
     term.write("PRS   \x1A")
 
-    term.setCursorPos(43, 22)
+    term.setCursorPos(42, 22)
     term.write("\xAB TRAIN A \xBB")
 
     -- CW PUMPS
-    Box(58, 18, 19, 7, colours.orange, colours.lightGrey)
+    thickBox(58, 18, 19, 7, colours.orange, colours.lightGrey)
     term.setCursorPos(59, 18)
     term.setBackgroundColor(colours.lightBlue)
     term.setTextColor(colours.black)
@@ -509,6 +639,11 @@ function printDisplays()
     term.setCursorPos(70, 19)
     term.write("CWP-3")
     term.setCursorPos(70, 20)
+    term.write("START")
+
+    term.setCursorPos(70, 21)
+    term.write("CWP-4")
+    term.setCursorPos(70, 22)
     term.write("START")
 
 
