@@ -303,8 +303,7 @@ function generatorExciter(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos, ypos)
     term.write("GEN SYNC, EXCITER CTRL")
-    pump_switch(xpos, ypos + 1, "SYNC", sync)
-    pump_switch(xpos + 6, ypos + 1, "EXCT", sync)
+    pump_switch(xpos + 6, ypos + 1, "EXCT", exciter)
     setpointDraw(xpos + 12, ypos + 1, bypass_setpoint_temp, 4)
 
     term.setCursorPos(xpos + 17, ypos + 2)
@@ -322,7 +321,7 @@ end
 
 function steamReliefValves(xpos, ypos)
     for i = 1, 6 do
-        pump_switch(xpos + (i * 5), ypos + 1, "SRV"..i, sync)
+        pump_switch(xpos + (i * 5), ypos + 1, "SRV"..i, srv)
     end
 end
 
@@ -386,11 +385,6 @@ function interact()
             speed_setpoint_temp = setpointInteract(18, 4, x, y, speed_setpoint_temp, 4)
             pressure_setpoint_temp = setpointInteract(36, 4, x, y, pressure_setpoint_temp, 4)
             bypass_setpoint_temp = math.min(100, setpointInteract(46, 4, x, y, bypass_setpoint_temp, 3))
-
-            if checkTouched(3, 8, 4, 9, x, y) then
-                sync_command = 1
-            end
-
 
 
             if checkTouched(23, 5, 25, 5, x, y) then

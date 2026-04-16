@@ -38,16 +38,16 @@ hp_trb_inlet_entropy = steam_properties.getSatVaporEntropy(hp_trb_inlet_pressure
 hp_trb_outlet_entropy = hp_trb_inlet_entropy --  the turbine is an isentropic process, so inlet and outlet entropy are equal
 
 -- isentropic outlet quality from entropy conservation
-hp_trb_outlet_sf = steam_properties.getSatLiquidEntropy(hp_trb_outlet_pressure)
-hp_trb_outlet_sfg = steam_properties.getSatVaporEntropy(hp_trb_outlet_pressure) - hp_trb_outlet_sf
+hp_trb_outlet_sf = steam_properties.getSatLiquidEntropy(math.max(1.1, hp_trb_outlet_pressure))
+hp_trb_outlet_sfg = steam_properties.getSatVaporEntropy(math.max(1.1, hp_trb_outlet_pressure)) - hp_trb_outlet_sf
 hp_trb_outlet_quality_isentropic = (hp_trb_inlet_entropy -  hp_trb_outlet_sf) / hp_trb_outlet_sfg
 
 -- isentropic outlet enthalpy from that quality
-hp_trb_outlet_hf  = steam_properties.getSatLiquidEnthalpy(hp_trb_outlet_pressure)
-hp_trb_outlet_hfg = steam_properties.getLatentHeat(hp_trb_outlet_pressure)
+hp_trb_outlet_hf  = steam_properties.getSatLiquidEnthalpy(math.max(1.1, hp_trb_outlet_pressure))
+hp_trb_outlet_hfg = steam_properties.getLatentHeat(math.max(1.1, hp_trb_outlet_pressure))
 hp_trb_outlet_enthalpy_isentropic = hp_trb_outlet_hf + hp_trb_outlet_quality_isentropic * hp_trb_outlet_hfg
 
-
+hp_trb_outlet_enthalpy_ideal = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic))
 
 
 -- steam/casing heat transfer
@@ -77,9 +77,7 @@ if steam_sat_casing_dT == 0 then
     Q = 0
 else
     steam_heat_transfer_coefficient = 0.943 * ((condensate_film_density*(condensate_film_density-steam_density) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*casing_height*(steam_sat_casing_dT)))^(1/4)
-    -- Nusselt, vertical plate with casing height as L
-    hp_trb_outlet_enthalpy_ideal = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic))
-    
+    -- Nusselt, vertical plate with casing height as L    
     Q_max = trb_steam_inflow * (hp_trb_outlet_enthalpy_ideal*1000 - condensate_enthalpy*1000)
     Q = math.min(Q_max, (steam_heat_transfer_coefficient * hp_casing_surface_area * steam_sat_casing_dT))
 end
@@ -173,25 +171,31 @@ trb_torque = (trb_power*1000)/(math.max(1, angular_velocity))
 friction_torque = angular_velocity * 600 + 20000
 
 
+synchronized = comm_manager.getInput("trb/sync.txt", 1)
+if synchronized == "true" then
+    -- Determine the turbine power required to keep the turbine spinning at 3000RPM
+    local sync_rpm = 3000
+    local sync_angular_velocity = sync_rpm * (2 * math.pi) / 60
+    local sync_power = ((sync_angular_velocity/1000) * (600*sync_angular_velocity + 20000 + C_windage * condenser_gas_density * sync_angular_velocity^2))
+    rpm = sync_rpm
+    angular_velocity = sync_angular_velocity
+    generator_power = (trb_power - sync_power)/1000
+else
+    alpha = (trb_torque-friction_torque - windage_torque)/inertia
 
-alpha = (trb_torque-friction_torque - windage_torque)/inertia
+    angular_velocity = math.max(0, (angular_velocity + alpha * dT))
+    if angular_velocity == nil then angular_velocity = 0 end
+    
+    rpm = angular_velocity * 60 / (2 * math.pi)
+    frequency = angular_velocity / (2 * math.pi)  -- Hz
+end
 
-angular_velocity = math.max(0, (angular_velocity + alpha * dT))
-if angular_velocity == nil then angular_velocity = 0 end
 
-rpm = angular_velocity * 60 / (2 * math.pi)
-frequency = angular_velocity / (2 * math.pi)  -- Hz
-
-
--- Determine the turbine power required to keep the turbine spinning at 3000RPM
-local sync_rpm = 3000
-local sync_angular_velocity = sync_rpm * (2 * math.pi) / 60
-local sync_power = ((sync_angular_velocity/1000) * (600*sync_angular_velocity + 20000 + C_windage * condenser_gas_density * sync_angular_velocity^2))/1000
 
 
 comm_manager.sendOutput("trb/rpm.txt", 1, rpm)
 comm_manager.sendOutput("trb/rpm.txt", 2, angular_velocity)
-
+comm_manager.sendOutput("trb/gen_load.txt", 1, generator_power)
 
 
 
@@ -218,6 +222,6 @@ print(windage_torque)
 print(trb_torque)
 print(friction_torque)
 print("RPM: "..rpm)
-print(sync_power)
+print(generator_power)
 
 print(Q / 1000000 .. " MW")

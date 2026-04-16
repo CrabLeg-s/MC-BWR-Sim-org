@@ -32,6 +32,8 @@ os.loadAPI("sound_manager.lua")
 
 rpm = 0
 trip = "false"
+synchronized = true
+sync_command = false
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
@@ -57,17 +59,18 @@ alarms = {
         pitch = 1,
         delay = 0.6
     },
-    rpm_high = {
+    rev_power = {
         condition = function()
-            return math.floor(rpm) >= 3100
+            local gen_load = generator_power or 0
+            return gen_load < 0
         end,
         active = false,
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm10",
+        sound = "custom:smallalarm5",
         pitch = 1,
-        delay = 0.6
+        delay = 0.3
     }
 }
 
@@ -299,10 +302,10 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     -- annunciators:
 
     annunciator(10, 3,  "TURBINE TRIP", alarms.trip.output, 1)
-    annunciator(31, 3,  "", false, 1)
+    annunciator(31, 3,  "REVERSE POWER", alarms.rev_power.output, 1)
     annunciator(52, 3,  "", false, 1)
 
-    annunciator(10, 5,  "OVERSPEED", alarms.rpm_high.output, 1)
+    annunciator(10, 5,  "", false, 1)
     annunciator(31, 5,  "", false, 1)
     annunciator(52, 5,  "", false, 3)
 
@@ -401,7 +404,6 @@ end
 
 
 
-local gen_load = 0
 
 function printDisplays()
     --GEN LOAD
@@ -410,6 +412,7 @@ function printDisplays()
     term.setCursorPos(53, 3)
     term.write("     GEN LOAD [MW]     ")
     term.setBackgroundColor(colours.black)
+    local gen_load = generator_power or 0
     sevenSeg(gen_load, 7, 55, 4)
     displays_lib.thickBox(52, 3, 25, 6, colours.orange)
 
@@ -495,6 +498,50 @@ function horizontalGauge(x, y, value, target, half_width, scale)
     term.setBackgroundColor(colours.black)
 end
 
+function pump_switch(x, y, name, status, flashoff)
+    local trip
+    local start
+    if not flashoff then
+        trip = status and colours.brown or colours.red
+        start = status and colours.cyan or colours.green
+    else
+        trip = flash_state and colours.brown or colours.red
+        start = colours.green
+    end
+
+    -- write pump name
+    term.setCursorPos(x, y)
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.write(name)
+
+    --border after name
+    term.setTextColor(colours.grey)
+    term.setBackgroundColor(colours.black)
+    term.write("\x95")
+
+    --TRIP button
+    term.setCursorPos(x, y + 1)
+    term.setBackgroundColor(trip)
+    term.setTextColor(colours.black)
+    term.write("\x83\x83")
+    term.setCursorPos(x, y + 2)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(trip)
+    term.write("\x8F\x8F")
+
+    --START button
+    term.setCursorPos(x + 2, y + 1)
+    term.setBackgroundColor(start)
+    term.setTextColor(colours.black)
+    term.write("\x97\x83")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(start)
+    term.write("\x94")
+    term.setCursorPos(x + 2, y + 2)
+    term.write("\x8A\x8F\x85")
+end
+
 synchrodT = 0.08
 led = 0
 dPhase = 0
@@ -505,13 +552,17 @@ function synchroscope()
     while true do
         term.redirect(mon1)
 
-        frequency_turbine = rpm/60
-        frequency_grid = 50
-        dPhase = dPhase + 2*math.pi*(frequency_turbine - frequency_grid)*synchrodT
-        dPhase = dPhase % (2*math.pi)  -- keep in [0, 2π)
-    
-        -- map [-1,1] -> [0,17]
-        local led = math.floor((dPhase / (2*math.pi)) * 18)
+        if synchronized then
+            led = 0
+        else
+            frequency_turbine = rpm/60
+            frequency_grid = 50
+            dPhase = dPhase + 2*math.pi*(frequency_turbine - frequency_grid)*synchrodT
+            dPhase = dPhase % (2*math.pi)  -- keep in [0, 2π)
+        
+            -- map [-1,1] -> [0,17]
+            led = math.floor((dPhase / (2*math.pi)) * 18)
+        end
 
         -- helper
         local function draw(i, cx, cy, ch, mode)
@@ -554,7 +605,45 @@ function synchroscope()
         draw(16,  x-2, y,     "\x9F", "bg") -- 17
         draw(17,  x-1, y,     "\x07", "fg") -- 18
 
-        sleep(0.08)
+        term.redirect(mon2)
+        pump_switch(3, 8, "SYNC", synchronized)
+
+        local function syncButton()
+            local event, side, x, y = os.pullEvent("monitor_touch")
+            if side == "right" then 
+    
+                local function buttonPress()
+                    speaker0.playSound("custom:smallalarm1", 0.5, 2)
+                    speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
+                end
+    
+                local function checkTouched(pos1, pos2, pos3, pos4, x, y)
+                    if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
+                        buttonPress()
+                        return true
+                    else
+                        return false
+                    end
+                end
+    
+                if checkTouched(5, 9, 7, 10, x, y) then
+                    sync_command = true
+                elseif checkTouched(3, 9, 4, 10, x, y) then
+                    synchronized = false
+                end
+            end
+
+            if sync_command then
+                sync_command = false
+                synchronized = (led == 0) and rpm > 2992 and rpm < 3008
+            end
+        end
+
+        local function sleepfunc()
+            sleep(0.08)
+        end
+
+        parallel.waitForAny(sleepfunc, syncButton)
     end
 end
 
@@ -580,7 +669,6 @@ function interactLoop() -- Button interactions
 
     while true do
         local event, side, x, y = os.pullEvent("monitor_touch")
-        buttonPress()
     end
 end
 
@@ -593,7 +681,10 @@ function readUpdates()
     while true do
         rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
         trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
+        generator_power = tonumber(comm_manager.getOutput("trb/gen_load.txt", 1))
         sleep(0.08)
+
+        comm_manager.sendInput("trb/sync.txt", 1, synchronized)
     end
 end
 
