@@ -5,14 +5,25 @@ os.loadAPI("steam_properties.lua")
 dT = tonumber(arguments[1])
 
 --constants
+condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
+
 isentropic_efficiency = 0.92
 steam_R = 461.5 -- J/(kg*K)
 crossover_pipe_volume = 100 -- m³
 
 --read variables
+
+manual_trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
+if manual_trip == "true" then trb_steam_inflow = 0 else
+
 trb_steam_inflow = comm_manager.getOutput("trb/steam_inflow.txt", 1)
+end
+
+
 crossover_pipe_mass = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 1))
 crossover_pipe_pressure = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 2))
+rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
+angular_velocity = tonumber(comm_manager.getOutput("trb/rpm.txt", 2))
 
 hp_trb_inlet_pressure = 7100 -- inlet pressure, kpa
 hp_trb_outlet_pressure = crossover_pipe_pressure
@@ -36,11 +47,55 @@ hp_trb_outlet_hf  = steam_properties.getSatLiquidEnthalpy(hp_trb_outlet_pressure
 hp_trb_outlet_hfg = steam_properties.getLatentHeat(hp_trb_outlet_pressure)
 hp_trb_outlet_enthalpy_isentropic = hp_trb_outlet_hf + hp_trb_outlet_quality_isentropic * hp_trb_outlet_hfg
 
+
+
+
+-- steam/casing heat transfer
+hp_trb_average_pressure = (hp_trb_inlet_pressure + hp_trb_outlet_pressure) / 2
+steam_satT = steam_properties.antoineT(hp_trb_average_pressure)
+hp_casing_temp = tonumber(comm_manager.getOutput("trb/hp_casing_temp.txt", 1))
+hp_casing_mass = 10000
+hp_casing_specific_heat = 500
+ 
+steam_latent_heat = steam_properties.getLatentHeat(hp_trb_average_pressure/1000)
+condensate_enthalpy = steam_properties.getSatLiquidEnthalpy(hp_trb_average_pressure/1000)
+casing_height = 2
+hp_casing_surface_area = 100
+
+condensate_film_density = steam_properties.getWaterProperties(steam_satT, "density")
+steam_density = steam_properties.getSteamDensity(hp_trb_average_pressure/1000)
+condensate_film_thermal_conductivity = steam_properties.getWaterProperties(steam_satT, "conductivity")
+condensate_film_viscosity = steam_properties.getWaterProperties(steam_satT, "viscosity")
+condensate_film_specific_heat = steam_properties.getWaterProperties(steam_satT, "specificheat")
+
+steam_sat_casing_dT = math.max(0, steam_satT - hp_casing_temp)
+h_fg_eff = steam_latent_heat + 0.68 * (condensate_film_specific_heat/1000) * steam_sat_casing_dT
+
+g_constant = 9.81
+
+if steam_sat_casing_dT == 0 then
+    Q = 0
+else
+    steam_heat_transfer_coefficient = 0.943 * ((condensate_film_density*(condensate_film_density-steam_density) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*casing_height*(steam_sat_casing_dT)))^(1/4)
+    -- Nusselt, vertical plate with casing height as L
+    hp_trb_outlet_enthalpy_ideal = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic))
+    
+    Q_max = trb_steam_inflow * (hp_trb_outlet_enthalpy_ideal*1000 - condensate_enthalpy*1000)
+    Q = math.min(Q_max, (steam_heat_transfer_coefficient * hp_casing_surface_area * steam_sat_casing_dT))
+end
+hp_casing_temp = hp_casing_temp + (Q / (hp_casing_mass * hp_casing_specific_heat)) * dT -0.01
+
+comm_manager.sendOutput("trb/hp_casing_temp.txt", 1, hp_casing_temp)
+
 -- actual outlet enthalpy
-hp_trb_outlet_enthalpy = hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic)
+if tonumber(trb_steam_inflow) > 0 then
+    hp_trb_outlet_enthalpy = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic)) - ((Q/1000)/trb_steam_inflow)
+else
+    hp_trb_outlet_enthalpy = hp_trb_outlet_enthalpy_ideal
+end
 
 -- actual outlet quality
-hp_trb_outlet_steam_quality = (hp_trb_outlet_enthalpy - hp_trb_outlet_hf) / hp_trb_outlet_hfg
+hp_trb_outlet_steam_quality = math.max(0, (hp_trb_outlet_enthalpy - hp_trb_outlet_hf) / hp_trb_outlet_hfg)
 
 
 
@@ -57,7 +112,7 @@ if crossover_pipe_pressure < lp_trb_outlet_pressure then crossover_pipe_pressure
 crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T)
 
 
-crossover_pipe_mass = crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow) * dT
+crossover_pipe_mass = math.max(1, (crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow) * dT))
 
 comm_manager.sendOutput("trb/crossover_pipe.txt", 2, crossover_pipe_pressure)
 comm_manager.sendOutput("trb/crossover_pipe.txt", 1, crossover_pipe_mass)
@@ -96,12 +151,52 @@ end
 hp_deltah = hp_trb_inlet_enthalpy-hp_trb_outlet_enthalpy
 lp_deltah = lp_trb_inlet_enthalpy-lp_trb_outlet_enthalpy
 
-hp_power = hp_deltah * trb_steam_inflow
+hp_power = hp_deltah * trb_steam_inflow - (Q/1000)
 lp_power = lp_deltah * crossover_pipe_outflow
+
+trb_power = lp_power + hp_power
+
+
+
+condenser_ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
+condenser_steam_mass = comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1)
+local condenser_gas_density = (condenser_ncg_mass + condenser_steam_mass) / condenser_volume
+
+
+
+C_windage = 10
+windage_torque = C_windage * condenser_gas_density * (angular_velocity^2)
+
+inertia = 100000 -- kg*m²
+trb_torque = (trb_power*1000)/(math.max(1, angular_velocity))
+
+friction_torque = angular_velocity * 600 + 20000
+
+
+
+alpha = (trb_torque-friction_torque - windage_torque)/inertia
+
+angular_velocity = math.max(0, (angular_velocity + alpha * dT))
+if angular_velocity == nil then angular_velocity = 0 end
+
+rpm = angular_velocity * 60 / (2 * math.pi)
+frequency = angular_velocity / (2 * math.pi)  -- Hz
+
+
+-- Determine the turbine power required to keep the turbine spinning at 3000RPM
+local sync_rpm = 3000
+local sync_angular_velocity = sync_rpm * (2 * math.pi) / 60
+local sync_power = ((sync_angular_velocity/1000) * (600*sync_angular_velocity + 20000 + C_windage * condenser_gas_density * sync_angular_velocity^2))/1000
+
+
+comm_manager.sendOutput("trb/rpm.txt", 1, rpm)
+comm_manager.sendOutput("trb/rpm.txt", 2, angular_velocity)
+
+
+
 
 
 --save new variables
-comm_manager.sendOutput("trb/steam_inflow.txt", 1, trb_steam_inflow)
 comm_manager.sendOutput("trb/steam_outflow.txt", 1, trb_steam_outflow)
 
 print("HP turbine inflow: "..trb_steam_inflow.." kg/s")
@@ -119,4 +214,10 @@ print("LP power MW: "..lp_power / 1000)
 print("Turbine power MW: "..(hp_power + lp_power)/1000)
 
 print("Crossover pressure: "..crossover_pipe_pressure.." kPa")
-print(crossover_pipe_mass)
+print(windage_torque)
+print(trb_torque)
+print(friction_torque)
+print("RPM: "..rpm)
+print(sync_power)
+
+print(Q / 1000000 .. " MW")

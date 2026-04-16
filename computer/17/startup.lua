@@ -1,3 +1,4 @@
+os.loadAPI("comm_manager.lua")
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(1)
 
@@ -6,17 +7,13 @@ local NUM_WORKERS = 5
 local queue = {}
 
 local source_map = {
+    device_turbine = "0 -60 -17",
     condenser = "7.5 -59 -7",
     turbine   = "5 -59 -9.5",
 }
 
-
-local source_map = {
-    condenser = "7.5 -59 -7",
-    turbine   = "5 -59 -9.5",
-}
-
-local function customPlaySound(source, sound, pitch)
+local function customPlaySound(source, sound, pitch, volume)
+    local volume = volume or 1.5
     local position = source_map[source]
 
     if not position then
@@ -24,7 +21,7 @@ local function customPlaySound(source, sound, pitch)
         return
     end
 
-    commands.exec("/playsound " .. sound .. " ambient @a " .. position .. " 1.5 " .. pitch)
+    commands.exec("/playsound " .. sound .. " ambient @a " .. position .. " " .. volume .. " " .. pitch)
 end
 
 local function listener()
@@ -68,4 +65,26 @@ for i = 1, NUM_WORKERS do
     end)
 end
 
-parallel.waitForAll(table.unpack(threads))
+function turbineAudio()
+    local pitch
+    while true do
+        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
+        if rpm > 10 then
+            pitch = rpm / 3000 + 0.5
+            customPlaySound("device_turbine", "custom:turbines_ambient", pitch, 4)
+            print(pitch)
+            print("rpm: "..rpm)
+        end
+        sleep(0.5)
+    end
+end 
+
+function alarmSounds()
+    parallel.waitForAll(table.unpack(threads))
+end
+
+function hardwareSounds()
+    parallel.waitForAny(turbineAudio)
+end
+
+parallel.waitForAny(hardwareSounds, alarmSounds)

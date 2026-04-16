@@ -1,4 +1,9 @@
 arguments = { ... }
+os.loadAPI("comm_manager.lua")
+os.loadAPI("steam_properties.lua")
+
+dT = tonumber(arguments[1])
+
 
 condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
 --condenser_steam_temperature = 310 -- K
@@ -26,11 +31,8 @@ cooling_water_temp_inflow = 25 -- °C
 wall_thermal_conductivity = 17 -- Grade 7 Titanium (Ti-0.2Pd) - used for seawater
 Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
 
-os.loadAPI("comm_manager.lua")
-os.loadAPI("steam_properties.lua")
 
 --constants
-dT = tonumber(arguments[1])
 
 --read variables
 
@@ -46,17 +48,30 @@ hotwell_water_mass = nanOr(comm_manager.getOutput("cnd/hotwell_water_mass.txt", 
 condenser_steam_mass = nanOr(comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1), 25)
 condenser_pressure = nanOr(comm_manager.getOutput("cnd/condenser_pressure.txt", 1), 6000)
 
---input values (pump...)
-circ_water_pump1 = comm_manager.getInput("cnd/circulation_water.txt", 1) -- boolean
-circ_water_pump2 = comm_manager.getInput("cnd/circulation_water.txt", 2) -- boolean
-circ_water_pump3 = comm_manager.getInput("cnd/circulation_water.txt", 3) -- boolean
-circ_water_pump4 = comm_manager.getInput("cnd/circulation_water.txt", 4) -- boolean
+
+
+
+-- =====================
+-- == CIRCWATER PUMPS ==
+-- =====================
+
+--input values (pumps)
+circ_water_pump1 = comm_manager.getInput("cnd/circulation_water.txt", 1) 
+circ_water_pump2 = comm_manager.getInput("cnd/circulation_water.txt", 2) 
+circ_water_pump3 = comm_manager.getInput("cnd/circulation_water.txt", 3) 
+circ_water_pump4 = comm_manager.getInput("cnd/circulation_water.txt", 4) 
 count = 0
 if circ_water_pump1 == "true" then count = count + 1 end
 if circ_water_pump2 == "true" then count = count + 1 end
 if circ_water_pump3 == "true" then count = count + 1 end
 if circ_water_pump4 == "true" then count = count + 1 end
 circ_water_setpoint = count * 9000
+
+
+
+
+
+
 vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1) -- 0-100%
 
 -- wall temps
@@ -120,7 +135,7 @@ cooling_water_specific_heat = (steam_properties.getWaterProperties(cooling_water
 
 
 
--- Water side heat transfer, replace circ_water_setpoint with actual mass flow
+-- Tube side heat transfer, replace circ_water_setpoint with actual mass flow
 cooling_water_flow_velocity = circ_water_setpoint / (cooling_water_density * condenser_tube_crosssection)
 
 Reynold = (cooling_water_density * cooling_water_flow_velocity * condenser_tube_ID) / cooling_water_dynamic_viscosity

@@ -24,33 +24,14 @@ mon3.clear()
 
 pc_term = term.redirect(mon1)
 
--- comm_manager
+-- APIs
 
 os.loadAPI("comm_manager.lua")
+os.loadAPI("displays_lib.lua")
+os.loadAPI("sound_manager.lua")
+
 rpm = 0
-
--- color setup
-local colors = {
-    0x3333AA, -- blue
-    0x6666BB,
-    0x9999CC,
-    0xBBBBDD, -- pale blue (white would be between this and the pale red)
-    0xDDBBBB, -- pale red 
-    0xCC9999,
-    0xBB6666,
-    0xAA3333, -- red
-}
-
-
-
-
-local replacedColors = {
-    colours.orange, colours.magenta, colours.lightBlue, colours.yellow, colours.lime, colours.pink, colours.cyan, colours.purple
-}
-
-for i = 1, 8 do
-    term.setPaletteColor(replacedColors[i], colors[i])
-end
+trip = "false"
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
@@ -59,9 +40,38 @@ mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
 mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
 mon1.setPaletteColor(colours.green, 0x021702) 
+mon1.setPaletteColor(colours.orange, 0x2E2927)
+mon1.setPaletteColor(colours.lightBlue, 0x78452A)
+mon1.setPaletteColor(colours.grey, 0x262626)
+
+alarms = {
+    trip = {
+        condition = function()
+            return trip == "true"
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm10",
+        pitch = 1,
+        delay = 0.6
+    },
+    rpm_high = {
+        condition = function()
+            return math.floor(rpm) >= 3100
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm10",
+        pitch = 1,
+        delay = 0.6
+    }
+}
 
 -- 7 SEGMENT DISPLAY CODE
-
 local sevenSeg = {}
 
 local digits = {
@@ -288,81 +298,134 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
 
     -- annunciators:
 
-    annunciator(10, 3,  "TURBINE TRIP", true, 1)
-    annunciator(31, 3,  "TURBINE TROUBLE", true, 2)
-    annunciator(52, 3,  "MSIV TROUBLE", false, 1)
+    annunciator(10, 3,  "TURBINE TRIP", alarms.trip.output, 1)
+    annunciator(31, 3,  "", false, 1)
+    annunciator(52, 3,  "", false, 1)
 
-    annunciator(10, 5,  "HIGH VIBRATION", false, 1)
-    annunciator(31, 5,  "CASING TEMP TROUBLE", true, 1)
-    annunciator(52, 5,  "TURNING GEAR ENGAGED", false, 3)
+    annunciator(10, 5,  "OVERSPEED", alarms.rpm_high.output, 1)
+    annunciator(31, 5,  "", false, 1)
+    annunciator(52, 5,  "", false, 3)
 
-    annunciator(10, 7,  "HIGH DIFF. EXPANSION", false, 1)
-    annunciator(31, 7,  "BEARING TEMP TROUBLE", true, 1)
-    annunciator(52, 7,  "BYPASS VALVE OPEN", false, 3)
+    annunciator(10, 7,  "", false, 1)
+    annunciator(31, 7,  "", false, 1)
+    annunciator(52, 7,  "", false, 3)
 
-    annunciator(10, 9,  "SEALING TROUBLE", false, 1)
-    annunciator(31, 9,  "BEARING FLOW TROUBLE", true, 1)
-    annunciator(52, 9,  "TRIP BYPASS", true, 3)
+    annunciator(10, 9,  "", false, 1)
+    annunciator(31, 9,  "", false, 1)
+    annunciator(52, 9,  "", false, 3)
 end
 
+function annunciatorHandler()
+    local flash_state = false
+    local prev_active_states = {}  -- track previous active state for all alarms
+
+    while true do
+        flash_state = not flash_state
+        local any_changed = false
+
+        for name, alarm in pairs(alarms) do
+            local condition = alarm.condition()
+
+            -- latch active
+            if condition then
+                alarm.active = true
+            end
+
+            -- acknowledge handling
+            if rs.getInput("left") and alarm.active then
+                alarm.acknowledged = true
+            end
+
+            -- reset logic
+            if not condition then
+                alarm.active = false
+                alarm.acknowledged = false
+            end
+
+            -- output logic
+            if alarm.active then
+                if alarm.acknowledged then
+                    alarm.output = true
+                else
+                    alarm.output = flash_state
+                end
+            else
+                alarm.output = false
+            end
+
+            -- check if this alarm changed state
+            if prev_active_states[name] ~= alarm.output then
+                any_changed = true
+            end
+
+            -- update previous state
+            prev_active_states[name] = alarm.output
+        end
+
+        -- play global sound if any alarm changed
+        if any_changed then
+            alarmspeaker.playSound("minecraft:block.lever.click", 0.3, 2)
+        end
+
+        printAnnunciators()
+        sleep(0.5)
+    end
+end
+
+local alarm_time = {}
+
+function alarmSoundHandler()
+    while true do
+        for name, alarm in pairs(alarms) do
+            if alarm.active and alarm.acknowledged == false then
+                -- initialize counter if needed
+                alarm_time[name] = (alarm_time[name] or 0) + 0.1
+
+                if alarm_time[name] >= alarm.delay then
+                    -- play sound
+                    -- play sound: alarm.sound
+                    sound_manager.playSound(alarm.sound, alarm.pitch)
+                    -- reset counter
+                    alarm_time[name] = 0
+                end
+            else
+                -- reset counter when alarm clears
+                alarm_time[name] = 0
+            end
+        end
+
+        sleep(0.1)
+    end
+end
+
+
+
+
+local gen_load = 0
+
 function printDisplays()
-
-    -- RPM
+    --GEN LOAD
     term.setTextColor(colours.white)
-    paintutils.drawBox(52, 13, 72, 17, colours.grey)
-    term.setCursorPos(60, 13)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(53, 3)
+    term.write("     GEN LOAD [MW]     ")
     term.setBackgroundColor(colours.black)
-    term.write(" RPM ")
-    sevenSeg(rpm, 6, 54, 14)
+    sevenSeg(gen_load, 7, 55, 4)
+    displays_lib.thickBox(52, 3, 25, 6, colours.orange)
 
-    -- STEAM FLOW
+    --RPM
     term.setTextColor(colours.white)
-    paintutils.drawBox(29, 13, 49, 17, colours.grey)
-    term.setCursorPos(33, 13)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(53, 9)
+    term.write("          RPM          ")
     term.setBackgroundColor(colours.black)
-    term.write(" STEAM FLOW ")
-    term.setTextColor(colours.black)
-    paintutils.drawFilledBox(30, 14, 48, 16, colours.lightGrey)
-    term.setCursorPos(31, 14)
-    term.write("BPS: 0 kg/s")
-    term.setCursorPos(31, 15)
-    term.write("TRB: 400 kg/s")
-    term.setCursorPos(31, 16)
-    term.write("CND: 400 kg/s")
+    sevenSeg(rpm, 7, 55, 10)
+    displays_lib.thickBox(52, 9, 25, 6, colours.orange)
 
-    -- PRESSURE
-    term.setTextColor(colours.white)
-    paintutils.drawBox(29, 19, 49, 23, colours.grey)
-    term.setCursorPos(31, 19)
-    term.setBackgroundColor(colours.black)
-    term.write(" PRESSURE  [kPa] ")
-    term.setTextColor(colours.black)
-    paintutils.drawFilledBox(30, 20, 48, 22, colours.lightGrey)
-    term.setCursorPos(32, 20)
-    term.write("MAIN   |   COND")
-    term.setCursorPos(32, 21)
-    term.write("7100   |    60 ")
-    -- ADD PRESSURE RATE
+    --synchroscope border
+    displays_lib.thickBox(52, 15, 9, 7, colours.orange)
 
-    -- VIBRATION
-    term.setTextColor(colours.white)
-    paintutils.drawBox(61, 19, 72, 23, colours.grey)
-    paintutils.drawBox(61, 21, 72, 23, colours.grey)
-    term.setCursorPos(64, 19)
-    term.setBackgroundColor(colours.black)
-    term.write(" VIBR ")
-    term.setCursorPos(65, 21)
-    term.write(" DE ")
-    term.setBackgroundColor(colours.brown)
-    term.setCursorPos(62, 20)
-    term.write("          ")
-    term.setCursorPos(62, 22)
-    term.write("          ")
-    term.setTextColor(colours.red)
-    term.setCursorPos(63, 20)
-    term.write(math.floor(vibration).." ".."\xB5m") -- vibration
-    term.setCursorPos(62, 22)
-    term.write(" 1500 ".."\xB5m") -- differential expansion
+
 end
 
 vibration = 0
@@ -437,8 +500,8 @@ led = 0
 dPhase = 0
 
 function synchroscope()
-    local x = 55
-    local y = 20
+    local x = 56
+    local y = 16
     while true do
         term.redirect(mon1)
 
@@ -501,7 +564,7 @@ function printLoop() -- Main print/update loop
         term.redirect(mon1)
         printDiagram()
         printAnnunciators()
-        horizontalGauge(55, 19, rpm, 3000, 3, 16)
+        horizontalGauge(56, 15, rpm, 3000, 3, 16)
         calculateVibration()
         printDisplays()
         sleep(0.5)
@@ -529,6 +592,7 @@ end
 function readUpdates()
     while true do
         rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
+        trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
         sleep(0.08)
     end
 end
@@ -540,7 +604,7 @@ end
 
 function main()
     while true do
-        parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope)
+        parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope, annunciatorHandler, alarmSoundHandler)
     end
 end
 

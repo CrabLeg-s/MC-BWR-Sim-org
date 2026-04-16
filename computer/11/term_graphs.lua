@@ -19,9 +19,9 @@ vertical_offset = 0
 horizontal_offset = 0
 
 local graphTitles = {
-    {17, 1, colours.red, "PRESS [hPa]"},
+    {17, 1, colours.red, "RPM [n]"},
     {17, 2, colours.green, "N/A"},
-    {34, 1, colours.blue, "SJAE [dg/s]"},
+    {34, 1, colours.blue, "HP INFLOW [kg/s]"},
     {34, 2, colours.cyan, "N/A"},
 }
 
@@ -310,14 +310,14 @@ function printGraphs()
 end
 
 function updateValues()
-    condenser_pressure = (comm_manager.getOutput("cnd/condenser_pressure.txt", 1)/100)
-    local val = math.floor(condenser_pressure)
-    local decimal = math.floor((condenser_pressure - val) * 2)
+    rpm = (comm_manager.getOutput("trb/rpm.txt", 1))
+    local val = math.floor(rpm)
+    local decimal = math.floor((rpm - val) * 2)
     addHistory(1, val, decimal)
 
-    sjae_outflow = (comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1) * 10)
-    local val = math.floor(sjae_outflow)
-    local decimal = math.floor((sjae_outflow - val) * 2)
+    steam_flow = (comm_manager.getOutput("trb/steam_inflow.txt", 1))
+    local val = math.floor(steam_flow)
+    local decimal = math.floor((steam_flow - val) * 2)
     addHistory(3, val, decimal)
 end
 

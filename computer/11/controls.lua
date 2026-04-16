@@ -2,6 +2,21 @@
 mon2 = peripheral.wrap("right")
 flash_state = true
 
+msiv = true
+trip_button1 = false
+trip_button2 = false
+
+speed_setpoint = 2000
+speed_setpoint_temp = 2000
+
+pressure_setpoint = 7100
+pressure_setpoint_temp = 7100
+
+bypass_setpoint = 0
+bypass_setpoint_temp = 0
+
+ramp_rate = 1
+
 speaker0 = peripheral.wrap("speaker_5")
 speaker1 = peripheral.wrap("speaker_6")
 
@@ -53,25 +68,282 @@ function pump_switch(x, y, name, status, flashoff)
     term.write("\x8A\x8F\x85")
 end
 
+function trip_button(x, y, status1, status2, reset)
+
+    if status1 then trip1 = colours.red else trip1 = colours.brown end
+    if status2 then trip2 = colours.red else trip2 = colours.brown end
+    if reset then
+        if flash_state then reset = colours.yellow else reset = colours.blue end
+    else
+        reset = colours.yellow
+    end
+
+    term.setCursorPos(x, y)
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.write("A B RST")
+
+    term.setTextColor(colours.grey)
+    term.setBackgroundColor(colours.black)
+    term.write("\x95")
+
+    --TRIP button A
+    term.setCursorPos(x, y + 1)
+    term.setBackgroundColor(trip1)
+    term.setTextColor(colours.black)
+    term.write("\x83\x83")
+    term.setCursorPos(x, y + 2)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(trip1)
+    term.write("\x8F\x8F")
+
+    --TRIP button B
+    term.setCursorPos(x + 2, y + 1)
+    term.setBackgroundColor(trip2)
+    term.setTextColor(colours.black)
+    term.write("\x97\x83")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(trip2)
+    term.write("\x94")
+    term.setCursorPos(x + 2, y + 2)
+    term.write("\x8A\x8F\x85")
+
+    --RESET
+    term.setCursorPos(x + 5, y + 1)
+    term.setBackgroundColor(reset)
+    term.setTextColor(colours.black)
+    term.write("\x97\x83")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(reset)
+    term.write("\x94")
+    term.setCursorPos(x + 5, y + 2)
+    term.write("\x8A\x8F\x85")
+end
+
+function selector_button_3(x, y, name, status)
+    local select1 = colours.green
+    local select2 = colours.green
+    local select3 = colours.green
+    if status == 1 then
+        select1 = colours.cyan
+    elseif status == 2 then
+        select2 = colours.cyan
+    elseif status == 3 then
+        select3 = colours.cyan
+    end
+    
+
+    term.setCursorPos(x, y)
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.write(name)
+
+    --button A
+    term.setCursorPos(x, y + 1)
+    term.setBackgroundColor(select1)
+    term.setTextColor(colours.black)
+    term.write("\x83\x83")
+    term.setCursorPos(x, y + 2)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(select1)
+    term.write("\x8F\x8F")
+
+    --button B
+    term.setCursorPos(x + 2, y + 1)
+    term.setBackgroundColor(select2)
+    term.setTextColor(colours.black)
+    term.write("\x97\x83")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(select2)
+    term.write("\x94")
+    term.setCursorPos(x + 2, y + 2)
+    term.write("\x8A\x8F\x85")
+
+    --button C
+    term.setCursorPos(x + 5, y + 1)
+    term.setBackgroundColor(select3)
+    term.setTextColor(colours.black)
+    term.write("\x83\x83")
+    term.setCursorPos(x + 5, y + 2)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(select3)
+    term.write("\x8F\x8F")
+end
+
 function buttonPress()
     speaker0.playSound("custom:smallalarm1", 0.5, 2)
     speaker1.playSound("minecraft:block.lever.click", 0.5, 1.5)
 end
 
+function setpointInteract(xpos, ypos, clickx, clicky, value, digits)
+    digits = digits or 5  -- default to 5 digits (ten-thousands)
+    local maxValue = 10 ^ digits - 1
+
+    local digitValues = {}
+    local remaining = math.floor(value)
+    for i = digits, 1, -1 do
+        local place = 10 ^ (i - 1)
+        digitValues[digits - i + 1] = math.floor(remaining / place)
+        remaining = remaining % place
+    end
+
+    if clicky == ypos or clicky == ypos + 2 then
+        local delta = (clicky == ypos) and 1 or -1
+        local col = clickx - xpos + 1  -- 1-indexed column
+        if col >= 1 and col <= digits then
+            buttonPress()
+            digitValues[col] = digitValues[col] + delta
+        end
+    end
+
+    -- Reassemble value from digit array
+    local newvalue = 0
+    for i = 1, digits do
+        local place = 10 ^ (digits - i)
+        newvalue = newvalue + digitValues[i] * place
+    end
+
+    return math.max(0, math.min(maxValue, newvalue))
+end
+
+function setpointDraw(xpos, ypos, value, digits)
+    digits = digits or 5  -- default to 5 digits (ten-thousands)
+    local maxValue = 10 ^ digits - 1
+
+    -- top arrows
+    term.setTextColor(colours.lightGrey)
+    term.setCursorPos(xpos, ypos)
+    term.write(string.rep("\x1E", digits) .. " ")
+
+    -- print value
+    term.setCursorPos(xpos, ypos + 1)
+    term.setTextColor(colours.red)
+    term.setBackgroundColor(colours.brown)
+    for i = 1, digits - #tostring(math.floor(value)) do
+        term.write("0")
+    end
+    term.write(tostring(math.floor(value)))
+
+    -- bottom arrows
+    term.setTextColor(colours.lightGrey)
+    term.setBackgroundColor(colours.black)
+    term.setCursorPos(xpos, ypos + 2)
+    term.write(string.rep("\x1F", digits) .. " ")
+    term.setBackgroundColor(colours.black)
+end
+
 function turbineValves(xpos, ypos)
     term.setCursorPos(xpos, ypos)
     term.setTextColor(colours.grey)
-    term.write("STEAM ISO.")
-    pump_switch(xpos, ypos + 1, "MSIV", true)
-    pump_switch(xpos + 5, ypos + 1, "TSV ", true)
+    term.write("MSIV  TRIP")
+    pump_switch(xpos, ypos + 1, "MSIV", msiv)
+
+    if trip_button1 or trip_button2 then reset_flashing = true else reset_flashing = false end
+    trip_button(xpos + 6, ypos + 1, trip_button1, trip_button2, reset_flashing)
+end
+
+function speedSetpoint(xpos, ypos)
+    term.setCursorPos(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.write("SPEED SET., RATE")
+    setpointDraw(xpos, ypos + 1, speed_setpoint_temp, 4)
+    term.setCursorPos(xpos + 5, ypos + 2)
+
+    if speed_setpoint_temp == speed_setpoint then
+        term.setBackgroundColor(colours.yellow)
+    else -- new selected setpoint isn't SET yet - flash the SET button
+        if flash_state then term.setBackgroundColor(colours.yellow) else term.setBackgroundColor(colours.blue) end
+    end
+    
+    term.setTextColor(colours.white)
+    term.write("SET")
+
+    selector_button_3(xpos + 9, ypos + 1, "S  M  F", ramp_rate)
+    term.setBackgroundColor(colours.black)
+end
+
+function pressureSetpoint(xpos, ypos)
+    term.setCursorPos(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.write("PRESS. & BYP. SET.")
+    setpointDraw(xpos, ypos + 1, pressure_setpoint_temp, 4)
+
+    term.setCursorPos(xpos + 5, ypos + 2)
+
+    if pressure_setpoint_temp == pressure_setpoint then
+        term.setBackgroundColor(colours.yellow)
+    else -- new selected setpoint isn't SET yet - flash the SET button
+        if flash_state then term.setBackgroundColor(colours.yellow) else term.setBackgroundColor(colours.blue) end
+    end
+    
+    term.setTextColor(colours.white)
+    term.write("SET")
+    term.setBackgroundColor(colours.black)
+end
+
+function bypassSetpoint(xpos, ypos)
+    term.setBackgroundColor(colours.black)
+    setpointDraw(xpos, ypos + 1, bypass_setpoint_temp, 3)
+
+    term.setCursorPos(xpos + 4, ypos + 2)
+
+    if bypass_setpoint_temp == bypass_setpoint then
+        term.setBackgroundColor(colours.yellow)
+    else -- new selected setpoint isn't SET yet - flash the SET button
+        if flash_state then term.setBackgroundColor(colours.yellow) else term.setBackgroundColor(colours.blue) end
+    end
+    
+    term.setTextColor(colours.white)
+    term.write("SET")
+    term.setBackgroundColor(colours.black)
+end
+
+function generatorExciter(xpos, ypos)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos, ypos)
+    term.write("GEN SYNC, EXCITER CTRL")
+    pump_switch(xpos, ypos + 1, "SYNC", sync)
+    pump_switch(xpos + 6, ypos + 1, "EXCT", sync)
+    setpointDraw(xpos + 12, ypos + 1, bypass_setpoint_temp, 4)
+
+    term.setCursorPos(xpos + 17, ypos + 2)
+
+    if bypass_setpoint_temp == bypass_setpoint then
+        term.setBackgroundColor(colours.yellow)
+    else -- new selected setpoint isn't SET yet - flash the SET button
+        if flash_state then term.setBackgroundColor(colours.yellow) else term.setBackgroundColor(colours.blue) end
+    end
+    
+    term.setTextColor(colours.white)
+    term.write("SET")
+    term.setBackgroundColor(colours.black)
+end
+
+function steamReliefValves(xpos, ypos)
+    for i = 1, 6 do
+        pump_switch(xpos + (i * 5), ypos + 1, "SRV"..i, sync)
+    end
 end
 
 function draw()
     turbineValves(3, 3)
+    speedSetpoint(18, 3)
+    pressureSetpoint(36, 3)
+    bypassSetpoint(46, 3)
+    generatorExciter(3, 7)
+    steamReliefValves(22, 7)
 end
 
 function calculateValues()
-
+    if trip_button1 and trip_button2 then 
+        manual_trip = true 
+        speed_setpoint = 0
+        speed_setpoint_temp = 0
+    else 
+        manual_trip = false 
+    end
+    comm_manager.sendInput("trb/trip.txt", 1, manual_trip)
 end
 
 function main()
@@ -95,7 +367,61 @@ end
 
 function interact()
     while true do
-        sleep(1)
+        term.redirect(mon2)
+        draw()
+        local event, side, x, y = os.pullEvent("monitor_touch")
+        if side == "right" then 
+
+            local function checkTouched(pos1, pos2, pos3, pos4, x, y)
+                if x >= pos1 and x <= pos3 and y >= pos2 and y <= pos4 then 
+                    buttonPress()
+                    return true
+                else
+                    return false
+                end
+            end
+
+            term.redirect(mon2)
+
+            speed_setpoint_temp = setpointInteract(18, 4, x, y, speed_setpoint_temp, 4)
+            pressure_setpoint_temp = setpointInteract(36, 4, x, y, pressure_setpoint_temp, 4)
+            bypass_setpoint_temp = math.min(100, setpointInteract(46, 4, x, y, bypass_setpoint_temp, 3))
+
+            if checkTouched(3, 8, 4, 9, x, y) then
+                sync_command = 1
+            end
+
+
+
+            if checkTouched(23, 5, 25, 5, x, y) then
+                speed_setpoint = speed_setpoint_temp
+            elseif checkTouched(41, 5, 43, 5, x, y) then
+                pressure_setpoint = pressure_setpoint_temp
+            elseif checkTouched(50, 5, 52, 5, x, y) then
+                bypass_setpoint = bypass_setpoint_temp
+            end
+
+            if checkTouched(27, 5, 28, 6, x, y) then
+                ramp_rate = 1
+            elseif checkTouched(29, 5, 31, 6, x, y) then
+                ramp_rate = 2
+            elseif checkTouched(32, 5, 33, 6, x, y) then
+                ramp_rate = 3
+            end
+        
+            if checkTouched(3, 5, 4, 6, x, y) then
+                msiv = false
+            elseif checkTouched(5, 5, 7, 6, x, y) then
+                msiv = true
+            elseif checkTouched(9, 5, 10, 6, x, y) then
+                trip_button1 = true
+            elseif checkTouched(11, 5, 13, 6, x, y) then
+                trip_button2 = true
+            elseif checkTouched(14, 5, 16, 6, x, y) then
+                trip_button2 = false
+                trip_button1 = false
+            end
+        end
     end
 end
 
@@ -114,6 +440,5 @@ function flashloop()
         draw()
     end
 end
-
 
 parallel.waitForAny(main, interact, flashloop, readUpdates)
