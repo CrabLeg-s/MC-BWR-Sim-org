@@ -682,6 +682,7 @@ function readUpdates()
         rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
         trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
         generator_power = tonumber(comm_manager.getOutput("trb/gen_load.txt", 1))
+        if trip == "true" then synchronized = false end
         sleep(0.08)
 
         comm_manager.sendInput("trb/sync.txt", 1, synchronized)

@@ -3,6 +3,7 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
 
 dT = tonumber(arguments[1])
+flow_setpoint = tonumber(arguments[2])
 
 --constants
 condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
@@ -16,8 +17,12 @@ crossover_pipe_volume = 100 -- m³
 manual_trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
 if manual_trip == "true" then trb_steam_inflow = 0 else
 
-trb_steam_inflow = comm_manager.getOutput("trb/steam_inflow.txt", 1)
+--trb_steam_inflow = comm_manager.getOutput("trb/steam_inflow.txt", 1)
+trb_steam_inflow = flow_setpoint
 end
+
+
+
 
 
 crossover_pipe_mass = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 1))
@@ -166,7 +171,7 @@ C_windage = 10
 windage_torque = C_windage * condenser_gas_density * (angular_velocity^2)
 
 inertia = 100000 -- kg*m²
-trb_torque = (trb_power*1000)/(math.max(1, angular_velocity))
+trb_torque = (trb_power*1000)/(math.max(10, angular_velocity))
 
 friction_torque = angular_velocity * 600 + 20000
 
@@ -208,20 +213,13 @@ print("HP enthalpy inlet: "..hp_trb_inlet_enthalpy)
 print("HP enthalpy outlet: "..hp_trb_outlet_enthalpy)
 print("HP quality: "..hp_trb_outlet_steam_quality)
 print("HP power MW: "..hp_power / 1000)
-
 print("LP turbine inflow: "..trb_steam_inflow * hp_trb_outlet_steam_quality.." kg/s")
 print("LP enthalpy inlet: "..lp_trb_inlet_enthalpy)
 print("LP enthalpy outlet: "..lp_trb_outlet_enthalpy)
 print("LP quality: "..lp_trb_outlet_steam_quality)
 print("LP power MW: "..lp_power / 1000)
-
 print("Turbine power MW: "..(hp_power + lp_power)/1000)
-
 print("Crossover pressure: "..crossover_pipe_pressure.." kPa")
-print(windage_torque)
-print(trb_torque)
-print(friction_torque)
 print("RPM: "..rpm)
-print(generator_power)
 
 print(Q / 1000000 .. " MW")

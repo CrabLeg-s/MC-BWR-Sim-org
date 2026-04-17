@@ -415,6 +415,9 @@ function interact()
                 trip_button2 = false
                 trip_button1 = false
             end
+
+            comm_manager.sendInput("trb/setpoints.txt", 1, speed_setpoint)
+            comm_manager.sendInput("trb/setpoints.txt", 5, ramp_rate)
         end
     end
 end

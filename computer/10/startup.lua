@@ -5,13 +5,133 @@ os.loadAPI("steam_properties.lua")
 dT = 0.08
 time = 0
 
+flow_setpoint = 0
+speed_setpoint = 0
 
-while true do
-    --shell.run("reactor", tostring(dT))
-    shell.run("condenser", tostring(dT))
-    shell.run("turbine", tostring(dT))
+turbine_rpm = comm_manager.getOutput("trb/rpm.txt", 1)
+turbine_rpm_old = comm_manager.getOutput("trb/rpm.txt", 1)
+turbine_rpm_integral = 0
 
-    time = time + dT
-    sleep(dT)
+turbine_rpm_feedforward_table = { -- RPM, base flow
+    {0, 0},
+    {100, 0.301},
+    {200, 0.74},
+    {300, 1.32},
+    {400, 2.07},
+    {500, 2.99},
+    {600, 4.2},
+    {700, 5.6325},
+    {800, 7.065},
+    {900, 8.4975},
+    {1000, 9.93},
+    {1100, 12.176},
+    {1200, 14.422},
+    {1300, 16.668},
+    {1400, 18.914},
+    {1500, 21.16},
+    {1600, 24.398},
+    {1700, 27.636},
+    {1800, 30.874},
+    {1900, 34.112},
+    {2000, 37.35},
+    {2100, 41.48},
+    {2200, 45.61},
+    {2300, 49.74},
+    {2400, 53.87},
+    {2500, 58},
+    {2600, 63.282},
+    {2700, 68.564},
+    {2800, 73.846},
+    {2900, 79.128},
+    {3000, 84.41},
+    {3100, 89.692},
+    {3200, 94.974},
+    {3300, 100.256},
+    {3400, 105.538},
+    {3500, 110.82},
+    {3600, 116.102},
+    {3700, 121.384},
+    {3800, 126.666},
+    {3900, 131.948},
+    {4000, 137.23}
+}
+
+function linearInterpolation(value, table)
+    if value <= table[1][1] then
+        return table[1][2]
+    elseif value >= table[#table][1] then
+        return table[#table][2]
+    end
+    
+    for i = 1, #table - 1 do
+        local value0, output0 = table[i][1], table[i][2]
+        local value1, output1 = table[i+1][1], table[i+1][2]
+
+        if value >= value0 and value <= value1 then
+            local output = output0 + (output1 - output0) * (value - value0) / (value1 - value0)
+            return output
+        end
+    end
 end
 
+function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
+    local pid_error = setpoint - processVariable
+    local integral = integral_old + pid_error * dT
+    integral = math.max(-100, math.min(100, integral))
+    local derivative = -(processVariable - processVariable_old) / dT
+    local output = (Kp * pid_error + Ki * integral + Kd * derivative) + feedforward
+    print("P: "..Kp * pid_error)
+    print("I: "..integral * Ki)
+    print("D: "..derivative * Kd)
+    return output, integral, pid_error
+end
+
+function autoControlLoop()
+    -- speed setpoint load
+    turbine_rpm_old = turbine_rpm
+    turbine_rpm = comm_manager.getOutput("trb/rpm.txt", 1)
+
+    speed_setpoint_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 1))
+    ramp_rate_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 5))
+    if ramp_rate_raw == 1 then ramp_rate = 1 end
+    if ramp_rate_raw == 2 then ramp_rate = 2.5 end
+    if ramp_rate_raw == 3 then ramp_rate = 5 end
+
+    speed_setpointP = comm_manager.getInput("trb/setpoints.txt", 2)
+    speed_setpointI = comm_manager.getInput("trb/setpoints.txt", 3)
+    speed_setpointD = comm_manager.getInput("trb/setpoints.txt", 4)
+    
+    turbine_rpm_feedforward = linearInterpolation(speed_setpoint, turbine_rpm_feedforward_table)
+
+    local setpoint_error = speed_setpoint_raw - speed_setpoint
+    local step = math.max(-0.1, math.min(0.1, setpoint_error))
+    speed_setpoint = speed_setpoint + step * ramp_rate
+    print(speed_setpoint_raw)
+    print(speed_setpoint)
+
+    if speed_setpoint == 0 then flow_setpoint_raw = 0
+    else
+        flow_setpoint_raw, turbine_rpm_integral, turbine_rpm_error = pid(speed_setpoint, turbine_rpm, turbine_rpm_integral, turbine_rpm_old, speed_setpointP, speed_setpointI, speed_setpointD, turbine_rpm_feedforward)
+    end
+
+    alpha = 0.2 -- 0..1 (bigger = faster)
+    flow_setpoint = flow_setpoint + alpha * (flow_setpoint_raw - flow_setpoint)
+end
+
+function mainLoop()
+    while true do
+        --shell.run("reactor", tostring(dT))
+        shell.run("condenser", tostring(dT))
+        shell.run("turbine", tostring(dT), tostring(math.max(0, math.min(150, flow_setpoint))))
+        autoControlLoop()
+
+
+
+        time = time + dT
+        sleep(dT)
+    end
+end
+
+while true do
+    parallel.waitForAny(mainLoop)
+end
