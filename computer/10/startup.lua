@@ -6,7 +6,6 @@ dT = 0.08
 time = 0
 
 flow_setpoint = 0
-speed_setpoint = 0
 
 turbine_rpm = comm_manager.getOutput("trb/rpm.txt", 1)
 turbine_rpm_old = comm_manager.getOutput("trb/rpm.txt", 1)
@@ -90,12 +89,16 @@ function autoControlLoop()
     -- speed setpoint load
     turbine_rpm_old = turbine_rpm
     turbine_rpm = comm_manager.getOutput("trb/rpm.txt", 1)
+    turbine_trip = comm_manager.getInput("trb/trip.txt", 1)
+    synchronized = comm_manager.getInput("trb/sync.txt", 1)
 
     speed_setpoint_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 1))
+    if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
+
     ramp_rate_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 5))
-    if ramp_rate_raw == 1 then ramp_rate = 1 end
-    if ramp_rate_raw == 2 then ramp_rate = 2.5 end
-    if ramp_rate_raw == 3 then ramp_rate = 5 end
+    if ramp_rate_raw == 1 then ramp_rate = 2.5 end
+    if ramp_rate_raw == 2 then ramp_rate = 5 end
+    if ramp_rate_raw == 3 then ramp_rate = 10 end
 
     speed_setpointP = comm_manager.getInput("trb/setpoints.txt", 2)
     speed_setpointI = comm_manager.getInput("trb/setpoints.txt", 3)
@@ -105,9 +108,16 @@ function autoControlLoop()
 
     local setpoint_error = speed_setpoint_raw - speed_setpoint
     local step = math.max(-0.1, math.min(0.1, setpoint_error))
-    speed_setpoint = speed_setpoint + step * ramp_rate
+    speed_setpoint = speed_setpoint + step * ramp_rate 
     print(speed_setpoint_raw)
     print(speed_setpoint)
+
+    if turbine_trip == "true" then
+        speed_setpoint = 0
+    end
+    if synchronized == "true" then
+        speed_setpoint = 3000
+    end
 
     if speed_setpoint == 0 then flow_setpoint_raw = 0
     else
