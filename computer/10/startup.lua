@@ -1,4 +1,9 @@
 -- MAIN SIMULATION LOOP
+
+trbdata = 1
+cnddata = 0
+
+
 os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
 
@@ -154,21 +159,27 @@ end
 function mainLoop()
     while true do
         --shell.run("reactor", tostring(dT))
-        shell.run("condenser", tostring(dT))
-        shell.run("turbine", tostring(dT), tostring(math.max(0, math.min(150, turbine_flow_setpoint))), bypass_flow_setpoint)
-        autoControlLoop()
-
-
-
-        modem.transmit(10, 1, "test:100;test2:value2")
-
-
+        --autoControlLoop()
 
         time = time + dT
         sleep(dT)
     end
 end
 
+function trbSimLoop()
+    while true do
+        shell.run("turbine.lua", tostring(dT), trbdata)
+        sleep(1)
+    end
+end
+
+function cndSimLoop()
+    while true do
+        shell.run("condenser.lua", tostring(dT), cnddata)
+        sleep(1)
+    end
+end
+
 while true do
-    parallel.waitForAny(mainLoop)
+    parallel.waitForAny(mainLoop,  cndSimLoop, trbSimLoop)
 end

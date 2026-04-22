@@ -30,6 +30,7 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("displays_lib.lua")
 os.loadAPI("sound_manager.lua")
 
+generator_power = 0
 rpm = 0
 trip = "false"
 synchronized = true
@@ -677,7 +678,7 @@ function graphing()
     shell.run("term_graphs.lua")
 end
 
-function readUpdates()
+function readUpdatesOld()
     while true do
         rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
         trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
@@ -693,6 +694,36 @@ function readUpdates()
         end
     end
 end
+
+
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
+
+local state = {}
+
+local function decode(payload)
+    for pair in string.gmatch(payload, "[^;]+") do
+        local key, value = string.match(pair, "([^:]+):([^:]+)")
+        if key and value then
+            state[key] = tonumber(value) or value
+        end
+    end
+end
+
+function readUpdates()
+    while true do
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 2 then
+            decode(message)
+        end
+
+        rpm = state.rpm or 0
+        generator_power = state.generator_power or 0
+    end
+end
+
 
 function controls()
     term.redirect(mon2)

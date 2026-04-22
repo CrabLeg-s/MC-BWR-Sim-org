@@ -3,16 +3,9 @@
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(10)
 
-local computer_ids = {
-    main_sim = 10,
-    turbine = 0,
-    condenser = 0,
-    powergrid = 0
-}
-
 local state = {}
 
-local function handleTelemetry(payload)
+local function decode(payload)
     for pair in string.gmatch(payload, "[^;]+") do
         local key, value = string.match(pair, "([^:]+):([^:]+)")
         if key and value then
@@ -27,7 +20,7 @@ local function listener()
 
 
         if channel == 10 then
-            handleTelemetry(message)
+            decode(message)
         end
 
 
@@ -39,9 +32,25 @@ local function listener()
     end
 end
 
+local function encode(state)
+    local parts = {}
+
+    for k, v in pairs(state) do
+        parts[#parts + 1] = k .. ":" .. tostring(v)
+    end
+
+    return table.concat(parts, ";")
+end
+
 function sender()
     while true do
-        sleep(1)
+        local msg = encode(state)
+
+        if next(state) then
+            modem.transmit(2, 10, msg)
+        end
+
+        sleep(0.04)
     end
 end
 
