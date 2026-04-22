@@ -635,7 +635,7 @@ function synchroscope()
 
             if sync_command then
                 sync_command = false
-                synchronized = (led == 0) and rpm > 2992 and rpm < 3008
+                synchronized = (led == 0) and rpm > 2980 and rpm < 3020
             end
         end
 
@@ -686,6 +686,11 @@ function readUpdates()
         sleep(0.08)
 
         comm_manager.sendInput("trb/sync.txt", 1, synchronized)
+        sync_override = comm_manager.getInput("trb/sync.txt", 2)
+        if sync_override == "true" then
+            synchronized = false
+            comm_manager.sendInput("trb/sync.txt", 2, false)
+        end
     end
 end
 

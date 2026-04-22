@@ -1,7 +1,7 @@
 true
-true
-true
-true
+false
+false
+false
 -- pump 1
 -- pump 2
 -- pump 3

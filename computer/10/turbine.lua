@@ -3,37 +3,54 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
 
 dT = tonumber(arguments[1])
-flow_setpoint = tonumber(arguments[2])
+turbine_flow_setpoint = tonumber(arguments[2])
+bypass_flow_setpoint = 0 - tonumber(arguments[3])
 
 --constants
 condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
+crossover_pipe_volume = 100 -- m³
+steam_line_volume = 200 -- m³
 
 isentropic_efficiency = 0.92
 steam_R = 461.5 -- J/(kg*K)
-crossover_pipe_volume = 100 -- m³
 
 --read variables
-
-manual_trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
-if manual_trip == "true" then trb_steam_inflow = 0 else
-
---trb_steam_inflow = comm_manager.getOutput("trb/steam_inflow.txt", 1)
-trb_steam_inflow = flow_setpoint
-end
-
-
-
-
 
 crossover_pipe_mass = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 1))
 crossover_pipe_pressure = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 2))
 rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
 angular_velocity = tonumber(comm_manager.getOutput("trb/rpm.txt", 2))
 
+manual_trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
+if manual_trip == "true" then 
+    trb_steam_inflow = 0 
+else
+
+--trb_steam_inflow = comm_manager.getOutput("trb/steam_inflow.txt", 1)
+trb_steam_inflow = turbine_flow_setpoint
+end
+
+
+
+
+-- MSIV & MSL stuff
+msl_steam_mass = tonumber(comm_manager.getOutput("trb/msl_steam_mass.txt", 1))
+msl_pressure = tonumber(comm_manager.getOutput("trb/msl_pressure.txt", 1))
+
+msiv_flow = comm_manager.getOutput("rct/steam_outflow.txt", 1)
+msl_steam_mass = msl_steam_mass + (msiv_flow - trb_steam_inflow - bypass_flow_setpoint) * dT
+local sat_T = steam_properties.antoineT(msl_pressure) + 273.15
+msl_pressure = ((msl_steam_mass * steam_R * sat_T) / steam_line_volume) /1000 -- convert to kpa
+
+comm_manager.sendOutput("trb/msl_steam_mass.txt", 1, msl_steam_mass)
+comm_manager.sendOutput("trb/msl_pressure.txt", 1, msl_pressure)
+
+
+
 hp_trb_inlet_pressure = 7100 -- inlet pressure, kpa
 hp_trb_outlet_pressure = crossover_pipe_pressure
 
-lp_trb_outlet_pressure = tonumber(comm_manager.getOutput("cnd/condenser_pressure.txt", 1)/1000)
+lp_trb_outlet_pressure = tonumber(comm_manager.getOutput("cnd/condenser_pressure.txt", 1)) / 1000
 
 
 
@@ -150,7 +167,6 @@ else
     lp_trb_outlet_steam_quality = (lp_trb_outlet_enthalpy - lp_trb_outlet_hf) / lp_trb_outlet_hfg
 end
 
-
 hp_deltah = hp_trb_inlet_enthalpy-hp_trb_outlet_enthalpy
 lp_deltah = lp_trb_inlet_enthalpy-lp_trb_outlet_enthalpy
 
@@ -206,7 +222,8 @@ comm_manager.sendOutput("trb/gen_load.txt", 1, generator_power)
 
 
 --save new variables
-comm_manager.sendOutput("trb/steam_outflow.txt", 1, trb_steam_outflow)
+comm_manager.sendOutput("trb/steam_outflow.txt", 1, crossover_pipe_outflow)
+comm_manager.sendOutput("cnd/steam_inflow_rate.txt", 1, crossover_pipe_outflow)
 
 print("HP turbine inflow: "..trb_steam_inflow.." kg/s")
 print("HP enthalpy inlet: "..hp_trb_inlet_enthalpy)
@@ -221,5 +238,6 @@ print("LP power MW: "..lp_power / 1000)
 print("Turbine power MW: "..(hp_power + lp_power)/1000)
 print("Crossover pressure: "..crossover_pipe_pressure.." kPa")
 print("RPM: "..rpm)
+print("MAIN PRS: "..msl_pressure .." kPa")
 
 print(Q / 1000000 .. " MW")

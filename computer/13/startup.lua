@@ -69,19 +69,6 @@ alarms = {
         delay = 0.3
     },
 
-    high_vacuum = {
-        condition = function()
-            return math.floor(condenser_pressure) < 4000
-        end,
-        active = false,
-        acknowledged = false,
-        output = false,
-
-        sound = "custom:smallalarm5",
-        pitch = 1,
-        delay = 0.4
-    },
-
     low_vacuum = {
         condition = function()
             return math.floor(condenser_pressure) > 8000
@@ -145,6 +132,32 @@ alarms = {
         sound = "custom:smallalarm8",
         pitch = 0.8,
         delay = 0.2
+    },
+
+    cp1_trip = {
+        condition = function()
+            return cp_1 == "false"
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 0,
+        delay = 1
+    },
+
+    cp2_trip = {
+        condition = function()
+            return cp_2 == "false"
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 0,
+        delay = 1
     }
 }
 
@@ -318,12 +331,12 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(31, 3,  "NO VACUUM", alarms.no_vacuum.output, 1)
     annunciator(52, 3,  "VACUUM BREAKER", alarms.vacuum_breaker.output, 1)
 
-    annunciator(10, 5,  "HIGH VACUUM", alarms.high_vacuum.output, 1)
-    annunciator(31, 5,  "NO SJAE", alarms.sjae.output, 1)
+    annunciator(10, 5,  "CP 1 TRIP", alarms.cp1_trip.output, 1)
+    annunciator(31, 5,  "CP 2 TRIP", alarms.cp2_trip.output, 1)
     annunciator(52, 5,  "", false, 3)
 
     annunciator(10, 7,  "HOTWELL LEVEL LOW", false, 1)
-    annunciator(31, 7,  "COND PUMP TRIP", alarms.cp_trip.output, 1)
+    annunciator(31, 7,  "NO SJAE", alarms.sjae.output, 1)
     annunciator(52, 7,  "", false, 3)
 
     annunciator(10, 9,  "HOTWELL LEVEL HIGH", false, 1)

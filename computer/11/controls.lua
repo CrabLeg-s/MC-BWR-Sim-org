@@ -417,6 +417,7 @@ function interact()
             end
 
             comm_manager.sendInput("trb/setpoints.txt", 1, speed_setpoint)
+            comm_manager.sendInput("trb/setpoints.txt", 7, pressure_setpoint)
             comm_manager.sendInput("trb/setpoints.txt", 5, ramp_rate)
         end
     end

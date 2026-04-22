@@ -198,8 +198,10 @@ function printGraphs()
 
         local raw_history = graphs[j]
         local history = {}
+        local max_entries = 20
 
         for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
+            if #history >= max_entries then break end
             full_value = (((raw_history[a][1] + raw_history[a][2] / 2) * 0.4 + (2*resolution)) - ((horizontal_offset+2)*resolution*0.4))/resolution
 
             local val = math.floor(full_value) 
@@ -346,9 +348,13 @@ function handleClick(button, x, y)
         elseif x > w - 6 and x < w - 3 then -- left
             if y == 6 then -- scale
                 if resolution <= 1 then
+                    local x = resolution * 50 + (horizontal_offset * resolution)
                     resolution = math.max(0.125, resolution / 2)
+                    horizontal_offset = (x/resolution) - 50
                 else
+                    local x = resolution * 50 + (horizontal_offset * resolution)
                     resolution = math.max(1, resolution - 1)
+                    horizontal_offset = (x/resolution) - 50
                 end
                 buttonPress()
 
@@ -359,9 +365,13 @@ function handleClick(button, x, y)
         elseif x > w - 3 and x < w then -- right
             if y == 6 then -- scale
                 if resolution < 1 then
+                    local x = resolution * 50 + (horizontal_offset * resolution)
                     resolution = resolution * 2
+                    horizontal_offset = (x/resolution) - 50
                 else
+                    local x = resolution * 50 + (horizontal_offset * resolution)
                     resolution = math.min(40, resolution + 1)
+                    horizontal_offset = (x/resolution) - 50
                 end
                 buttonPress()
             elseif y == 10 then -- speed
@@ -380,12 +390,11 @@ function handleClick(button, x, y)
             end
         end
         if x >= w - 5 and x <= w - 4 and y == 13 then -- left
-            horizontal_offset = math.max(0, horizontal_offset - 5)
-
+            horizontal_offset = horizontal_offset - 5
             buttonPress()
         end
         if x >= w - 2 and x <= w - 1 and y == 13 then -- right
-            horizontal_offset = math.min(400, horizontal_offset + 5)
+            horizontal_offset = horizontal_offset + 5
             buttonPress()
         end
     end

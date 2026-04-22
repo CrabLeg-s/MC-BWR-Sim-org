@@ -7,9 +7,9 @@ condenser_pressure = 0
 
 
 cw_pump_1 = true
-cw_pump_2 = true
-cw_pump_3 = true
-cw_pump_4 = true
+cw_pump_2 = false
+cw_pump_3 = false
+cw_pump_4 = false
 
 cep_1 = true
 cep_2 = true

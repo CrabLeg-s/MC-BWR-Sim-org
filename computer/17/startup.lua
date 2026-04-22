@@ -10,7 +10,37 @@ local source_map = {
     device_turbine = "0 -60 -17",
     condenser = "7.5 -59 -7",
     turbine   = "5 -59 -9.5",
+    ambient = "0 -50 0",
+    powergrid = "7 -59 13"
 }
+
+local cr_lights = {
+    "5 -54 -8",
+    "-1 -54 -8",
+    "-7 -54 -8",
+
+    "5 -54 -2",
+    "-1 -54 -2",
+    "-7 -54 -2",
+
+    "5 -54 4",
+    "-1 -54 4",
+    "-7 -54 4",
+
+    "5 -54 10",
+    "-1 -54 10",
+    "-7 -54 10",
+
+    "5 -54 16",
+    "-1 -54 16",
+    "-7 -54 16",
+}
+
+local function lights_toggle(block)
+    for i = 1, #cr_lights do
+        commands.exec("/setblock "..cr_lights[i].." "..block)
+    end
+end
 
 local function customPlaySound(source, sound, pitch, volume)
     local volume = volume or 1.5
@@ -21,7 +51,17 @@ local function customPlaySound(source, sound, pitch, volume)
         return
     end
 
+    if source == "ambient" then volume = 10 end
+
     commands.exec("/playsound " .. sound .. " ambient @a " .. position .. " " .. volume .. " " .. pitch)
+
+
+    
+    if sound == "custom:lightoff" then
+        lights_toggle("minecraft:stone")
+    elseif sound == "custom:lighton" then
+        lights_toggle("minecraft:sea_lantern")
+    end
 end
 
 local function listener()
