@@ -5,6 +5,8 @@ os.loadAPI("steam_properties.lua")
 dT = tonumber(arguments[1])
 data = tonumber(arguments[2])
 
+local modem = peripheral.find("modem") or error("No modem attached", 0)
+modem.open(10)
 
 condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
 --condenser_steam_temperature = 310 -- K
@@ -58,6 +60,35 @@ ncg_mass = nanOr(comm_manager.getOutput("cnd/ncg_mass.txt", 1), 1)
 condenser_tube_ID_temp = nanOr(comm_manager.getOutput("cnd/tube_ID_temp.txt", 1), 30)
 condenser_tube_OD_temp = nanOr(comm_manager.getOutput("cnd/tube_OD_temp.txt", 1), 30)
 steam_satP = nanOr(comm_manager.getOutput("cnd/steam_satP.txt", 1), 101000)
+
+
+
+local CHANNEL = 10
+
+local function sendValues()
+    local fields = {
+        { "steam_condensation_rate",    steam_condensation_rate },
+        { "cooling_water_temp_outflow", cooling_water_temp_outflow},
+        { "hotwell_water_mass",         hotwell_water_mass},
+        { "condenser_steam_mass",       condenser_steam_mass },
+        { "condenser_pressure",         condenser_pressure },
+        { "steam_satP",                 steam_satP },
+        { "ncg_mass",                   ncg_mass },
+        { "sjae_mass_flow",             sjae_mass_flow },
+        { "condenser_steam_temperature",condenser_steam_temperature },
+        { "car_mass_flow",              car_mass_flow },
+        { "condenser_tube_ID_temp",     condenser_tube_ID_temp},
+        { "condenser_tube_OD_temp",     condenser_tube_OD_temp},
+        { "heat_transfer",              heat_transfer},
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        parts[i] = field[1] .. ":" .. tostring(field[2] or 0)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
 
 function mainLoop()
     while true do
@@ -272,6 +303,8 @@ comm_manager.sendOutput("cnd/car_outflow.txt", 1, car_mass_flow)
 comm_manager.sendOutput("cnd/tube_ID_temp.txt", 1, condenser_tube_ID_temp)
 comm_manager.sendOutput("cnd/tube_OD_temp.txt", 1, condenser_tube_OD_temp)
 comm_manager.sendOutput("cnd/heat_transfer.txt", 1, heat_transfer)
+
+        sendValues()
 
         sleep(dT)
     end

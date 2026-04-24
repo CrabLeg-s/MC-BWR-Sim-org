@@ -33,11 +33,9 @@ cp_1 = true
 cp_2 = true
 condenser_pressure = 0
 steam_inflow = 0
-condensate_outflow = 0
 sjae_outflow = 0
 hotwell_level = 0
 hotwell_temp = 0
-steam_temp = 0
 car_outflow = 0
 vacuum_breaker = 0
 
@@ -700,24 +698,60 @@ function controls()
     shell.run("controls.lua")
 end
 
-function readUpdates()
-    previous_condenser_pressure = 0
-    while true do
-        previous_condenser_pressure = condenser_pressure
-        steam_temp = comm_manager.getOutput("cnd/steam_temp.txt", 1)
-        condenser_pressure = comm_manager.getOutput("cnd/condenser_pressure.txt", 1)
-        steam_inflow = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
-        condensate_outflow = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
-        sjae_outflow = comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1)
-        car_outflow = comm_manager.getOutput("cnd/car_outflow.txt", 1)
-        hotwell_level = comm_manager.getOutput("cnd/hotwell_level.txt", 1)
-        hotwell_temp = comm_manager.getOutput("cnd/hotwell_temp.txt", 1)
-        vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1)
-        cp_1 = comm_manager.getInput("cnd/condensate_extraction.txt", 1)
-        cp_2 = comm_manager.getInput("cnd/condensate_extraction.txt", 2)
+-- SEND OUTPUT VALUES TO COMM SERVER
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
 
+local CHANNEL = 10
+
+local function sendValues()
+    local fields = {
+        { "",  },
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        local value = field[2]
+        if value == nil then
+            value = 0
+        end
+        parts[i] = field[1] .. ":" .. tostring(value)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
+
+function updateValues()
+    while true do
+        sendValues()
 
         sleep(0.08)
+    end
+end
+
+-- RECEIVE VALUES FROM COMM SERVER
+
+function readUpdates()
+    while true do
+        local state = {}
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            previous_condenser_pressure = condenser_pressure
+            condenser_pressure = state.condenser_pressure
+            steam_inflow = state.crossover_pipe_outflow -- CHANGE THIS
+            sjae_outflow = state.sjae_mass_flow
+            car_outflow = state.car_mass_flow
+        end
+
+        
     end
 end
 

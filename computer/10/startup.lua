@@ -108,7 +108,7 @@ function autoControlLoop()
     speed_setpoint_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 1))
     if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
 
-    ramp_rate_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 5))
+    local ramp_rate_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 5))
     if ramp_rate_raw == 1 then ramp_rate = 0.25 end
     if ramp_rate_raw == 2 then ramp_rate = 0.5 end
     if ramp_rate_raw == 3 then ramp_rate = 1 end
@@ -158,8 +158,9 @@ end
 
 function mainLoop()
     while true do
-        --shell.run("reactor", tostring(dT))
-        --autoControlLoop()
+        autoControlLoop()
+
+
 
         time = time + dT
         sleep(dT)

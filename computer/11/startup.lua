@@ -678,49 +678,63 @@ function graphing()
     shell.run("term_graphs.lua")
 end
 
-function readUpdatesOld()
-    while true do
-        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
-        trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
-        generator_power = tonumber(comm_manager.getOutput("trb/gen_load.txt", 1))
-        if trip == "true" then synchronized = false end
-        sleep(0.08)
-
-        comm_manager.sendInput("trb/sync.txt", 1, synchronized)
-        sync_override = comm_manager.getInput("trb/sync.txt", 2)
-        if sync_override == "true" then
-            synchronized = false
-            comm_manager.sendInput("trb/sync.txt", 2, false)
-        end
-    end
-end
-
-
+-- SEND OUTPUT VALUES TO COMM SERVER
 local modem = peripheral.wrap("back") or error("No modem attached", 0)
 modem.open(2)
 
-local state = {}
+local CHANNEL = 10
 
-local function decode(payload)
-    for pair in string.gmatch(payload, "[^;]+") do
-        local key, value = string.match(pair, "([^:]+):([^:]+)")
-        if key and value then
-            state[key] = tonumber(value) or value
+local function sendValues()
+    local fields = {
+        { "input_synchronized", synchronized },
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        local value = field[2]
+        if value == nil then
+            value = 0
         end
+        parts[i] = field[1] .. ":" .. tostring(value)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
+
+function updateValues()
+    while true do
+        if trip == "true" then synchronized = false end
+
+        if sync_override == "true" then
+            synchronized = false
+        end
+
+        sendValues()
+
+        sleep(0.08)
     end
 end
 
+-- RECEIVE VALUES FROM COMM SERVER
 function readUpdates()
     while true do
+        local state = {}
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
 
         if channel == 2 then
-            decode(message)
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            rpm = state.rpm or 0
+            generator_power = state.generator_power or 0
+            -- sync_override = state.input_sync_override
+            -- trip = state.input_trip
         end
 
-        rpm = state.rpm or 0
-        generator_power = state.generator_power or 0
     end
 end
 
@@ -732,7 +746,7 @@ end
 
 function main()
     while true do
-        parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope, annunciatorHandler, alarmSoundHandler)
+        parallel.waitForAny(printLoop, interactLoop, readUpdates, updateValues, synchroscope, annunciatorHandler, alarmSoundHandler)
     end
 end
 

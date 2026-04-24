@@ -5,22 +5,18 @@ modem.open(10)
 
 local state = {}
 
-local function decode(payload)
-    for pair in string.gmatch(payload, "[^;]+") do
-        local key, value = string.match(pair, "([^:]+):([^:]+)")
-        if key and value then
-            state[key] = tonumber(value) or value
-        end
-    end
-end
-
 local function listener()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
 
         if channel == 10 then
-            decode(message)
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
         end
 
 
@@ -32,22 +28,19 @@ local function listener()
     end
 end
 
-local function encode(state)
-    local parts = {}
 
-    for k, v in pairs(state) do
-        parts[#parts + 1] = k .. ":" .. tostring(v)
-    end
-
-    return table.concat(parts, ";")
-end
-
-function sender()
+local function sender()
     while true do
-        local msg = encode(state)
+        local parts = {}
+
+        for k, v in pairs(state) do
+            parts[#parts + 1] = k .. ":" .. tostring(v)
+        end
+
+        local msg = table.concat(parts, ";")
 
         if next(state) then
-            modem.transmit(2, 10, msg)
+            modem.transmit(2, 0, msg)
         end
 
         sleep(0.04)
