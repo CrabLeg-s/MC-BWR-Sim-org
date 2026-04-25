@@ -1,0 +1,104 @@
+[0:32] cp_1 -> true
+[0:31] sjae_B -> false
+[0:30] sjae_4 -> false
+[0:30] sjae_3 -> false
+[0:25] RPM_SET -> 3000
+----------------------------
+[0:12] TURBINE TRIP CLEARED
+----------------------------
+[0:12] car_2 -> false
+[0:12] car_1 -> false
+[23:51] VACBRK -> 0
+[23:51] VACBRK -> 10
+[23:51] VACBRK -> 20
+[23:51] VACBRK -> 30
+[23:50] VACBRK -> 40
+[23:50] VACBRK -> 50
+[23:50] VACBRK -> 60
+[23:50] VACBRK -> 70
+[23:50] VACBRK -> 80
+[23:49] VACBRK -> 90
+[23:49] sjae_B -> true
+[23:48] sjae_A -> true
+[23:47] sjae_4 -> true
+[23:47] sjae_3 -> true
+[23:46] sjae_4 -> false
+[23:45] sjae_4 -> true
+[23:44] sjae_2 -> true
+[23:44] sjae_1 -> true
+[23:43] car_2 -> true
+[23:42] car_1 -> true
+----------------------------
+[REASON:] Low vacuum
+[23:17] TURBINE TRIP 
+----------------------------
+----------------------------
+[23:14] TURBINE TRIP CLEARED
+----------------------------
+[23:13] GEN_SYNC -> false
+[23:13] RPM_SET -> 0
+----------------------------
+[REASON:] Low vacuum
+[23:13] TURBINE TRIP 
+----------------------------
+[22:58] VACBRK -> 100
+[22:58] VACBRK -> 90
+[22:58] VACBRK -> 80
+[22:58] VACBRK -> 70
+[22:58] VACBRK -> 60
+[22:57] VACBRK -> 50
+[22:57] VACBRK -> 40
+[22:57] VACBRK -> 30
+[22:57] VACBRK -> 20
+[22:57] VACBRK -> 10
+[22:56] sjae_A -> false
+[22:56] cp_2 -> false
+[22:55] cp_1 -> false
+[22:54] sjae_2 -> false
+[22:53] sjae_1 -> false
+[20:56] sjae_B -> false
+[20:55] sjae_4 -> false
+[20:55] sjae_3 -> false
+[20:47] sjae_B -> true
+[20:47] sjae_4 -> true
+[20:46] sjae_3 -> true
+[19:13] sjae_3 -> false
+[19:13] sjae_4 -> false
+[19:12] sjae_B -> false
+[15:17] RPM_SET -> 3000
+[14:55] GEN_SYNC -> true
+[14:40] RPM_SET -> 3002
+[2:21] RPM_SET -> 3000
+[21:14] RPM_SET -> 1000
+[18:32] ramp_rate -> 3
+[18:31] ramp_rate -> 2
+[17:46] GEN_SYNC -> false
+[17:37] RPM_SET -> 2000
+[17:37] ramp_rate -> 1
+[17:37] GEN_SYNC -> true
+----------------------------
+[3:30] TURBINE TRIP CLEARED
+----------------------------
+[3:29] car_2 -> false
+[3:29] car_1 -> false
+[2:44] VACBRK -> 0
+[2:43] VACBRK -> 10
+[2:43] VACBRK -> 20
+[2:42] VACBRK -> 30
+[2:42] VACBRK -> 50
+[2:42] VACBRK -> 60
+[2:42] VACBRK -> 70
+[2:42] VACBRK -> 80
+[2:41] VACBRK -> 90
+[1:03] car_2 -> true
+[1:03] car_1 -> true
+[1:02] sjae_B -> true
+[1:01] sjae_4 -> true
+[1:01] sjae_3 -> true
+[1:00] sjae_2 -> true
+[1:00] sjae_1 -> true
+[0:28] GEN_SYNC -> false
+[0:28] RPM_SET -> 0
+----------------------------
+[REASON:] Low vacuum
+[0:28] TURBINE TRIP 

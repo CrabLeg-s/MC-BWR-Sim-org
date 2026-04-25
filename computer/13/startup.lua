@@ -24,8 +24,6 @@ mon3.clear()
 
 pc_term = term.redirect(mon1)
 
--- comm_manager
-
 os.loadAPI("comm_manager.lua")
 os.loadAPI("sound_manager.lua")
 
@@ -82,7 +80,7 @@ alarms = {
 
     no_vacuum = {
         condition = function()
-            return math.floor(condenser_pressure) > 16000
+            return math.floor(condenser_pressure) > 12000
         end,
         active = false,
         acknowledged = false,
@@ -577,7 +575,6 @@ function printDisplays()
     local pressure_roc = 0
     local roc_interval = 5  -- measure rate of change over this many timesteps
 
-    -- Inside your timestep function:
     table.insert(pressure_history, (condenser_pressure))
     if #pressure_history > roc_interval then
         table.remove(pressure_history, 1)
@@ -730,7 +727,6 @@ function updateValues()
 end
 
 -- RECEIVE VALUES FROM COMM SERVER
-
 function readUpdates()
     while true do
         local state = {}
@@ -744,14 +740,14 @@ function readUpdates()
                     state[key] = tonumber(value) or value
                 end
             end
-            previous_condenser_pressure = condenser_pressure
             condenser_pressure = state.condenser_pressure
             steam_inflow = state.crossover_pipe_outflow -- CHANGE THIS
             sjae_outflow = state.sjae_mass_flow
             car_outflow = state.car_mass_flow
+            cp_1 = state.input_cp_1
+            cp_2 = state.input_cp_2
+            vacuum_breaker = state.input_vacuum_breaker
         end
-
-        
     end
 end
 

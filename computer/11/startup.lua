@@ -35,6 +35,7 @@ rpm = 0
 trip = "false"
 synchronized = true
 sync_command = false
+trip = "false"
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
@@ -50,7 +51,11 @@ mon1.setPaletteColor(colours.grey, 0x262626)
 alarms = {
     trip = {
         condition = function()
-            return trip == "true"
+            if trip == "false" then
+                return false
+            else
+                return true
+            end
         end,
         active = false,
         acknowledged = false,
@@ -703,7 +708,10 @@ end
 
 function updateValues()
     while true do
-        if trip == "true" then synchronized = false end
+        if trip == "false" then 
+        else
+            synchronized = false 
+        end
 
         if sync_override == "true" then
             synchronized = false
@@ -732,9 +740,8 @@ function readUpdates()
             rpm = state.rpm or 0
             generator_power = state.generator_power or 0
             -- sync_override = state.input_sync_override
-            -- trip = state.input_trip
+            trip = state.input_turbine_trip
         end
-
     end
 end
 

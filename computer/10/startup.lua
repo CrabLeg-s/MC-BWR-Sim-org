@@ -13,7 +13,9 @@ modem.open(10)
 dT = 0.08
 time = 0
 
+speed_setpoint = 0
 turbine_flow_setpoint = 0
+pressure_setpoint = 0
 bypass_flow_setpoint = 0
 
 turbine_rpm = comm_manager.getOutput("trb/rpm.txt", 1)
@@ -158,10 +160,6 @@ end
 
 function mainLoop()
     while true do
-        autoControlLoop()
-
-
-
         time = time + dT
         sleep(dT)
     end

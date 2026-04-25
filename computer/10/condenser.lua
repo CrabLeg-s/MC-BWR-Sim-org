@@ -35,7 +35,21 @@ wall_thermal_conductivity = 17 -- Grade 7 Titanium (Ti-0.2Pd) - used for seawate
 Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
 
 
---constants
+--initial values
+circ_water_pump1 = true
+circ_water_pump2 = false
+circ_water_pump3 = false
+circ_water_pump4 = false
+
+vacuum_breaker = 0
+
+sjae_count = 0
+
+car_count = 0
+
+cooling_water_temp_outflow = 30
+
+turbine_trip_signal = false
 
 --read variables
 
@@ -67,19 +81,20 @@ local CHANNEL = 10
 
 local function sendValues()
     local fields = {
-        { "steam_condensation_rate",    steam_condensation_rate },
-        { "cooling_water_temp_outflow", cooling_water_temp_outflow},
-        { "hotwell_water_mass",         hotwell_water_mass},
-        { "condenser_steam_mass",       condenser_steam_mass },
-        { "condenser_pressure",         condenser_pressure },
-        { "steam_satP",                 steam_satP },
-        { "ncg_mass",                   ncg_mass },
-        { "sjae_mass_flow",             sjae_mass_flow },
-        { "condenser_steam_temperature",condenser_steam_temperature },
-        { "car_mass_flow",              car_mass_flow },
-        { "condenser_tube_ID_temp",     condenser_tube_ID_temp},
-        { "condenser_tube_OD_temp",     condenser_tube_OD_temp},
-        { "heat_transfer",              heat_transfer},
+        { "steam_condensation_rate",        steam_condensation_rate },
+        { "cooling_water_temp_outflow",     cooling_water_temp_outflow },
+        { "hotwell_water_mass",             hotwell_water_mass },
+        { "condenser_steam_mass",           condenser_steam_mass },
+        { "condenser_pressure",             condenser_pressure },
+        { "steam_satP",                     steam_satP },
+        { "ncg_mass",                       ncg_mass },
+        { "sjae_mass_flow",                 sjae_mass_flow },
+        { "condenser_steam_temperature",    condenser_steam_temperature },
+        { "car_mass_flow",                  car_mass_flow },
+        { "condenser_tube_ID_temp",         condenser_tube_ID_temp },
+        { "condenser_tube_OD_temp",         condenser_tube_OD_temp },
+        { "heat_transfer",                  heat_transfer },
+        { "input_trip_turbine_lowvacuum",   turbine_trip_signal },
     }
 
     local parts = {}
@@ -90,32 +105,69 @@ local function sendValues()
     modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
 end
 
-function mainLoop()
+function readUpdates()
+    while true do
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+        local state = {}
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+
+            turbine_rpm = state.rpm
+            if turbine_rpm > 0 and condenser_pressure > 12000 then
+                turbine_trip_signal = true
+            else
+                turbine_trip_signal = false
+            end
+
+            circ_water_pump1 = state.input_cw_pump_1
+            circ_water_pump2 = state.input_cw_pump_2
+            circ_water_pump3 = state.input_cw_pump_3
+            circ_water_pump4 = state.input_cw_pump_4
+
+            vacuum_breaker = state.input_vacuum_breaker
+
+            sjae_count = 0
+            if state.input_sjae_1 == "true" then sjae_count = sjae_count + 1 end
+            if state.input_sjae_2 == "true" then sjae_count = sjae_count + 1 end
+            if state.input_sjae_3 == "true" then sjae_count = sjae_count + 1 end
+            if state.input_sjae_4 == "true" then sjae_count = sjae_count + 1 end
+
+            car_count = 0
+            if state.input_car_1 == "true" then car_count = car_count + 1 end
+            if state.input_car_2 == "true" then car_count = car_count + 1 end
+
+            steam_inflow_rate = state.crossover_pipe_outflow
+        end
+    end
+end
+
+function simLoop()
     while true do
         -- =====================
         -- == CIRCWATER PUMPS ==
         -- =====================
         
         --input values (pumps)
-        circ_water_pump1 = comm_manager.getInput("cnd/circulation_water.txt", 1) 
-        circ_water_pump2 = comm_manager.getInput("cnd/circulation_water.txt", 2) 
-        circ_water_pump3 = comm_manager.getInput("cnd/circulation_water.txt", 3) 
-        circ_water_pump4 = comm_manager.getInput("cnd/circulation_water.txt", 4) 
         count = 0
         if circ_water_pump1 == "true" then count = count + 1 end
         if circ_water_pump2 == "true" then count = count + 1 end
         if circ_water_pump3 == "true" then count = count + 1 end
         if circ_water_pump4 == "true" then count = count + 1 end
-        circ_water_setpoint = count * 9000
+        circ_water_setpoint = count * 9000 + 1
         
         
         
         
         
         
-        vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1) -- 0-100%
         
-        -- wall temps
         
         -- shell side steam stuff
         steam_latent_heat = steam_properties.getLatentHeat(condenser_pressure/1000)
@@ -128,8 +180,7 @@ function mainLoop()
         
         
         -- SJAE
-        sjae_count = comm_manager.getInput("cnd/sjae.txt", 1)
-        motive_flow_per_sjae = comm_manager.getInput("cnd/sjae.txt", 2)
+        motive_flow_per_sjae = 30
         
         local sjae_motive_flow = motive_flow_per_sjae * sjae_count
         local suction_fraction_0 = 0.05
@@ -139,7 +190,6 @@ function mainLoop()
         sjae_mass_flow = suction_fraction * sjae_motive_flow
         
         -- CAR
-        car_count = math.floor(tonumber(comm_manager.getInput("cnd/car.txt", 1)))
         if condenser_pressure > 7000 then
             car_mass_flow = car_count * (math.log(condenser_pressure-7000))
         else
@@ -162,7 +212,7 @@ function mainLoop()
         ncg_inleakage = ncg_inleakage + vacuum_breaker_flow
         
         -- Tube side heat transfer
-        cooling_water_temp_outflow = math.min(condenser_tube_ID_temp - 0.1, (nanOr(comm_manager.getOutput("cnd/cw_outflow_temp.txt", 1), 30)))
+        cooling_water_temp_outflow = math.min(condenser_tube_ID_temp - 0.1, (cooling_water_temp_outflow))
         cooling_water_temp_average = (cooling_water_temp_inflow + cooling_water_temp_outflow) / 2
         
         cooling_water_density = steam_properties.getWaterProperties(cooling_water_temp_average, "density")
@@ -288,27 +338,14 @@ function mainLoop()
             print(steam_satP)
         end
 
-        --save new variables
-comm_manager.sendOutput("cnd/steam_condensation_rate.txt", 1, steam_condensation_rate)
-comm_manager.sendOutput("cnd/cw_outflow_temp.txt", 1, cooling_water_temp_outflow)
-comm_manager.sendOutput("cnd/hotwell_water_mass.txt", 1, hotwell_water_mass)
-comm_manager.sendOutput("cnd/condenser_steam_mass.txt", 1, condenser_steam_mass)
-comm_manager.sendOutput("cnd/condenser_pressure.txt", 1, condenser_pressure)
-comm_manager.sendOutput("cnd/steam_satP.txt", 1, steam_satP)
-comm_manager.sendOutput("cnd/ncg_mass.txt", 1, ncg_mass)
-comm_manager.sendOutput("cnd/sjae_suction_flow.txt", 1, sjae_mass_flow)
-comm_manager.sendOutput("cnd/steam_temp.txt", 1, condenser_steam_temperature)
-comm_manager.sendOutput("cnd/car_outflow.txt", 1, car_mass_flow)
-
-comm_manager.sendOutput("cnd/tube_ID_temp.txt", 1, condenser_tube_ID_temp)
-comm_manager.sendOutput("cnd/tube_OD_temp.txt", 1, condenser_tube_OD_temp)
-comm_manager.sendOutput("cnd/heat_transfer.txt", 1, heat_transfer)
-
         sendValues()
 
         sleep(dT)
     end
 end
 
-mainLoop()
+while true do
+    parallel.waitForAny(simLoop, readUpdates)
+end
+
 

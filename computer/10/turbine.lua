@@ -29,8 +29,10 @@ hp_casing_temp = tonumber(comm_manager.getOutput("trb/hp_casing_temp.txt", 1))
 condenser_ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
 condenser_steam_mass = comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1)
 condenser_pressure = 4000
-manual_trip = "false"
+trip = "false"
 synchronized = "true"
+turbine_trip = "false"
+speed_setpoint = 0
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
@@ -46,6 +48,7 @@ local function sendValues()
         { "hp_casing_temp",         hp_casing_temp },
         { "msl_pressure",           msl_pressure },
         { "msl_steam_mass",         msl_steam_mass },
+        { "input_turbine_trip",     turbine_trip },
     }
 
     local parts = {}
@@ -70,23 +73,171 @@ function readUpdates()
                     state[key] = tonumber(value) or value
                 end
             end
-            manual_trip = state.input_trip 
+            manual_trip = state.input_trip_turbine_manual 
+            low_vacuum_trip = state.input_trip_turbine_lowvacuum
+
+            if manual_trip == "true" then
+                turbine_trip = "Manual trip"
+            elseif low_vacuum_trip == "true" then
+                turbine_trip = "Low vacuum"
+            else
+                turbine_trip = "false"
+            end
+
+
             synchronized = state.input_synchronized 
             condenser_steam_mass = state.condenser_steam_mass or condenser_steam_mass
             condenser_ncg_mass = state.condenser_ncg_mass or condenser_ncg_mass
             condenser_pressure = state.condenser_pressure or condenser_pressure
+            speed_setpoint_raw = state.input_speed_setpoint
+            ramp_rate_raw = state.input_ramp_rate
         end
     end
 end
 
+
+---------------------
+-- PID CONTROLLERS --
+---------------------
+speed_setpoint_raw = 3000
+speed_setpoint = 3000
+ramp_rate = 1
+
+turbine_flow_setpoint = 0
+pressure_setpoint = 0
+bypass_flow_setpoint = 0
+
+rpm = 0
+rpm_old = 0
+rpm_integral = 0
+
+--msl_pressure = comm_manager.getOutput("trb/msl_pressure.txt", 1)
+--msl_pressure_old = comm_manager.getOutput("trb/msl_pressure.txt", 1)
+--bypass_setpoint_integral = 0
+
+
+turbine_rpm_feedforward_table = { -- RPM, base flow
+    {0, 0},
+    {100, 0.301},
+    {200, 0.74},
+    {300, 1.32},
+    {400, 2.07},
+    {500, 2.99},
+    {600, 4.2},
+    {700, 5.6325},
+    {800, 7.065},
+    {900, 8.4975},
+    {1000, 9.93},
+    {1100, 12.176},
+    {1200, 14.422},
+    {1300, 16.668},
+    {1400, 18.914},
+    {1500, 21.16},
+    {1600, 24.398},
+    {1700, 27.636},
+    {1800, 30.874},
+    {1900, 34.112},
+    {2000, 37.35},
+    {2100, 41.48},
+    {2200, 45.61},
+    {2300, 49.74},
+    {2400, 53.87},
+    {2500, 58},
+    {2600, 63.282},
+    {2700, 68.564},
+    {2800, 73.846},
+    {2900, 79.128},
+    {3000, 84.41},
+    {3100, 89.692},
+    {3200, 94.974},
+    {3300, 100.256},
+    {3400, 105.538},
+    {3500, 110.82},
+    {3600, 116.102},
+    {3700, 121.384},
+    {3800, 126.666},
+    {3900, 131.948},
+    {4000, 137.23}
+}
+
+function linearInterpolation(value, table)
+    if value <= table[1][1] then
+        return table[1][2]
+    elseif value >= table[#table][1] then
+        return table[#table][2]
+    end
+    
+    for i = 1, #table - 1 do
+        local value0, output0 = table[i][1], table[i][2]
+        local value1, output1 = table[i+1][1], table[i+1][2]
+
+        if value >= value0 and value <= value1 then
+            local output = output0 + (output1 - output0) * (value - value0) / (value1 - value0)
+            return output
+        end
+    end
+end
+
+function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
+    local pid_error = setpoint - processVariable
+    local integral = integral_old + pid_error * dT
+    local derivative = -(processVariable - processVariable_old) / dT
+    if feedforward ==  nil then
+        feedforward = 0
+    end
+    local output = (Kp * pid_error + Ki * integral + Kd * derivative) + feedforward
+    return output, integral
+end
+
+function autoControlLoop()
+    -- speed setpoint load
+    rpm_old = rpm
+
+    if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
+
+    if ramp_rate_raw == 1 then ramp_rate = 0.25 end
+    if ramp_rate_raw == 2 then ramp_rate = 0.5 end
+    if ramp_rate_raw == 3 then ramp_rate = 1 end
+
+    speed_setpointP = comm_manager.getInput("trb/setpoints.txt", 2)
+    speed_setpointI = comm_manager.getInput("trb/setpoints.txt", 3)
+    speed_setpointD = comm_manager.getInput("trb/setpoints.txt", 4)
+    
+    rpm_feedforward = linearInterpolation(speed_setpoint, turbine_rpm_feedforward_table)
+
+    local setpoint_error = speed_setpoint_raw - speed_setpoint
+    local step = math.max(ramp_rate, math.min(ramp_rate, setpoint_error))
+    speed_setpoint = speed_setpoint + step
+    if setpoint_error < 11 then
+        speed_setpoint = speed_setpoint_raw
+    end
+
+    if turbine_trip == "false" then
+    else
+        speed_setpoint = 0
+    end
+
+    if speed_setpoint == 0 then flow_setpoint_raw = 0
+    else
+        flow_setpoint_raw, rpm_integral = pid(speed_setpoint, rpm, rpm_integral, rpm_old, speed_setpointP, speed_setpointI, speed_setpointD, rpm_feedforward)
+    end
+
+    alpha = 0.2
+    turbine_flow_setpoint = turbine_flow_setpoint + alpha * (math.max(0, flow_setpoint_raw) - turbine_flow_setpoint)
+end
+---------------------
+-- PID CONTROLLERS --
+---------------------
+
+
 function simLoop()
-    while true do        
-        if manual_trip == "true" then 
-            trb_steam_inflow = 0 
+    while true do
+        autoControlLoop()
+        if turbine_trip == "false" then 
+            trb_steam_inflow = turbine_flow_setpoint
         else
-        
-        --trb_steam_inflow = comm_manager.getOutput("trb/steam_inflow.txt", 1)
-        trb_steam_inflow = 86
+            trb_steam_inflow = 0 
+            synchronized = "false"
         end
         bypass_flow_setpoint = 0
 
@@ -95,8 +246,6 @@ function simLoop()
         local sat_T = steam_properties.antoineT(msl_pressure) + 273.15
         msl_pressure = ((msl_steam_mass * steam_R * sat_T) / steam_line_volume) /1000 -- convert to kpa
         
-        comm_manager.sendOutput("trb/msl_steam_mass.txt", 1, msl_steam_mass)
-        comm_manager.sendOutput("trb/msl_pressure.txt", 1, msl_pressure)
         
         
         
@@ -155,9 +304,7 @@ function simLoop()
             Q = math.min(Q_max, (steam_heat_transfer_coefficient * hp_casing_surface_area * steam_sat_casing_dT))
         end
         hp_casing_temp = hp_casing_temp + (Q / (hp_casing_mass * hp_casing_specific_heat)) * dT -0.01
-        
-        comm_manager.sendOutput("trb/hp_casing_temp.txt", 1, hp_casing_temp)
-        
+                
         -- actual outlet enthalpy
         if tonumber(trb_steam_inflow) > 0 then
             hp_trb_outlet_enthalpy = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic)) - ((Q/1000)/trb_steam_inflow)
@@ -186,8 +333,6 @@ function simLoop()
         
         crossover_pipe_mass = math.max(1, (crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow) * dT))
         
-        comm_manager.sendOutput("trb/crossover_pipe.txt", 2, crossover_pipe_pressure)
-        comm_manager.sendOutput("trb/crossover_pipe.txt", 1, crossover_pipe_mass)
         
         
         if crossover_pipe_outflow < 1 then
@@ -257,6 +402,7 @@ function simLoop()
             
             rpm = angular_velocity * 60 / (2 * math.pi)
             frequency = angular_velocity / (2 * math.pi)  -- Hz
+            generator_power = 0
         end
 
         if data == 1 then
@@ -274,10 +420,7 @@ function simLoop()
             print("Crossover pressure: "..crossover_pipe_pressure.." kPa")
             print("RPM: "..rpm)
             print("MAIN PRS: "..msl_pressure .." kPa")
-    
             print(Q / 1000000 .. " MW")
-            print(synchronized)
-            print(condenser_pressure)
         end
 
 

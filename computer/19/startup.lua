@@ -5,6 +5,12 @@ modem.open(10)
 
 local state = {}
 
+-- normal syntax:           key["condenser"]:value[6000]
+-- syntax for inputs:       key["input_cw_pump"]:value[true/false]
+-- syntax for trip inputs:  key["input_trip_turbine_manual"]:value[true/false]
+-- syntax for trip output:  key["input_turbine_trip"]:value["Manual trip"]  OR  key["input_turbine_trip"]:value["0"] for no trip
+
+
 local function listener()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")

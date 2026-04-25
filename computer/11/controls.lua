@@ -2,6 +2,9 @@
 mon2 = peripheral.wrap("right")
 flash_state = true
 
+
+-- LOAD THESE FROM DISK
+
 msiv = true
 trip_button1 = false
 trip_button2 = false
@@ -342,7 +345,6 @@ function calculateValues()
     else 
         manual_trip = false 
     end
-    comm_manager.sendInput("trb/trip.txt", 1, manual_trip)
 end
 
 function main()
@@ -415,18 +417,67 @@ function interact()
                 trip_button2 = false
                 trip_button1 = false
             end
-
-            comm_manager.sendInput("trb/setpoints.txt", 1, speed_setpoint)
-            comm_manager.sendInput("trb/setpoints.txt", 7, pressure_setpoint)
-            comm_manager.sendInput("trb/setpoints.txt", 5, ramp_rate)
         end
     end
 end
 
+-- SEND OUTPUT VALUES TO COMM SERVER
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
+
+local CHANNEL = 10
+
+local function sendValues()
+    local fields = {
+        { "input_msiv", msiv },
+        { "input_speed_setpoint", speed_setpoint },
+        { "input_pressure_setpoint", pressure_setpoint },
+        { "input_bypass_setpoint", bypass_setpoint },
+        { "input_ramp_rate", ramp_rate },
+        { "input_trip_turbine_manual", manual_trip },
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        local value = field[2]
+        if value == nil then
+            value = 0
+        end
+        parts[i] = field[1] .. ":" .. tostring(value)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
+
+function updateValues()
+    while true do
+        sendValues()
+
+        sleep(0.08)
+    end
+end
+
+-- RECEIVE VALUES FROM COMM SERVER
 function readUpdates()
     while true do
-        
-        sleep(0.08)
+        local state = {}
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            low_vacuum_trip = state.input_trip_turbine_lowvacuum
+
+            if low_vacuum_trip == "true" then
+                speed_setpoint_temp = 0
+                speed_setpoint = 0
+            end
+        end
     end
 end
 
@@ -439,4 +490,4 @@ function flashloop()
     end
 end
 
-parallel.waitForAny(main, interact, flashloop, readUpdates)
+parallel.waitForAny(main, interact, flashloop, readUpdates, updateValues)

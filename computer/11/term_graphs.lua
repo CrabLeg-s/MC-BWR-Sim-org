@@ -305,7 +305,7 @@ function printGraphs()
                
                 adjustedtime = (latesttime - (vertical_offset/60) -(i*time_multiplier*0.02))%24
 
-                term.write(textutils.formatTime(adjustedtime, true)) -- "magic number" = 0.1 - sleep() delay => if sleep delay is 0.08, then 0.02
+                term.write(textutils.formatTime(adjustedtime, true)) 
             end
         end
     end
