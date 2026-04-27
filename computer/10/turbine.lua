@@ -28,11 +28,14 @@ lp_trb_outlet_pressure = tonumber(comm_manager.getOutput("cnd/condenser_pressure
 hp_casing_temp = tonumber(comm_manager.getOutput("trb/hp_casing_temp.txt", 1))
 condenser_ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
 condenser_steam_mass = comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1)
+
+-- set initial variables
 condenser_pressure = 4000
 trip = "false"
 synchronized = "true"
 turbine_trip = "false"
 speed_setpoint = 0
+trb_steam_inflow = 0
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
@@ -49,6 +52,7 @@ local function sendValues()
         { "msl_pressure",           msl_pressure },
         { "msl_steam_mass",         msl_steam_mass },
         { "input_turbine_trip",     turbine_trip },
+        { "turbine_steam_inflow",   trb_steam_inflow}
     }
 
     local parts = {}
@@ -234,11 +238,18 @@ function simLoop()
     while true do
         autoControlLoop()
         if turbine_trip == "false" then 
-            trb_steam_inflow = turbine_flow_setpoint
+            if synchronized == "true" then
+                trb_steam_inflow = math.min(800, trb_steam_inflow + 1)
+            else
+                trb_steam_inflow = turbine_flow_setpoint
+            end
         else
             trb_steam_inflow = 0 
             synchronized = "false"
         end
+
+        
+
         bypass_flow_setpoint = 0
 
         -- MSIV & MSL stuff

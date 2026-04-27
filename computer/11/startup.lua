@@ -74,9 +74,9 @@ alarms = {
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm5",
+        sound = "custom:smallalarm11",
         pitch = 1,
-        delay = 0.3
+        delay = 0.6
     }
 }
 

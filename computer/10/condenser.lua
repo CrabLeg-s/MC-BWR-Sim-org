@@ -31,9 +31,15 @@ condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n
 -- variable in the future
 cooling_water_temp_inflow = 25 -- °C
 
-wall_thermal_conductivity = 17 -- Grade 7 Titanium (Ti-0.2Pd) - used for seawater
-Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
+-- Titanium Grade 7 (Ti-0.2Pd) - used for seawater
+wall_density = 4510          -- kg/m³
+wall_specific_heat = 520     -- J/kg·K
+wall_thermal_conductivity = 17
 
+Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
+A_wall_per_tube = (math.pi / 4) * (condenser_tube_OD^2 - condenser_tube_ID^2)
+wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * condenser_tube_length * n_condenser_tubes
+-- density * volume * specific heat => thermal mass
 
 --initial values
 circ_water_pump1 = true
@@ -64,8 +70,7 @@ water_outflow_rate = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
 hotwell_water_mass = nanOr(comm_manager.getOutput("cnd/hotwell_water_mass.txt", 1), 5000)
 condenser_steam_mass = nanOr(comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1), 25)
 condenser_pressure = nanOr(comm_manager.getOutput("cnd/condenser_pressure.txt", 1), 6000)
-heat_transfer = nanOr(comm_manager.getOutput("cnd/heat_transfer.txt", 1),1)
-
+condenser_wall_temp = cooling_water_temp_inflow 
 
 
 
@@ -93,7 +98,6 @@ local function sendValues()
         { "car_mass_flow",                  car_mass_flow },
         { "condenser_tube_ID_temp",         condenser_tube_ID_temp },
         { "condenser_tube_OD_temp",         condenser_tube_OD_temp },
-        { "heat_transfer",                  heat_transfer },
         { "input_trip_turbine_lowvacuum",   turbine_trip_signal },
     }
 
@@ -266,30 +270,40 @@ function simLoop()
         
         steam_heat_transfer_coefficient = n_vertical_tubes^(-1/6) * 0.725 * ((condensate_film_density*(condensate_film_density-steam_density) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*condenser_tube_OD*(steam_sat_condenser_OD_dT)))^(1/4)
         
-        
-        
-        
+
         
         -- Shell & Tube side heat transfer coupling (Wall temp)
         Rshell = 1/(steam_heat_transfer_coefficient*condenser_tube_OD_area)
+        Rtube = 1/(cw_heat_transfer_coeff*condenser_tube_ID_area)
+
         --Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
         --Rwall is constant, scroll up :3
-        Rtube = 1/(cw_heat_transfer_coeff*condenser_tube_ID_area)
+        Rwall_half = Rwall / 2 -- 1/2 for each side - water & steam side
+
+        condenser_tube_OD_temp = (steam_satT / Rshell + condenser_wall_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
+        condenser_tube_ID_temp = (cooling_water_temp_average / Rtube + condenser_wall_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
+
+        Q_steam = math.max(0, (steam_satT - condenser_tube_OD_temp) / Rshell)
+        Q_water = math.max(0, (condenser_tube_ID_temp - cooling_water_temp_average) / Rtube)
+
+        condenser_wall_temp = condenser_wall_temp + (Q_steam - Q_water) / wall_thermal_mass * dT
         
-        heat_transfer = math.max(0, (steam_satT - cooling_water_temp_average) / (Rshell + Rwall + Rtube))
+
         
-        condenser_tube_OD_temp = steam_satT - heat_transfer * Rshell
-        condenser_tube_ID_temp = cooling_water_temp_average + heat_transfer * Rtube
+
+
+        condenser_tube_OD_temp = steam_satT - Q_water * Rshell
+        condenser_tube_ID_temp = cooling_water_temp_average + Q_steam * Rtube
         
         local alpha = 0.3 -- damping factor
-        cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (heat_transfer / (circ_water_setpoint * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
+        cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (Q_water / (circ_water_setpoint * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
         cooling_water_temp_outflow = math.min(condenser_tube_ID_temp, cooling_water_temp_outflow)
         
         
         Q_superheat = steam_inflow_rate * steam_inflow_quality * steam_specific_heat * (condenser_steam_temperature - steam_satT)
         
         local alpha = 0.1 -- damping factor
-        steam_condensation_rate = math.max(0, (alpha * ((heat_transfer - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
+        steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
         hotwell_water_mass = hotwell_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - water_outflow_rate + steam_condensation_rate) * dT
         condenser_steam_mass = math.max(1, (condenser_steam_mass + ((steam_inflow_rate*steam_inflow_quality) - steam_condensation_rate) * dT))
         
@@ -328,14 +342,14 @@ function simLoop()
             print("Heat transfer coeff steam: "..steam_heat_transfer_coefficient)
             print("NCG Fraction: "..ncg_fraction.." m: "..ncg_mass)
             print("CW Outflow temp: "..cooling_water_temp_outflow)
-            print("Heat transfer: "..heat_transfer /1000000000 .." GW")
+            print("Heat transfer: "..(Q_steam + Q_water)/2 /1000000000 .." GW")
             print("SJAE: "..sjae_mass_flow.." CAR: "..car_mass_flow)
             print("SJAE NCG: "..sjae_ncg_extracted.." CAR: "..car_ncg_extracted)
             print("SJAE STEAM: "..sjae_steam_extracted.." CAR: "..car_steam_extracted)
             print("NCG: "..sjae_ncg_extracted)
             print("STEAM: "..sjae_steam_extracted)
-            print(steam_satT)
-            print(steam_satP)
+            print(Q_water)
+            print(Q_steam)
         end
 
         sendValues()
