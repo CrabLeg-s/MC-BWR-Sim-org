@@ -1,5 +1,6 @@
 local table = {
     -- pressure (kPa), latent heat (kJ/kg), sat liquid enthalpy (kJ/kg), cp sat vapor (kJ/kg·K), s_f (kJ/kg·K), s_g (kJ/kg·K), steam_density (kg/m³)
+    {    0, 2484,   29, 1.8718, 0.106, 8.977, 0.00614},
     {    1, 2484,   29, 1.8718, 0.106, 8.977, 0.00614},
     {    2, 2459,   73, 1.8725, 0.261, 8.724, 0.01204},
     {    4, 2432,  121, 1.8739, 0.423, 8.475, 0.02352},

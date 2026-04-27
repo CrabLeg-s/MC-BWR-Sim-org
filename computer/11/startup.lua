@@ -30,10 +30,12 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("displays_lib.lua")
 os.loadAPI("sound_manager.lua")
 
+generator_power = 0
 rpm = 0
 trip = "false"
 synchronized = true
 sync_command = false
+trip = "false"
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
@@ -49,7 +51,11 @@ mon1.setPaletteColor(colours.grey, 0x262626)
 alarms = {
     trip = {
         condition = function()
-            return trip == "true"
+            if trip == "false" then
+                return false
+            else
+                return true
+            end
         end,
         active = false,
         acknowledged = false,
@@ -68,9 +74,9 @@ alarms = {
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm5",
+        sound = "custom:smallalarm11",
         pitch = 1,
-        delay = 0.3
+        delay = 0.6
     }
 }
 
@@ -635,7 +641,7 @@ function synchroscope()
 
             if sync_command then
                 sync_command = false
-                synchronized = (led == 0) and rpm > 2992 and rpm < 3008
+                synchronized = (led == 0) and rpm > 2980 and rpm < 3020
             end
         end
 
@@ -677,17 +683,68 @@ function graphing()
     shell.run("term_graphs.lua")
 end
 
-function readUpdates()
-    while true do
-        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
-        trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
-        generator_power = tonumber(comm_manager.getOutput("trb/gen_load.txt", 1))
-        if trip == "true" then synchronized = false end
-        sleep(0.08)
+-- SEND OUTPUT VALUES TO COMM SERVER
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
 
-        comm_manager.sendInput("trb/sync.txt", 1, synchronized)
+local CHANNEL = 10
+
+local function sendValues()
+    local fields = {
+        { "input_synchronized", synchronized },
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        local value = field[2]
+        if value == nil then
+            value = 0
+        end
+        parts[i] = field[1] .. ":" .. tostring(value)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
+
+function updateValues()
+    while true do
+        if trip == "false" then 
+        else
+            synchronized = false 
+        end
+
+        if sync_override == "true" then
+            synchronized = false
+        end
+
+        sendValues()
+
+        sleep(0.08)
     end
 end
+
+-- RECEIVE VALUES FROM COMM SERVER
+function readUpdates()
+    while true do
+        local state = {}
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            rpm = state.rpm or 0
+            generator_power = state.generator_power or 0
+            -- sync_override = state.input_sync_override
+            trip = state.input_turbine_trip
+        end
+    end
+end
+
 
 function controls()
     term.redirect(mon2)
@@ -696,7 +753,7 @@ end
 
 function main()
     while true do
-        parallel.waitForAny(printLoop, interactLoop, readUpdates, synchroscope, annunciatorHandler, alarmSoundHandler)
+        parallel.waitForAny(printLoop, interactLoop, readUpdates, updateValues, synchroscope, annunciatorHandler, alarmSoundHandler)
     end
 end
 

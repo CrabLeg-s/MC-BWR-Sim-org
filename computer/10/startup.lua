@@ -1,15 +1,31 @@
 -- MAIN SIMULATION LOOP
+
+trbdata = 0
+cnddata = 1
+
+
 os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
+
+local modem = peripheral.find("modem") or error("No modem attached", 0)
+modem.open(10)
 
 dT = 0.08
 time = 0
 
-flow_setpoint = 0
+speed_setpoint = 0
+turbine_flow_setpoint = 0
+pressure_setpoint = 0
+bypass_flow_setpoint = 0
 
 turbine_rpm = comm_manager.getOutput("trb/rpm.txt", 1)
 turbine_rpm_old = comm_manager.getOutput("trb/rpm.txt", 1)
 turbine_rpm_integral = 0
+
+msl_pressure = comm_manager.getOutput("trb/msl_pressure.txt", 1)
+msl_pressure_old = comm_manager.getOutput("trb/msl_pressure.txt", 1)
+bypass_setpoint_integral = 0
+
 
 turbine_rpm_feedforward_table = { -- RPM, base flow
     {0, 0},
@@ -76,13 +92,12 @@ end
 function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
     local pid_error = setpoint - processVariable
     local integral = integral_old + pid_error * dT
-    integral = math.max(-100, math.min(100, integral))
     local derivative = -(processVariable - processVariable_old) / dT
+    if feedforward ==  nil then
+        feedforward = 0
+    end
     local output = (Kp * pid_error + Ki * integral + Kd * derivative) + feedforward
-    print("P: "..Kp * pid_error)
-    print("I: "..integral * Ki)
-    print("D: "..derivative * Kd)
-    return output, integral, pid_error
+    return output, integral
 end
 
 function autoControlLoop()
@@ -95,10 +110,10 @@ function autoControlLoop()
     speed_setpoint_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 1))
     if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
 
-    ramp_rate_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 5))
-    if ramp_rate_raw == 1 then ramp_rate = 2.5 end
-    if ramp_rate_raw == 2 then ramp_rate = 5 end
-    if ramp_rate_raw == 3 then ramp_rate = 10 end
+    local ramp_rate_raw = tonumber(comm_manager.getInput("trb/setpoints.txt", 5))
+    if ramp_rate_raw == 1 then ramp_rate = 0.25 end
+    if ramp_rate_raw == 2 then ramp_rate = 0.5 end
+    if ramp_rate_raw == 3 then ramp_rate = 1 end
 
     speed_setpointP = comm_manager.getInput("trb/setpoints.txt", 2)
     speed_setpointI = comm_manager.getInput("trb/setpoints.txt", 3)
@@ -107,10 +122,11 @@ function autoControlLoop()
     turbine_rpm_feedforward = linearInterpolation(speed_setpoint, turbine_rpm_feedforward_table)
 
     local setpoint_error = speed_setpoint_raw - speed_setpoint
-    local step = math.max(-0.1, math.min(0.1, setpoint_error))
-    speed_setpoint = speed_setpoint + step * ramp_rate 
-    print(speed_setpoint_raw)
-    print(speed_setpoint)
+    local step = math.max(ramp_rate, math.min(ramp_rate, setpoint_error))
+    speed_setpoint = speed_setpoint + step
+    if setpoint_error < 11 then
+        speed_setpoint = speed_setpoint_raw
+    end
 
     if turbine_trip == "true" then
         speed_setpoint = 0
@@ -121,27 +137,48 @@ function autoControlLoop()
 
     if speed_setpoint == 0 then flow_setpoint_raw = 0
     else
-        flow_setpoint_raw, turbine_rpm_integral, turbine_rpm_error = pid(speed_setpoint, turbine_rpm, turbine_rpm_integral, turbine_rpm_old, speed_setpointP, speed_setpointI, speed_setpointD, turbine_rpm_feedforward)
+        flow_setpoint_raw, turbine_rpm_integral = pid(speed_setpoint, turbine_rpm, turbine_rpm_integral, turbine_rpm_old, speed_setpointP, speed_setpointI, speed_setpointD, turbine_rpm_feedforward)
     end
 
-    alpha = 0.2 -- 0..1 (bigger = faster)
-    flow_setpoint = flow_setpoint + alpha * (flow_setpoint_raw - flow_setpoint)
+    alpha = 0.2
+    turbine_flow_setpoint = turbine_flow_setpoint + alpha * (flow_setpoint_raw - turbine_flow_setpoint)
+
+
+
+    -- pressure setpoint load
+    msl_pressure_old = msl_pressure
+    msl_pressure = comm_manager.getOutput("trb/msl_pressure.txt", 1)
+
+    pressure_setpoint = tonumber(comm_manager.getInput("trb/setpoints.txt", 7))
+
+    pressure_setpointP = comm_manager.getInput("trb/setpoints.txt", 8)
+    pressure_setpointI = comm_manager.getInput("trb/setpoints.txt", 9)
+    pressure_setpointD = comm_manager.getInput("trb/setpoints.txt", 10)
+
+    bypass_flow_setpoint, bypass_setpoint_integral = pid(pressure_setpoint, msl_pressure, bypass_setpoint_integral, msl_pressure_old, pressure_setpointP, pressure_setpointI, pressure_setpointD)
 end
 
 function mainLoop()
     while true do
-        --shell.run("reactor", tostring(dT))
-        shell.run("condenser", tostring(dT))
-        shell.run("turbine", tostring(dT), tostring(math.max(0, math.min(150, flow_setpoint))))
-        autoControlLoop()
-
-
-
         time = time + dT
         sleep(dT)
     end
 end
 
+function trbSimLoop()
+    while true do
+        shell.run("turbine.lua", tostring(dT), trbdata)
+        sleep(1)
+    end
+end
+
+function cndSimLoop()
+    while true do
+        shell.run("condenser.lua", tostring(dT), cnddata)
+        sleep(1)
+    end
+end
+
 while true do
-    parallel.waitForAny(mainLoop)
+    parallel.waitForAny(mainLoop,  cndSimLoop, trbSimLoop)
 end

@@ -1,0 +1,56 @@
+-- COMMUNICATION & STORAGE SERVER
+
+local modem = peripheral.find("modem") or error("No modem attached", 0)
+modem.open(10)
+
+local state = {}
+
+-- normal syntax:           key["condenser"]:value[6000]
+-- syntax for inputs:       key["input_cw_pump"]:value[true/false]
+-- syntax for trip inputs:  key["input_trip_turbine_manual"]:value[true/false]
+-- syntax for trip output:  key["input_turbine_trip"]:value["Manual trip"]  OR  key["input_turbine_trip"]:value["0"] for no trip
+
+
+local function listener()
+    while true do
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 10 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+        end
+
+
+        if os.clock() % 1 < 0.08 then
+            for k, v in pairs(state) do
+                print(k, v)
+            end
+        end
+    end
+end
+
+
+local function sender()
+    while true do
+        local parts = {}
+
+        for k, v in pairs(state) do
+            parts[#parts + 1] = k .. ":" .. tostring(v)
+        end
+
+        local msg = table.concat(parts, ";")
+
+        if next(state) then
+            modem.transmit(2, 0, msg)
+        end
+
+        sleep(0.04)
+    end
+end
+
+parallel.waitForAny(listener, sender)

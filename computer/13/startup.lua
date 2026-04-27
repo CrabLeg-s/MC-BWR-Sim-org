@@ -24,8 +24,6 @@ mon3.clear()
 
 pc_term = term.redirect(mon1)
 
--- comm_manager
-
 os.loadAPI("comm_manager.lua")
 os.loadAPI("sound_manager.lua")
 
@@ -33,11 +31,9 @@ cp_1 = true
 cp_2 = true
 condenser_pressure = 0
 steam_inflow = 0
-condensate_outflow = 0
 sjae_outflow = 0
 hotwell_level = 0
 hotwell_temp = 0
-steam_temp = 0
 car_outflow = 0
 vacuum_breaker = 0
 
@@ -69,19 +65,6 @@ alarms = {
         delay = 0.3
     },
 
-    high_vacuum = {
-        condition = function()
-            return math.floor(condenser_pressure) < 4000
-        end,
-        active = false,
-        acknowledged = false,
-        output = false,
-
-        sound = "custom:smallalarm5",
-        pitch = 1,
-        delay = 0.4
-    },
-
     low_vacuum = {
         condition = function()
             return math.floor(condenser_pressure) > 8000
@@ -97,7 +80,7 @@ alarms = {
 
     no_vacuum = {
         condition = function()
-            return math.floor(condenser_pressure) > 16000
+            return math.floor(condenser_pressure) > 12000
         end,
         active = false,
         acknowledged = false,
@@ -145,6 +128,32 @@ alarms = {
         sound = "custom:smallalarm8",
         pitch = 0.8,
         delay = 0.2
+    },
+
+    cp1_trip = {
+        condition = function()
+            return cp_1 == "false"
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 0,
+        delay = 1
+    },
+
+    cp2_trip = {
+        condition = function()
+            return cp_2 == "false"
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 0,
+        delay = 1
     }
 }
 
@@ -318,12 +327,12 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(31, 3,  "NO VACUUM", alarms.no_vacuum.output, 1)
     annunciator(52, 3,  "VACUUM BREAKER", alarms.vacuum_breaker.output, 1)
 
-    annunciator(10, 5,  "HIGH VACUUM", alarms.high_vacuum.output, 1)
-    annunciator(31, 5,  "NO SJAE", alarms.sjae.output, 1)
+    annunciator(10, 5,  "CP 1 TRIP", alarms.cp1_trip.output, 1)
+    annunciator(31, 5,  "CP 2 TRIP", alarms.cp2_trip.output, 1)
     annunciator(52, 5,  "", false, 3)
 
     annunciator(10, 7,  "HOTWELL LEVEL LOW", false, 1)
-    annunciator(31, 7,  "COND PUMP TRIP", alarms.cp_trip.output, 1)
+    annunciator(31, 7,  "NO SJAE", alarms.sjae.output, 1)
     annunciator(52, 7,  "", false, 3)
 
     annunciator(10, 9,  "HOTWELL LEVEL HIGH", false, 1)
@@ -566,7 +575,6 @@ function printDisplays()
     local pressure_roc = 0
     local roc_interval = 5  -- measure rate of change over this many timesteps
 
-    -- Inside your timestep function:
     table.insert(pressure_history, (condenser_pressure))
     if #pressure_history > roc_interval then
         table.remove(pressure_history, 1)
@@ -687,24 +695,59 @@ function controls()
     shell.run("controls.lua")
 end
 
-function readUpdates()
-    previous_condenser_pressure = 0
-    while true do
-        previous_condenser_pressure = condenser_pressure
-        steam_temp = comm_manager.getOutput("cnd/steam_temp.txt", 1)
-        condenser_pressure = comm_manager.getOutput("cnd/condenser_pressure.txt", 1)
-        steam_inflow = comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1)
-        condensate_outflow = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
-        sjae_outflow = comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1)
-        car_outflow = comm_manager.getOutput("cnd/car_outflow.txt", 1)
-        hotwell_level = comm_manager.getOutput("cnd/hotwell_level.txt", 1)
-        hotwell_temp = comm_manager.getOutput("cnd/hotwell_temp.txt", 1)
-        vacuum_breaker = comm_manager.getInput("cnd/vacuum_breaker.txt", 1)
-        cp_1 = comm_manager.getInput("cnd/condensate_extraction.txt", 1)
-        cp_2 = comm_manager.getInput("cnd/condensate_extraction.txt", 2)
+-- SEND OUTPUT VALUES TO COMM SERVER
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
 
+local CHANNEL = 10
+
+local function sendValues()
+    local fields = {
+        { "",  },
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        local value = field[2]
+        if value == nil then
+            value = 0
+        end
+        parts[i] = field[1] .. ":" .. tostring(value)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
+
+function updateValues()
+    while true do
+        sendValues()
 
         sleep(0.08)
+    end
+end
+
+-- RECEIVE VALUES FROM COMM SERVER
+function readUpdates()
+    while true do
+        local state = {}
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            condenser_pressure = state.condenser_pressure
+            steam_inflow = state.crossover_pipe_outflow -- CHANGE THIS
+            sjae_outflow = state.sjae_mass_flow
+            car_outflow = state.car_mass_flow
+            cp_1 = state.input_cp_1
+            cp_2 = state.input_cp_2
+            vacuum_breaker = state.input_vacuum_breaker
+        end
     end
 end
 
