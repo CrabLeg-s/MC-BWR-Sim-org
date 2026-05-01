@@ -19,9 +19,9 @@ vertical_offset = 0
 horizontal_offset = 0
 
 local graphTitles = {
-    {17, 1, colours.red, "PRESS [hPa]"},
+    {17, 1, colours.red, "PRESS [Pa]"},
     {17, 2, colours.green, "N/A"},
-    {34, 1, colours.blue, "SJAE [dg/s]"},
+    {34, 1, colours.blue, "SJAE [g/s]"},
     {34, 2, colours.cyan, "N/A"},
 }
 
@@ -192,14 +192,58 @@ local function addHistory(id, value, decimal)
     end
 end
 
+-- COMM SERVER FETCH
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
+
+function updateValues()
+    while true do
+        local state = {}
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            condenser_pressure = state.condenser_pressure or 0
+            local val = math.floor(condenser_pressure)
+            local decimal = math.floor((condenser_pressure - val) * 2)
+            addHistory(1, val, decimal)
+            sjae_mass_flow = state.sjae_mass_flow *1000 or 0
+            local val = math.floor(sjae_mass_flow)
+            local decimal = math.floor((sjae_mass_flow - val) * 2)
+            addHistory(3, val, decimal)
+
+            sleep(1)
+        end
+    end
+end
+
+function main() 
+    while true do
+        time = os.time()
+        term.redirect(pc_term)
+        term.clear()
+        topBar()
+        timeBar()
+        sideBar()
+        printGraphs()
+        sleep(1)
+    end
+end
 
 function printGraphs()
     for j = 1, #graphs, 1 do
 
         local raw_history = graphs[j]
         local history = {}
+        local max_entries = 20
 
         for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
+            if #history >= max_entries then break end
             full_value = (((raw_history[a][1] + raw_history[a][2] / 2) * 0.4 + (2*resolution)) - ((horizontal_offset+2)*resolution*0.4))/resolution
 
             local val = math.floor(full_value) 
@@ -303,92 +347,72 @@ function printGraphs()
                
                 adjustedtime = (latesttime - (vertical_offset/60) -(i*time_multiplier*0.02))%24
 
-                term.write(textutils.formatTime(adjustedtime, true)) -- "magic number" = 0.1 - sleep() delay => if sleep delay is 0.08, then 0.02
+                term.write(textutils.formatTime(adjustedtime, true)) 
             end
         end
     end
 end
 
-function updateValues()
-    condenser_pressure = (comm_manager.getOutput("cnd/condenser_pressure.txt", 1)/100)
-    local val = math.floor(condenser_pressure)
-    local decimal = math.floor((condenser_pressure - val) * 2)
-    addHistory(1, val, decimal)
-
-    sjae_outflow = (comm_manager.getOutput("cnd/sjae_suction_flow.txt", 1) * 10)
-    local val = math.floor(sjae_outflow)
-    local decimal = math.floor((sjae_outflow - val) * 2)
-    addHistory(3, val, decimal)
-end
-
-function main() 
-    while true do
-        time = os.time()
-        term.redirect(pc_term)
-        term.clear()
-        topBar()
-        timeBar()
-        sideBar()
-        updateValues()
-        printGraphs()
-        sleep(1)
-    end
-end
-
-function handleClick(button, x, y)
-    local w, h = term.getSize(pc_term)
+function handleClick(x, y)
+    term.redirect(pc_term)
+    local w, h = term.getSize()
     
-
-    if button == 1 then
-        if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
+    if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
+        buttonPress()
+        if pause then pause = false else pause = true end
+    elseif x > w - 6 and x < w - 3 then -- left
+        if y == 6 then -- scale
+            if resolution <= 1 then
+                local x = resolution * 50 + (horizontal_offset * resolution)
+                resolution = math.max(0.125, resolution / 2)
+                horizontal_offset = (x/resolution) - 50
+            else
+                local x = resolution * 50 + (horizontal_offset * resolution)
+                resolution = math.max(1, resolution - 1)
+                horizontal_offset = (x/resolution) - 50
+            end
             buttonPress()
-            if pause then pause = false else pause = true end
-        elseif x > w - 6 and x < w - 3 then -- left
-            if y == 6 then -- scale
-                if resolution <= 1 then
-                    resolution = math.max(0.125, resolution / 2)
-                else
-                    resolution = math.max(1, resolution - 1)
-                end
-                buttonPress()
 
-            elseif y == 10 then -- speed
-                time_multiplier = math.max(1, time_multiplier - 1)
-                buttonPress()
-            end
-        elseif x > w - 3 and x < w then -- right
-            if y == 6 then -- scale
-                if resolution < 1 then
-                    resolution = resolution * 2
-                else
-                    resolution = math.min(40, resolution + 1)
-                end
-                buttonPress()
-            elseif y == 10 then -- speed
-                time_multiplier = math.min(100, time_multiplier + 1)
-                buttonPress()
-            end
-        end
-
-        if x >= w - 5 and x <= w - 1 then
-            if y == 12 then -- up
-                vertical_offset = math.max(0, vertical_offset - 5)
-                buttonPress()
-            elseif y == 14 then -- down
-                vertical_offset = math.min(400, vertical_offset + 5)
-                buttonPress()
-            end
-        end
-        if x >= w - 5 and x <= w - 4 and y == 13 then -- left
-            horizontal_offset = math.max(0, horizontal_offset - 5)
-
+        elseif y == 10 then -- speed
+            time_multiplier = math.max(1, time_multiplier - 1)
             buttonPress()
         end
-        if x >= w - 2 and x <= w - 1 and y == 13 then -- right
-            horizontal_offset = math.min(400, horizontal_offset + 5)
+    elseif x > w - 3 and x < w then -- right
+        if y == 6 then -- scale
+            if resolution < 1 then
+                local x = resolution * 50 + (horizontal_offset * resolution)
+                resolution = resolution * 2
+                horizontal_offset = (x/resolution) - 50
+            else
+                local x = resolution * 50 + (horizontal_offset * resolution)
+                resolution = math.min(40, resolution + 1)
+                horizontal_offset = (x/resolution) - 50
+            end
+            buttonPress()
+        elseif y == 10 then -- speed
+            time_multiplier = math.min(100, time_multiplier + 1)
             buttonPress()
         end
     end
+
+    if x >= w - 5 and x <= w - 1 then
+        if y == 12 then -- up
+            vertical_offset = math.max(0, vertical_offset - 5)
+            buttonPress()
+        elseif y == 14 then -- down
+            vertical_offset = math.min(400, vertical_offset + 5)
+            buttonPress()
+        end
+    end
+    if x >= w - 5 and x <= w - 4 and y == 13 then -- left
+        horizontal_offset = horizontal_offset - 5
+        buttonPress()
+    end
+    if x >= w - 2 and x <= w - 1 and y == 13 then -- right
+        horizontal_offset = horizontal_offset + 5
+        buttonPress()
+    end
+
     term.redirect(pc_term)
     term.clear()
     topBar()
@@ -412,14 +436,13 @@ function clickHandle()
 
         if event == "mouse_click" then
             heldButton, heldX, heldY = p1, p2, p3
-
             -- fire immediately
-            handleClick(p1, p2, p3)
-
-            -- start repeat timer (10 CPS = 0.1s)
+            handleClick(p2, p3)
+            -- start initial delay timer (0.1s before repeat begins)
             if isAutoclickRegion(heldX, heldY, w, h) then
                 held = true
-                timerId = os.startTimer(0.02)
+                initialDelay = true
+                timerId = os.startTimer(0.2)
             else
                 held = false
                 timerId = nil
@@ -430,11 +453,12 @@ function clickHandle()
 
         elseif event == "timer" and p1 == timerId then
             if held then
-                handleClick(heldButton, heldX, heldY)
-                timerId = os.startTimer(0.02) -- restart timer
+                handleClick(heldX, heldY)
+                initialDelay = false
+                timerId = os.startTimer(0.02) -- repeat at 50 CPS after initial delay
             end
         end
     end
 end
 
-parallel.waitForAny(main, clickHandle)
+parallel.waitForAny(main, clickHandle, updateValues)

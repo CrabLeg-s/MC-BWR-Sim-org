@@ -40,6 +40,10 @@ wall_density = 4510          -- kg/m³
 wall_specific_heat = 520     -- J/kg·K
 wall_thermal_conductivity = 17
 
+-- Titanium Grade 7 (Ti-0.2Pd) - used for seawater
+wall_density = 4510          -- kg/m³
+wall_specific_heat = 520     -- J/kg·K
+wall_thermal_conductivity = 17
 Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
 A_wall_per_tube = (math.pi / 4) * (condenser_tube_OD^2 - condenser_tube_ID^2)
 wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * condenser_tube_length * n_condenser_tubes
@@ -79,7 +83,6 @@ intercondenser_steam_mass = 10
 intercondenser_ncg_mass = 1
 intercondenser_pressure = 100000 -- Pa
 icnd_steam_satP = 100000
-
 steam_condensation_rate = nanOr(comm_manager.getOutput("cnd/steam_condensation_rate.txt", 1), 600)
 ncg_mass = nanOr(comm_manager.getOutput("cnd/ncg_mass.txt", 1), 1)
 condenser_tube_ID_temp = nanOr(comm_manager.getOutput("cnd/tube_ID_temp.txt", 1), 30)
@@ -155,8 +158,8 @@ function readUpdates()
 
             sjae_A = state.input_sjae_A
             sjae_B = state.input_sjae_B
-
             car_count = 0
+
             if state.input_car_1 == "true" then car_count = car_count + 1 end
             if state.input_car_2 == "true" then car_count = car_count + 1 end
 
