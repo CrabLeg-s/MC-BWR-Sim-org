@@ -4,15 +4,15 @@ flash_state = true
 
 condenser_pressure = 0
 
-
+-- LOAD THESE FROM DISK
 
 cw_pump_1 = true
-cw_pump_2 = true
-cw_pump_3 = true
-cw_pump_4 = true
+cw_pump_2 = false
+cw_pump_3 = false
+cw_pump_4 = false
 
-cep_1 = true
-cep_2 = true
+cp_1 = true
+cp_2 = true
 
 sjae_1 = true
 sjae_2 = true
@@ -29,6 +29,8 @@ hotwell_makeup = true
 hotwell_drain = false
 
 vacuum_breaker = 0
+
+--
 
 
 speaker0 = peripheral.wrap("speaker_8")
@@ -223,12 +225,12 @@ function CAR(xpos, ypos)
     pump_switch(xpos + 6, ypos + 1, "CAR2", car_2, condenser_pressure < 12000)
 end
 
-function CEP(xpos, ypos)
+function CP(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos + 1, ypos)
     term.write("COND PUMPS")
-    pump_switch(xpos + 1, ypos + 1, "CP-1", cep_1)
-    pump_switch(xpos + 6, ypos + 1, "CP-2", cep_2)
+    pump_switch(xpos + 1, ypos + 1, "CP-1", cp_1)
+    pump_switch(xpos + 6, ypos + 1, "CP-2", cp_2)
 end
 
 function HW(xpos, ypos)
@@ -251,8 +253,6 @@ function calculateValues()
     if car_1 then count = count + 1 end
     if car_2 then count = count + 1 end
     comm_manager.sendInput("cnd/car.txt", 1, count)
-
-    comm_manager.sendInput("cnd/vacuum_breaker.txt", 1, vacuum_breaker)
 end
 
 function main()
@@ -279,7 +279,7 @@ function draw()
     SJAE(2, 7)
     VACBRK(23, 3)
     CAR(42, 3)
-    CEP(31, 3)
+    CP(31, 3)
     HW(38, 7)
     setpointDraw(50, 8, "100", 3)
 end
@@ -330,28 +330,20 @@ function interact() -- Button interactions
 
             elseif checkTouched(3, 5, 4, 6, x, y) then
                 cw_pump_1 = false
-                comm_manager.sendInput("cnd/circulation_water.txt", 1, cw_pump_1)
             elseif checkTouched(5, 5, 7, 6, x, y) then
                 cw_pump_1 = true
-                comm_manager.sendInput("cnd/circulation_water.txt", 1, cw_pump_1)
             elseif checkTouched(8, 5, 9, 6, x, y) then
                 cw_pump_2 = false
-                comm_manager.sendInput("cnd/circulation_water.txt", 2, cw_pump_2)
             elseif checkTouched(10, 5, 12, 6, x, y) then
                 cw_pump_2 = true
-                comm_manager.sendInput("cnd/circulation_water.txt", 2, cw_pump_2)
             elseif checkTouched(13, 5, 14, 6, x, y) then
                 cw_pump_3 = false
-                comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
             elseif checkTouched(15, 5, 17, 6, x, y) then
                 cw_pump_3 = true
-                comm_manager.sendInput("cnd/circulation_water.txt", 3, cw_pump_3)
             elseif checkTouched(18, 5, 19, 6, x, y) then
                 cw_pump_4 = false
-                comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_pump_4)
             elseif checkTouched(20, 5, 22, 6, x, y) then
                 cw_pump_4 = true
-                comm_manager.sendInput("cnd/circulation_water.txt", 4, cw_pump_4)
 
 
             elseif checkTouched(24, 5, 26, 6, x, y) then
@@ -383,34 +375,91 @@ function interact() -- Button interactions
 
 
             elseif checkTouched(32, 5, 33, 6, x, y) then
-                cep_1 = false
-                comm_manager.sendInput("cnd/condensate_extraction.txt", 1, cep_1)
+                cp_1 = false
             elseif checkTouched(34, 5, 36, 6, x, y) then
-                cep_1 = true
-                comm_manager.sendInput("cnd/condensate_extraction.txt", 1, cep_1)
+                cp_1 = true
             elseif checkTouched(37, 5, 38, 6, x, y) then
-                cep_2 = false
-                comm_manager.sendInput("cnd/condensate_extraction.txt", 2, cep_2)
+                cp_2 = false
             elseif checkTouched(39, 5, 41, 6, x, y) then
-                cep_2 = true
-                comm_manager.sendInput("cnd/condensate_extraction.txt", 2, cep_2)
+                cp_2 = true
             end
-
-
         end
     end
 end
 
-function readUpdates()
+
+-- SEND OUTPUT VALUES TO COMM SERVER
+local modem = peripheral.wrap("back") or error("No modem attached", 0)
+modem.open(2)
+
+local CHANNEL = 10
+
+local function sendValues()
+    local fields = {
+        { "input_cw_pump_1", cw_pump_1 },
+        { "input_cw_pump_2", cw_pump_2 },
+        { "input_cw_pump_3", cw_pump_3 },
+        { "input_cw_pump_4", cw_pump_4 },
+        { "input_cp_1", cp_1 },
+        { "input_cp_2", cp_2 },
+        { "input_sjae_1", sjae_1 },
+        { "input_sjae_2", sjae_2 },
+        { "input_sjae_3", sjae_3 },
+        { "input_sjae_4", sjae_4 },
+        { "input_sjae_A", sjae_A },
+        { "input_sjae_B", sjae_B },
+        { "input_car_1", car_1 },
+        { "input_car_2", car_2 },
+        { "input_hotwell_makeup", hotwell_makeup },
+        { "input_hotwell_drain", hotwell_drain },
+        { "input_vacuum_breaker", vacuum_breaker },
+    }
+
+    local parts = {}
+    for i, field in ipairs(fields) do
+        local value = field[2]
+        if value == nil then
+            value = 0
+        end
+        parts[i] = field[1] .. ":" .. tostring(value)
+    end
+
+    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+end
+
+function updateValues()
     while true do
-        condenser_pressure = tonumber(comm_manager.getOutput("cnd/condenser_pressure.txt", 1))
         if condenser_pressure < 12000 then 
             car_1 = false
             car_2 = false 
         end
+
+        sendValues()
+
         sleep(0.08)
     end
 end
+
+-- RECEIVE VALUES FROM COMM SERVER
+function readUpdates()
+    while true do
+        local state = {}
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            condenser_pressure = state.condenser_pressure
+        end
+    end
+end
+
+
 
 function flashloop()
     while true do
@@ -422,4 +471,4 @@ function flashloop()
 end
 
 
-parallel.waitForAny(main, interact, flashloop, readUpdates)
+parallel.waitForAny(main, interact, flashloop, readUpdates, updateValues)
