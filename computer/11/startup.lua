@@ -33,7 +33,7 @@ os.loadAPI("sound_manager.lua")
 generator_power = 0
 rpm = 0
 trip = "false"
-synchronized = true
+synchronized = false
 sync_command = false
 trip = "false"
 

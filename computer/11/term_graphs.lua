@@ -20,9 +20,9 @@ horizontal_offset = 0
 
 local graphTitles = {
     {17, 1, colours.red, "RPM [n]"},
-    {17, 2, colours.green, "N/A"},
+    {17, 2, colours.green, "BYPASS [kg/s]"},
     {34, 1, colours.blue, "HP INFLOW [kg/s]"},
-    {34, 2, colours.cyan, "N/A"},
+    {34, 2, colours.cyan, "MAIN PRS [10kPa]"},
 }
 
 function topBar()
@@ -73,20 +73,22 @@ function timeBar()
     term.write("x")
 end
 
-local raw_graphs = {{}, {}, {}}
+local raw_graphs = {{}, {}, {}, {}}
 
-local graphs = {{}, {}, {}}
+local graphs = {{}, {}, {}, {}}
 
 for i = 1, 10 do
     raw_graphs[1][i] = {0, 0}
     raw_graphs[2][i] = {0, 0}
     raw_graphs[3][i] = {0, 0}
+    raw_graphs[4][i] = {0, 0}
 end
 
 for i = 1, 10 do
     graphs[1][i] = {0, 0}
     graphs[2][i] = {0, 0}
     graphs[3][i] = {0, 0}
+    graphs[4][i] = {0, 0}
 end
 
 function sideBar()
@@ -216,7 +218,14 @@ function updateValues()
             local val = math.floor(steam_flow)
             local decimal = math.floor((steam_flow - val) * 2)
             addHistory(3, val, decimal)
-
+            bypass_flow = math.abs(state.bypass_flow)
+            local val = math.floor(bypass_flow)
+            local decimal = math.floor((bypass_flow - val) * 2)
+            addHistory(2, val, decimal)
+            steam_pressure = state.msl_pressure / 10
+            local val = math.floor(steam_pressure)
+            local decimal = math.floor((steam_pressure - val) * 2)
+            addHistory(4, val, decimal)
             sleep(1)
         end
     end

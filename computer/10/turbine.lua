@@ -32,7 +32,7 @@ condenser_steam_mass = comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1)
 -- set initial variables
 condenser_pressure = 4000
 trip = "false"
-synchronized = "true"
+synchronized = "false"
 turbine_trip = "false"
 speed_setpoint = 0
 trb_steam_inflow = 0
@@ -52,7 +52,8 @@ local function sendValues()
         { "msl_pressure",           msl_pressure },
         { "msl_steam_mass",         msl_steam_mass },
         { "input_turbine_trip",     turbine_trip },
-        { "turbine_steam_inflow",   trb_steam_inflow}
+        { "turbine_steam_inflow",   trb_steam_inflow},
+        { "bypass_flow",            bypass_flow_setpoint},
     }
 
     local parts = {}
@@ -95,6 +96,7 @@ function readUpdates()
             condenser_pressure = state.condenser_pressure or condenser_pressure
             speed_setpoint_raw = state.input_speed_setpoint
             ramp_rate_raw = state.input_ramp_rate
+            pressure_setpoint = state.input_pressure_setpoint
         end
     end
 end
@@ -115,10 +117,9 @@ rpm = 0
 rpm_old = 0
 rpm_integral = 0
 
---msl_pressure = comm_manager.getOutput("trb/msl_pressure.txt", 1)
---msl_pressure_old = comm_manager.getOutput("trb/msl_pressure.txt", 1)
---bypass_setpoint_integral = 0
-
+msl_pressure = 7100
+msl_pressure_old = 7100
+pressure_integral = 0
 
 turbine_rpm_feedforward_table = { -- RPM, base flow
     {0, 0},
@@ -194,9 +195,7 @@ function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, K
 end
 
 function autoControlLoop()
-    -- speed setpoint load
-    rpm_old = rpm
-
+    -- speed control, flow setpoint
     if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
 
     if ramp_rate_raw == 1 then ramp_rate = 0.25 end
@@ -228,12 +227,37 @@ function autoControlLoop()
 
     alpha = 0.2
     turbine_flow_setpoint = turbine_flow_setpoint + alpha * (math.max(0, flow_setpoint_raw) - turbine_flow_setpoint)
+
+    rpm_old = rpm
+
+
+
+
+
+    -- pressure control, bypass flow setpoint
+    pressure_setpointP = comm_manager.getInput("trb/setpoints.txt", 8)
+    pressure_setpointI = comm_manager.getInput("trb/setpoints.txt", 9)
+    pressure_setpointD = comm_manager.getInput("trb/setpoints.txt", 10)
+
+    pressure_feedforward = msiv_flow - trb_steam_inflow
+
+    bypass_flow_setpoint_raw, pressure_integral = pid(pressure_setpoint, msl_pressure, pressure_integral, msl_pressure_old, pressure_setpointP, pressure_setpointI, pressure_setpointD, pressure_feedforward)
+
+    bypass_flow_setpoint = math.min(0, bypass_flow_setpoint_raw)
+
+    msl_pressure_old = msl_pressure
 end
 ---------------------
 -- PID CONTROLLERS --
 ---------------------
 
 
+
+
+
+------------------------
+-- PHYSICS SIMULATION --
+------------------------
 function simLoop()
     while true do
         autoControlLoop()
@@ -250,17 +274,16 @@ function simLoop()
 
         
 
-        bypass_flow_setpoint = 0
 
         -- MSIV & MSL stuff
-        msl_steam_mass = msl_steam_mass + (msiv_flow - trb_steam_inflow - bypass_flow_setpoint) * dT
+        msl_steam_mass = msl_steam_mass + (msiv_flow - trb_steam_inflow + bypass_flow_setpoint) * dT
         local sat_T = steam_properties.antoineT(msl_pressure) + 273.15
         msl_pressure = ((msl_steam_mass * steam_R * sat_T) / steam_line_volume) /1000 -- convert to kpa
         
         
         
         
-        hp_trb_inlet_pressure = 7100 -- inlet pressure, kpa
+        hp_trb_inlet_pressure = msl_pressure -- inlet pressure, kpa
         hp_trb_outlet_pressure = crossover_pipe_pressure
         
         
@@ -432,6 +455,10 @@ function simLoop()
             print("RPM: "..rpm)
             print("MAIN PRS: "..msl_pressure .." kPa")
             print(Q / 1000000 .. " MW")
+            print("BYPASS: "..bypass_flow_setpoint)
+            print("TRB FLOW: "..trb_steam_inflow)
+            print("MSIV mdot: "..msiv_flow)
+            print(speed_setpoint)
         end
 
 

@@ -73,6 +73,7 @@ end
 
 --condenser sim values
 steam_inflow_rate = nanOr(comm_manager.getOutput("cnd/steam_inflow_rate.txt", 1), 1200)
+bypass_flow_rate = 0
 steam_inflow_quality = comm_manager.getOutput("cnd/steam_inflow_quality.txt", 1)
 water_outflow_rate = comm_manager.getOutput("cnd/water_outflow_rate.txt", 1)
 hotwell_water_mass = nanOr(comm_manager.getOutput("cnd/hotwell_water_mass.txt", 1), 5000)
@@ -164,6 +165,7 @@ function readUpdates()
             if state.input_car_2 == "true" then car_count = car_count + 1 end
 
             steam_inflow_rate = state.crossover_pipe_outflow
+            bypass_flow_rate = state.bypass_flow
         end
     end
 end
@@ -318,8 +320,8 @@ function simLoop()
         
 
 
-        condenser_tube_OD_temp = steam_satT - Q_water * Rshell
-        condenser_tube_ID_temp = cooling_water_temp_average + Q_steam * Rtube
+        condenser_tube_OD_temp = steam_satT - Q_steam * Rshell
+        condenser_tube_ID_temp = cooling_water_temp_average + Q_water * Rtube
         
         local alpha = 0.3 -- damping factor
         cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (Q_water / (circ_water_setpoint * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
@@ -331,7 +333,7 @@ function simLoop()
         local alpha = 0.1 -- damping factor
         steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
         hotwell_water_mass = hotwell_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - water_outflow_rate + steam_condensation_rate) * dT
-        condenser_steam_mass = math.max(1, (condenser_steam_mass + ((steam_inflow_rate*steam_inflow_quality) - steam_condensation_rate) * dT))
+        condenser_steam_mass = math.max(1, (condenser_steam_mass + (((steam_inflow_rate*steam_inflow_quality) - bypass_flow_rate) - steam_condensation_rate) * dT))
         
         steam_satP = (condenser_steam_mass*steam_R*(steam_satT + 273.15))/condenser_volume
         
@@ -340,7 +342,6 @@ function simLoop()
         local pressure_ncg = (ncg_mass * NCG_R * (condenser_steam_temperature + 273.15))/condenser_volume--mRT/V -> Pa
         
         condenser_pressure = pressure_steam + pressure_ncg  -- Pa
-        
         
         
         -- SJAE
@@ -419,14 +420,17 @@ function simLoop()
             print("SJAE STEAM: "..sjae_steam_extracted.." CAR: "..car_steam_extracted)
             print("NCG: "..sjae_ncg_extracted)
             print("STEAM: "..sjae_steam_extracted)
-            print(Q_water)
-            print(Q_steam)
-            print(intercondenser_pressure)
-            print(intercondenser_steam_mass)
-            print(intercondenser_ncg_mass)
+            print(Q_water.. "  " ..condenser_tube_ID_temp)
+            print(Q_steam.. "  "..condenser_tube_OD_temp)
+            --print(intercondenser_pressure)
+            --print(intercondenser_steam_mass)
+            --print(intercondenser_ncg_mass)
         end
 
         sendValues()
+
+
+        shell.run("sjae.lua")
 
         sleep(dT)
     end

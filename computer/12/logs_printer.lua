@@ -1,0 +1,209 @@
+-------------
+-- PRINTER --
+-------------
+
+local modem = peripheral.wrap("right") or error("No modem attached", 0)
+local speaker = peripheral.wrap("speaker_11")
+local printer = peripheral.wrap("bottom")
+modem.open(2)
+
+-- RECEIVE VALUES FROM COMM SERVER
+local previousState = {}
+local queue = {}
+local lastline = ""
+
+local function printTop()
+    term.setCursorPos(1, 1)
+    term.setTextColor(colours.lightGrey)
+    term.write(" \xAE | LOGS | GRPH")
+end
+
+local function writeToLog(msg)
+    local path = "log.txt"
+ 
+    --read all lines and put them in a table
+    local lines = {}
+    if fs.exists(path) then
+       local r = fs.open(path, "r")
+       for l in r.readLine do
+          table.insert(lines, l)
+       end
+       r.close()
+    end
+ 
+    --modify the specified line in the table
+    table.insert(lines, 1, msg)
+    while #lines > 104 do
+        table.remove(lines) -- remove the oldest value at the end
+    end
+ 
+    --rewrite all lines
+    local w = fs.open(path, "w")
+    for _, l in ipairs(lines) do
+       w.writeLine(l)
+    end
+    w.close()
+end
+
+local function printLogFile() -- initial print from log file
+    if _G.selected == "logs" then
+        term.clear()
+        printTop()
+
+
+        local path = "log.txt"
+        term.setCursorPos(1, 1)
+        
+        --read all lines and put them in a table
+        local lines = {}
+        if fs.exists(path) then
+            local r = fs.open(path, "r")
+            for l in r.readLine do
+            table.insert(lines, l)
+            end
+            r.close()
+        end
+
+        local w, h = term.getSize()
+
+
+
+        for i = 1, h - 2 do 
+            term.setCursorPos(1, i + 1)
+            term.write(lines[(h - 1) - i])
+        end
+
+        term.setCursorPos(1, h)
+        term.write(lastline)
+    end
+end
+
+local function updateValues() -- read & log operator input changes
+    while true do
+        local currentState = {}
+
+        local _, _, channel, _, message = os.pullEvent("modem_message")
+
+        if channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do -- decode message into state table
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    currentState[key] = tonumber(value) or value
+                end
+            end
+
+            -- compare with previous state
+            for key, newValue in pairs(currentState) do
+                if string.sub(key, 1, 6) == "input_" then
+                    local oldValue = previousState[key]
+
+                    if (oldValue ~= newValue) and (oldValue ~= nil) then
+                        local messageData = {key, oldValue, newValue, os.time()}
+                        table.insert(queue, messageData)
+                        os.queueEvent("queue_updated")
+                    end
+                end
+            end
+
+            previousState = currentState
+        end
+    end
+end
+
+local function printLine()
+    local messageData = table.remove(queue, 1) -- key, oldvalue, newvalue, time
+
+    local cleanKey = messageData[1]:gsub("^input_", "") 
+    local normalPrint = true
+    local proceedPrint = true
+
+    if cleanKey == "vacuum_breaker" then cleanKey = "VACBRK" end
+    if cleanKey == "hotwell_makeup" then cleanKey = "HWMU" end
+    if cleanKey == "hotwell_drain" then cleanKey = "HWDN" end
+    if cleanKey == "bypass_setpoint" then cleanKey = "BYP_SET" end
+    if cleanKey == "speed_setpoint" then cleanKey = "RPM_SET" end
+    if cleanKey == "pressure_setpoint" then cleanKey = "PRS_SET" end
+    if cleanKey == "synchronized" then cleanKey = "GEN_SYNC" end
+
+    if cleanKey:match("^trip_") then 
+        proceedPrint = false -- don't write anything
+    end
+
+    if cleanKey == "turbine_trip" then 
+        normalPrint = false
+        cleanKey = "TURBINE TRIP" 
+    end
+
+    if normalPrint and proceedPrint then
+        local realtime = textutils.formatTime(messageData[4], true)
+        local msg = "[" .. realtime .. "] " .. cleanKey .. " " .. messageData[2] .. " -> " .. messageData[3]
+        speaker.playSound("custom:printer")
+        local w, h = term.getSize()
+        for i = 1, #msg do
+            lastline = lastline..(msg:sub(i, i))
+            printLogFile()
+            sleep(0.01)
+        end
+        lastline = ""
+        writeToLog(msg)
+        
+    elseif proceedPrint then -- abnormal messages -> trips, events
+        writeToLog("----------------------------") -- draw top border
+        printLogFile()
+
+        local realtime = textutils.formatTime(messageData[4], true)
+        local cleared = ""
+        if messageData[3] == "false" then
+            cleared = "CLEARED"
+        end
+        local msg = "[" .. realtime .. "] " .. cleanKey.." "..cleared
+        speaker.playSound("custom:printer")
+        for i = 1, #msg do
+            lastline = lastline..(msg:sub(i, i))
+            printLogFile()
+            sleep(0.01)
+        end
+        lastline = ""
+        writeToLog(msg)
+
+        if cleared == "" then
+            local description = "[REASON:] "..messageData[3]
+            speaker.playSound("custom:printer")
+            for i = 1, #description do
+                lastline = lastline..(description:sub(i, i))
+                printLogFile()
+                sleep(0.01)
+            end
+            lastline = ""
+            writeToLog(description)
+        end
+
+        writeToLog("----------------------------")
+        printLogFile()
+    end        
+end
+
+function mainLoop() 
+    while true do
+        if _G.selected == "logs" then
+            printLogFile()
+            sleep(0.2)
+        else
+            sleep(0)
+        end
+    end
+end
+
+function processQueue()
+    while true do
+        os.pullEvent("queue_updated")
+
+        while #queue > 0 do
+            printLine()
+        end
+    end
+end
+
+while true do
+    parallel.waitForAny(mainLoop, updateValues, processQueue)
+end

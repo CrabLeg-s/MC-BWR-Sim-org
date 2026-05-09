@@ -53,7 +53,7 @@ mon1.setPaletteColor(colours.grey, 0x262626)
 alarms = {
     sjae = {
         condition = function()
-            return math.floor(sjae_outflow) <= 0
+            return sjae_outflow <= 0
         end,
         active = false,
         acknowledged = false,
