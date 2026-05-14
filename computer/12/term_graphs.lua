@@ -74,24 +74,6 @@ function timeBar()
     end
 end
 
-local raw_graphs = {{}, {}, {}, {}}
-
-local graphs = {{}, {}, {}, {}}
-
-for i = 1, 10 do
-    raw_graphs[1][i] = {0, 0}
-    raw_graphs[2][i] = {0, 0}
-    raw_graphs[3][i] = {0, 0}
-    raw_graphs[4][i] = {0, 0}
-end
-
-for i = 1, 10 do
-    graphs[1][i] = {0, 0}
-    graphs[2][i] = {0, 0}
-    graphs[3][i] = {0, 0}
-    graphs[4][i] = {0, 0}
-end
-
 function sideBar()
     local w, h = term.getSize()
     paintutils.drawFilledBox(w - 6, 4, w, h, colours.grey)
@@ -175,6 +157,24 @@ function sideBar()
     term.setBackgroundColor(colours.black)
 end
 
+local raw_graphs = {{}, {}, {}, {}}
+
+local graphs = {{}, {}, {}, {}}
+
+for i = 1, 10 do
+    raw_graphs[1][i] = 0
+    raw_graphs[2][i] = 0
+    raw_graphs[3][i] = 0
+    raw_graphs[4][i] = 0
+end
+
+for i = 1, 10 do
+    graphs[1][i] = 0
+    graphs[2][i] = 0
+    graphs[3][i] = 0
+    graphs[4][i] = 0
+end
+
 local function updateGraphs()
     latesttime = time
     for i = 1, #raw_graphs, 1 do
@@ -184,14 +184,130 @@ local function updateGraphs()
     end
 end
 
-local function addHistory(id, value, decimal)
-    local values = {value, decimal}
-    table.insert(raw_graphs[id], 1, values) -- insert at the start
+local function addHistory(id, value)
+    table.insert(raw_graphs[id], 1, value) -- insert at the start
     while #raw_graphs[id] > (20 * 21) do
       table.remove(raw_graphs[id]) -- remove the oldest value at the end
     end
     if pause == false then
         updateGraphs()
+    end
+end
+
+function printGraphs()
+    for j = 1, #graphs, 1 do
+
+        local bitMap = {
+            [0] = { [0] = 1,  [1] = 2  },
+            [1] = { [0] = 4,  [1] = 8  },
+            [2] = { [0] = 16, [1] = 32 },
+        }
+
+        local char_set = {
+            "\x80","\x81","\x82","\x83","\x84","\x85","\x86","\x87",
+            "\x88","\x89","\x8A","\x8B","\x8C","\x8D","\x8E","\x8F",
+            "\x90","\x91","\x92","\x93","\x94","\x95","\x96","\x97",
+            "\x98","\x99","\x9A","\x9B","\x9C","\x9D","\x9E","\x9F"
+        }
+
+        local function binaryTranslate(data)
+            local output = {}
+            for i = 1, #data, 1 do -- i = row, data[i] = column
+                grid_x = math.floor((data[i] - 1) / 2) + 1
+                grid_y = math.floor((i - 1) / 3) + 1
+
+                pixel_x = (math.floor(data[i]) - 1) % 2
+                pixel_y = (i - 1) % 3
+
+                local bit = bitMap[pixel_y][pixel_x]
+
+                local key = grid_x .. "," .. grid_y
+                if not output[key] then
+                    output[key] = { grid_x = grid_x, grid_y = grid_y, litBits = {} }
+                end
+                output[key].litBits[bit] = true
+            end 
+
+            local pixelarray = {}
+
+            for _, cell in pairs(output) do
+                local rawValue = 0
+                for bit, _ in pairs(cell.litBits) do
+                    rawValue = rawValue + bit
+                end
+
+                local charIndex, inverted
+
+                if rawValue >= 32 then
+                    local flipped = 0
+                    for _, b in ipairs({1, 2, 4, 8, 16, 32}) do
+                        if not cell.litBits[b] then
+                            flipped = flipped + b
+                        end
+                    end
+                    charIndex = flipped % 32
+                    inverted = true
+                else
+                    charIndex = rawValue
+                    inverted = false
+                end
+
+                pixelarray[#pixelarray + 1] = {
+                    cell.grid_x,   -- [1] character x
+                    cell.grid_y,   -- [2] character y
+                    charIndex, -- [3] binary counter value (0–31)
+                    inverted,  -- [4] colours inverted?
+                }
+            end
+
+            return pixelarray
+        end
+
+        local raw_history = graphs[j]
+        local history = {}
+        local max_entries = 60
+
+        for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
+            if #history >= max_entries then break end
+            adjusted_val = (((raw_history[a]) * 0.4 + (2*resolution)) - ((horizontal_offset+2)*resolution*0.4))/resolution * 2
+
+            if adjusted_val < 4 then adjusted_val = 4
+            elseif adjusted_val > 86 then adjusted_val = 86 end
+
+            table.insert(history, adjusted_val) -- inserts the values into "history"
+        end
+
+        local translated = binaryTranslate(history)
+
+        for i = 1, #translated do
+            
+            term.setBackgroundColor(colours.black)
+            term.setTextColor(graphTitles[j][3])
+            term.setCursorPos(translated[i][1], translated[i][2] + 4)
+            local function flipColours()
+                term.setBackgroundColor(term.getTextColor())
+                term.setTextColor(colours.black)
+            end
+            local function unflipColours()
+                term.setTextColor(term.getBackgroundColor())
+                term.setBackgroundColor(colours.black)
+            end
+    
+            if translated[i][4] then flipColours() end
+            term.write(char_set[translated[i][3] + 1])
+            if translated[i][4] then unflipColours() end
+
+            local posx, posy = term.getCursorPos()
+            local increment = time_multiplier
+            if posy == 6 or posy == 11 or posy == 16 then
+                term.setCursorPos(21, posy + 1)
+                term.setTextColor(colours.grey)
+               
+                adjustedtime = (latesttime - (vertical_offset/60) -(i*time_multiplier*0.02))%24
+
+                term.write(textutils.formatTime(adjustedtime, true)) 
+            end
+        end
     end
 end
 
@@ -212,21 +328,13 @@ function updateValues()
                 end
             end
             rpm = state.rpm or 0
-            local val = math.floor(rpm)
-            local decimal = math.floor((rpm - val) * 2)
-            addHistory(1, val, decimal)
+            addHistory(1, rpm)
             steam_flow = state.turbine_steam_inflow or 0
-            local val = math.floor(steam_flow)
-            local decimal = math.floor((steam_flow - val) * 2)
-            addHistory(3, val, decimal)
+            addHistory(3, steam_flow)
             bypass_flow = math.abs(state.bypass_flow)
-            local val = math.floor(bypass_flow)
-            local decimal = math.floor((bypass_flow - val) * 2)
-            addHistory(2, val, decimal)
+            addHistory(2, bypass_flow)
             steam_pressure = state.msl_pressure / 10
-            local val = math.floor(steam_pressure)
-            local decimal = math.floor((steam_pressure - val) * 2)
-            addHistory(4, val, decimal)
+            addHistory(4, steam_pressure)
             sleep(1)
         end
     end
@@ -245,124 +353,6 @@ function main()
             sleep(0.2)
         else
             sleep(0)
-        end
-    end
-end
-
-function printGraphs()
-    for j = 1, #graphs, 1 do
-
-        local raw_history = graphs[j]
-        local history = {}
-        local max_entries = 20
-
-        for a = 1 + vertical_offset, #raw_history - 10, (1 * time_multiplier) do
-            if #history >= max_entries then break end
-            full_value = (((raw_history[a][1] + raw_history[a][2] / 2) * 0.4 + (2*resolution)) - ((horizontal_offset+2)*resolution*0.4))/resolution
-
-            local val = math.floor(full_value) 
-            local decimal = math.floor(((full_value) - val) * 2)
-
-            if val < 2 then val = 2 decimal = 0
-            elseif val > 43 then val = 43 decimal = 1 end
-
-            values = {val, decimal}
-
-            table.insert(history, values) -- inserts the values into "history"
-        end
-
-        for i = 1, #history - 1 do
-            term.setCursorPos(history[i][1], i + 4)
-            term.setBackgroundColor(colours.black)
-            term.setTextColor(graphTitles[j][3])
-            local function flipColours()
-                term.setBackgroundColor(term.getTextColor())
-                term.setTextColor(colours.black)
-            end
-            local function unflipColours()
-                term.setTextColor(term.getBackgroundColor())
-                term.setBackgroundColor(colours.black)
-            end
-    
-            -- FIRST LINE
-            if i == 1 then
-                term.write("\x1F")
-
-            -- History i + 1 is +1 or -1
-            elseif (history[i + 1][1] == history[i][1]) or (history[i + 1][1] == history[i][1] + 1 and history[i + 1][2] == 0 and history[i][2] == 1) or (history[i + 1][1] == history[i][1] - 1 and history[i + 1][2] == 1 and history[i][2] == 0) then
-                if history[i][2] == 1 then  -- right side
-                    flipColours()
-                    term.write("\x95")
-                    unflipColours()
-                else                        -- left side
-                    term.write("\x95")
-                end
-    
-            -- History i + 1 is -1, decimal is equal
-            elseif (history[i + 1][1] == history[i][1] + 1 and history[i + 1][2] == history[i][2]) then
-                if history[i][2] == 0 then -- both left
-                    flipColours()
-                    term.write("\x96")
-                    unflipColours()
-                else -- both right
-                    term.write("\x82")
-                    term.write("\x94")
-                end
-    
-            -- History i + 1 is +1, decimal is equal
-            elseif (history[i + 1][1] == history[i][1] - 1 and history[i + 1][2] == history[i][2]) then
-                if history[i][2] == 0 then -- both left
-                    local x,y = term.getCursorPos()
-                    term.setCursorPos(x - 1, y + 1)
-                    flipColours()
-                    term.write("\x97")
-                    unflipColours()
-                    term.write("\x81")
-                else -- both right
-                    term.write("\x96")
-                end
-    
-            -- History i + 1 is +2 or more
-            elseif (history[i + 1][1] >= history[i][1] + 1) then
-                if history[i][2] == 0 then
-                    term.write("\x89")
-                else
-                    term.write("\x83")
-                end
-                local historyDiff = (history[i + 1][1]) - (history[i][1] + 2)
-                for i = 0, historyDiff do
-                    term.write("\x8C")
-                end
-                term.write("\x90")
-            
-            -- History i + 1 is -2 or more
-            elseif (history[i + 1][1] <= history[i][1] - 1) then
-                local historyDiff = (history[i][1] - history[i + 1][1] - 2)
-                local x,y = term.getCursorPos()
-                term.setCursorPos(x - historyDiff - 2, y + 1)
-                flipColours()
-                term.write("\x9F")
-                unflipColours()
-                for i = 0, historyDiff do
-                    term.write("\x8C")
-                end
-                if history[i][2] == 0 then
-                    term.write("\x81")
-                else
-                    term.write("\x86")
-                end
-            end
-
-            local posx, posy = term.getCursorPos()
-            local increment = time_multiplier
-            if posy == 6 or posy == 11 or posy == 16 then
-                term.setCursorPos(21, posy + 1)
-                term.setTextColor(colours.grey)
-               
-                adjustedtime = (latesttime - (vertical_offset/60) -(i*time_multiplier*0.02))%24
-
-                term.write(textutils.formatTime(adjustedtime, true)) 
-            end
         end
     end
 end
