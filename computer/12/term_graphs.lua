@@ -212,21 +212,35 @@ function printGraphs()
 
         local function binaryTranslate(data)
             local output = {}
-            for i = 1, #data, 1 do -- i = row, data[i] = column
-                grid_x = math.floor((data[i] - 1) / 2) + 1
-                grid_y = math.floor((i - 1) / 3) + 1
 
-                pixel_x = (math.floor(data[i]) - 1) % 2
-                pixel_y = (i - 1) % 3
+            for i = 1, #data do
+                local startValue = data[i - 1] or data[i]
+                local endValue = data[i]
 
-                local bit = bitMap[pixel_y][pixel_x]
+                local step = startValue < endValue and 1 or -1
 
-                local key = grid_x .. "," .. grid_y
-                if not output[key] then
-                    output[key] = { grid_x = grid_x, grid_y = grid_y, litBits = {} }
+                for value = startValue, endValue, step do
+                    grid_x = math.floor((value - 1) / 2) + 1
+                    grid_y = math.floor((i - 1) / 3) + 1
+
+                    pixel_x = (math.floor(value) - 1) % 2
+                    pixel_y = (i - 1) % 3
+
+                    local bit = bitMap[pixel_y][pixel_x]
+
+                    local key = grid_x .. "," .. grid_y
+
+                    if not output[key] then
+                        output[key] = {
+                            grid_x = grid_x,
+                            grid_y = grid_y,
+                            litBits = {}
+                        }
+                    end
+
+                    output[key].litBits[bit] = true
                 end
-                output[key].litBits[bit] = true
-            end 
+            end
 
             local pixelarray = {}
 

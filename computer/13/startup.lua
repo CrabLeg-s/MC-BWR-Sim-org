@@ -1,5 +1,9 @@
 -- CONDENSER MONITOR --
 
+
+-- for future OS implementation
+_G.selected = "graphs"
+
 -- Peripheral setup
 mon1 = peripheral.wrap("top")
 mon2 = peripheral.wrap("right")
