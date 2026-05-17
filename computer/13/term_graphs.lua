@@ -18,8 +18,8 @@ horizontal_offset = 0
 
 local graphTitles = {
     {17, 1, colours.red, "CND P [100kPa]"},
-    {17, 2, colours.green, "SJAE [kg/s]"},
-    {34, 1, colours.blue, "COND [kg/s]"},
+    {17, 2, colours.green, "N/A"},
+    {34, 1, colours.blue, "N/A"},
     {34, 2, colours.cyan, "MAIN PRS [10kPa]"},
 }
 
@@ -345,10 +345,6 @@ function updateValues()
             end
             condenser_pressure = state.condenser_pressure /10 or 0
             addHistory(1, condenser_pressure)
-            sjae_flow = state.sjae_mass_flow or 0
-            addHistory(3, sjae_flow)
-            steam_cond_rate = state.steam_condensation_rate or 0
-            addHistory(2, steam_cond_rate)
             steam_pressure = state.msl_pressure / 10 or 0
             addHistory(4, steam_pressure)
             sleep(1)

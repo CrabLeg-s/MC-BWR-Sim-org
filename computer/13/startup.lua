@@ -327,21 +327,25 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
 
     -- annunciators:
 
-    annunciator(10, 3,  "LOW VACUUM", alarms.low_vacuum.output, 1)
-    annunciator(31, 3,  "NO VACUUM", alarms.no_vacuum.output, 1)
-    annunciator(52, 3,  "VACUUM BREAKER", alarms.vacuum_breaker.output, 1)
+    annunciator(10, 2,  "LOW VACUUM", alarms.low_vacuum.output, 1)
+    annunciator(31, 2,  "NO VACUUM", alarms.no_vacuum.output, 1)
+    annunciator(52, 2,  "VACUUM BREAKER", alarms.vacuum_breaker.output, 1)
 
-    annunciator(10, 5,  "CP 1 TRIP", alarms.cp1_trip.output, 1)
-    annunciator(31, 5,  "CP 2 TRIP", alarms.cp2_trip.output, 1)
-    annunciator(52, 5,  "", false, 3)
+    annunciator(10, 4,  "CP 1 TRIP", alarms.cp1_trip.output, 1)
+    annunciator(31, 4,  "CP 2 TRIP", alarms.cp2_trip.output, 1)
+    annunciator(52, 4,  "", false, 3)
 
-    annunciator(10, 7,  "HOTWELL LEVEL LOW", false, 1)
-    annunciator(31, 7,  "NO SJAE", alarms.sjae.output, 1)
-    annunciator(52, 7,  "", false, 3)
+    annunciator(10, 6,  "HOTWELL LEVEL LOW", false, 1)
+    annunciator(31, 6,  "NO SJAE", alarms.sjae.output, 1)
+    annunciator(52, 6,  "", false, 3)
 
-    annunciator(10, 9,  "HOTWELL LEVEL HIGH", false, 1)
-    annunciator(31, 9,  "CAR IN USE", alarms.car_use.output, 2)
-    annunciator(52, 9,  "", false, 3)
+    annunciator(10, 8,  "HOTWELL LEVEL HIGH", false, 1)
+    annunciator(31, 8,  "CAR IN USE", alarms.car_use.output, 2)
+    annunciator(52, 8,  "", false, 1)
+
+    annunciator(10, 10,  "", false, 1)
+    annunciator(31, 10,  "", false, 1)
+    annunciator(52, 10,  "", false, 1)
 end
 
 

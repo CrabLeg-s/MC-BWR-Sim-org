@@ -1,8 +1,8 @@
 -- MAIN SIMULATION LOOP
 
 trbdata = 0
-cnddata = 1
-
+cnddata = 0
+fwpdata = 1
 
 os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
@@ -179,6 +179,13 @@ function cndSimLoop()
     end
 end
 
+function fwpSimLoop()
+    while true do
+        shell.run("feedwater.lua", tostring(dT), fwpdata)
+        sleep(1)
+    end
+end
+
 while true do
-    parallel.waitForAny(mainLoop,  cndSimLoop, trbSimLoop)
+    parallel.waitForAny(mainLoop,  cndSimLoop, trbSimLoop, fwpSimLoop)
 end
