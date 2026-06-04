@@ -29,6 +29,7 @@ mon3.clear()
 pc_term = term.redirect(mon1)
 
 os.loadAPI("comm_manager.lua")
+os.loadAPI("displays_lib.lua")
 os.loadAPI("sound_manager.lua")
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
@@ -42,21 +43,108 @@ mon1.setPaletteColor(colours.orange, 0x2E2927)
 mon1.setPaletteColor(colours.lightBlue, 0x78452A)
 mon1.setPaletteColor(colours.grey, 0x262626)
 
-fwp_trip = false
+fwp_1_trip = true
+fwp_2_trip = true
+condenser_pressure = 0
+hp_supply_pressure = 0
+lp_supply_pressure = 0
+
+fwp_1_rpm = 0
+fwp_2_rpm = 0
+fwp_1_flow = 0
+fwp_2_flow = 0
 
 alarms = {
     fwp_trip = {
         condition = function()
-            return fwp_trip == true
+            return fwp_1_trip == true or fwp_2_trip == true
         end,
         active = false,
         acknowledged = false,
         output = false,
 
-        sound = "custom:smallalarm1",
-        pitch = 1.3,
+        sound = "custom:smallalarm15",
+        pitch = 1.22,
         speaker = speaker1,
-        delay = 0.3
+        delay = 1
+    },
+    fwp_1_trip = {
+        condition = function()
+            return fwp_1_trip == true
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 1.22,
+        speaker = speaker1,
+        delay = 1
+    },
+    fwp_2_trip = {
+        condition = function()
+            return fwp_2_trip == true
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 1.22,
+        speaker = speaker1,
+        delay = 1
+    },
+    high_backpressure = {
+        condition = function()
+            return condenser_pressure > 8000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm14",
+        pitch = 1.26,
+        speaker = speaker1,
+        delay = 1.6
+    },
+    supply_pressure = {
+        condition = function()
+            return hp_supply_pressure < 1000 or lp_supply_pressure < 1000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm13",
+        pitch = 1,
+        speaker = speaker1,
+        delay = 0.8
+    },
+    low_hp_pressure = {
+        condition = function()
+            return hp_supply_pressure < 1000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 1.22,
+        speaker = speaker1,
+        delay = 1
+    },
+    low_lp_pressure = {
+        condition = function()
+            return lp_supply_pressure < 1000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "",
+        pitch = 1,
+        speaker = speaker1,
+        delay = 0.8
     },
 }
 
@@ -267,19 +355,19 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     end
 
     -- annunciators:
-    annunciator(10, 2,  "FWP 1 TRIP", false, 1)
-    annunciator(31, 2,  "FWP 2 TRIP", false, 1)
-    annunciator(52, 2,  "FWP CAVITATING", false, 1)
+    annunciator(10, 2,  "FWP 1 TRIP", alarms.fwp_1_trip.output, 1)
+    annunciator(31, 2,  "FWP 2 TRIP", alarms.fwp_2_trip.output, 1)
+    annunciator(52, 2,  "LP SUPPLY P LO", alarms.low_lp_pressure.output, 2)
     annunciator(73, 2,  "LOW FWP SUCTION", false, 1)
 
     annunciator(10, 4,  "B1", false, 1)
     annunciator(31, 4,  "B2", false, 1)
-    annunciator(52, 4,  "CBP CAVITATING", false, 1)
+    annunciator(52, 4,  "HP SUPPLY P LO", alarms.low_hp_pressure.output, 2)
     annunciator(73, 4,  "LOW CBP SUCTION", false, 1)
 
-    annunciator(10, 6,  "B1", false, 1)
-    annunciator(31, 6,  "B2", false, 1)
-    annunciator(52, 6,  "CP CAVITATING", false, 1)
+    annunciator(10, 6,  "C1", false, 1)
+    annunciator(31, 6,  "C2", false, 1)
+    annunciator(52, 6,  "HIGH BACKPRESSURE", alarms.high_backpressure.output, 1)
     annunciator(73, 6,  "LOW CP SUCTION", false, 1)
 
     annunciator(10, 8,  "D1", false, 1)
@@ -377,84 +465,6 @@ function alarmSoundHandler()
     end
 end
 
-function Box(x, y, w, h, colour, bgcolour)
-    if bgcolour then
-        paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)
-    end
-
-    bgcolour = bgcolour or colours.black
-
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-
-    --sides
-    for i = 0, h - 3 do
-        term.setCursorPos(x, y + i)
-        term.write("\x95")
-    end
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colour)
-    for i = 0, h - 3 do
-        term.setCursorPos(x + w - 1, y + i)
-        term.write("\x95")
-    end
-
-    --top/bottom
-    term.setCursorPos(x, y-1)
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-    term.write("\x9F")
-    for i = 1, w - 2 do
-        term.write("\x8F")
-    end
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colour)
-    term.write("\x90")
-    term.setCursorPos(x, y+h-2)
-    term.write("\x82")
-    for i = 1, w - 2 do
-        term.write("\x83")
-    end
-    term.write("\x81")
-    term.setBackgroundColor(bgcolour)
-end
-
-function thickBox(x, y, w, h, colour, bgcolour)
-    if bgcolour then
-        paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)
-    end
-
-    bgcolour = bgcolour or colours.black
-
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-
-    --sides
-    for i = 0, h - 3 do
-        term.setCursorPos(x, y + i)
-        term.write(" ")
-    end
-    for i = 0, h - 3 do
-        term.setCursorPos(x + w - 1, y + i)
-        term.write(" ")
-    end
-
-    --top/bottom
-    term.setCursorPos(x, y-1)
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-    for i = 1, w do
-        term.write("\x83")
-    end
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colour)
-    term.setCursorPos(x, y+h-2)
-    for i = 1, w do
-        term.write("\x8F")
-    end
-    term.setBackgroundColor(bgcolour)
-end
-
 function horizontalGauge(x, y, value, target, half_width, scale)
     local step = scale / 4  -- sub-character granularity (4 sub-steps per char)
     local range = half_width * scale  -- total value range shown on one side
@@ -511,7 +521,41 @@ end
 function printDisplays()
     term.redirect(mon1)
 
-    
+    --RPM
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(45, 3)
+    term.write("   RPM FWP 1  ")
+    term.setBackgroundColor(colours.black)
+    local gen_load = generator_power or 0
+    sevenSeg(math.floor(fwp_1_rpm), 4, 46, 4)
+    displays_lib.thickBox(44, 3, 16, 6, colours.orange)
+
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(45, 9)
+    term.write("   RPM FWP 2  ")
+    term.setBackgroundColor(colours.black)
+    sevenSeg(math.floor(fwp_2_rpm), 4, 46, 10)
+    displays_lib.thickBox(44, 9, 16, 6, colours.orange)
+
+    --FLOW
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(62, 3)
+    term.write("    FLOW FWP 1   ")
+    term.setBackgroundColor(colours.black)
+    local gen_load = generator_power or 0
+    sevenSeg(math.floor(fwp_1_flow), 5, 63, 4)
+    displays_lib.thickBox(61, 3, 19, 6, colours.orange)
+
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.setCursorPos(62, 9)
+    term.write("    FLOW FWP 2   ")
+    term.setBackgroundColor(colours.black)
+    sevenSeg(math.floor(fwp_2_flow), 5, 63, 10)
+    displays_lib.thickBox(61, 9, 19, 6, colours.orange)
 end
 
 
@@ -594,13 +638,11 @@ function readUpdates()
                     state[key] = tonumber(value) or value
                 end
             end
+            fwp_1_rpm = state.fwp_1_rpm
+            fwp_1_flow = state.fwp_1_flow
             condenser_pressure = state.condenser_pressure
-            steam_inflow = state.crossover_pipe_outflow -- CHANGE THIS
-            sjae_outflow = state.sjae_mass_flow
-            car_outflow = state.car_mass_flow
-            cp_1 = state.input_cp_1
-            cp_2 = state.input_cp_2
-            vacuum_breaker = state.input_vacuum_breaker
+            hp_supply_pressure = state.msl_pressure
+            lp_supply_pressure = state.crossover_pipe_pressure
         end
     end
 end

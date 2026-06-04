@@ -12,17 +12,30 @@ casing_temp = 100
 condenser_pressure = 4000
 msl_pressure = 7100
 crossover_pipe_pressure = 2100
-hp_trb_steam_inflow = 10
+hp_trb_steam_inflow = 5
 lp_trb_steam_inflow = 10
+angular_velocity = 400
+rpm = 5500
+pump_power = 0
+fwp_outlet_pressure = 7100
+
 isentropic_efficiency = 0.92
 steam_R = 461.5 -- J/(kg*K)
+
+
+sparger_outflow = 0
+sparger_mass_outflow = 0
+pump_mass_flow = 0
+
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
 
 local function sendValues()
     local fields = {
-        { "feedwater_flow", 1 },
+        { "fwp_1_flow", pump_mass_flow },
+        { "fwp_1_rpm", rpm },
+
     }
 
     local parts = {}
@@ -60,7 +73,12 @@ function simLoop()
     while true do
         --autoControlLoop()
 
+        hp_trb_steam_inflow = comm_manager.getInput("fwp/hp_trb_steam_inflow.txt", 1)
+        lp_trb_steam_inflow = comm_manager.getInput("fwp/lp_trb_steam_inflow.txt", 1)
 
+        -----------------------
+        -- TURBINE SIM START --
+        -----------------------
         hp_trb_inlet_pressure = msl_pressure -- inlet pressure, kpa
         hp_trb_outlet_pressure = condenser_pressure / 1000
         
@@ -125,9 +143,7 @@ function simLoop()
         hp_deltah = hp_trb_inlet_enthalpy-hp_trb_outlet_enthalpy
         hp_power = hp_deltah * hp_trb_steam_inflow - (Q1/1000)
 
-
-
-
+        -- LP TURBINE SIM
 
         lp_trb_inlet_pressure = crossover_pipe_pressure -- inlet pressure, kpa
         lp_trb_outlet_pressure = condenser_pressure / 1000
@@ -193,6 +209,76 @@ function simLoop()
         lp_deltah = lp_trb_inlet_enthalpy-lp_trb_outlet_enthalpy
         lp_power = lp_deltah * lp_trb_steam_inflow - (Q2/1000)
 
+        trb_power = lp_power + hp_power - (pump_power)
+
+        inertia = 50 -- kg*m²
+        trb_torque = (trb_power*1000)/(math.max(50, angular_velocity))
+        
+        friction_torque = angular_velocity^2 * 0.002 + 300
+
+        alpha = (trb_torque-friction_torque)/inertia
+        
+        angular_velocity = math.max(0, (angular_velocity + alpha * dT))
+        if angular_velocity == nil then angular_velocity = 0 end
+            
+        rpm = angular_velocity * 60 / (2 * math.pi)
+        ---------------------
+        -- TURBINE SIM END --
+        ---------------------
+
+        --------------------
+        -- PUMP SIM START --
+        --------------------
+        local n = rpm/5500
+        local A = math.pi*0.3^2 -- pipe area
+        local suction_P = 4200*1000 --Pa
+        local discharge_T = 200 -- °C
+        local discharge_P = fwp_outlet_pressure*1000 --Pa
+        local rho = steam_properties.getWaterProperties(discharge_T, "density")
+        local height = 4 --m
+        local g = 9.81 --m/s/s
+        local K = 18 
+        local K_dimensional = K / (2 * g * A^2)
+
+        local H_static = height + (discharge_P - suction_P) / (rho * g)
+
+        local pump_flow = math.sqrt(math.max(0.0001, (500 * n^2 - H_static)) / (K_dimensional + 140)) -- m³/s
+        if pump_flow*rho < 1 then pump_flow = 0 end
+        local H_pump = (500*n^2)-(100*pump_flow^2)
+
+        local H_sys = K_dimensional*pump_flow^2 + H_static
+        pump_mass_flow = pump_flow * rho -- kg/s
+        pump_hydr_power = rho * g * pump_flow * H_pump 
+
+        local efficiency_max = 0.85
+        local flow_BEP = 650
+        local k = 0.8
+        local efficiency = math.max(0.1, efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2))
+
+        local rated_rpm = 3000
+        local rpm_coeff = 1000*(rpm/rated_rpm)
+        local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
+
+        pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
+        ------------------
+        -- PUMP SIM END --
+        ------------------
+
+        --------------------------
+        -- FWP PIPING SIM START --
+        --------------------------
+        local discharge_coeff = 0.7
+        local area = 0.1 -- combined sparger outlet area
+        local sparger_outflow = discharge_coeff * area * math.sqrt((2*(math.max(0,(fwp_outlet_pressure - msl_pressure)*1000)))/rho) -- rho from fwp sim /!\
+
+        local alpha = 0.07
+        sparger_mass_outflow = sparger_mass_outflow + alpha * (sparger_outflow * rho - sparger_mass_outflow)
+
+        local compliance = 1
+        fwp_outlet_pressure = fwp_outlet_pressure + compliance * (pump_mass_flow - sparger_mass_outflow) * dT
+        ------------------------
+        -- FWP PIPING SIM END --
+        ------------------------
 
         if data == 1 then
             print("Power from HP: "..hp_power)
@@ -200,13 +286,26 @@ function simLoop()
             print("Power from LP: "..lp_power)
             print("casing heating from LP: "..Q2)
             print("casing temp: "..casing_temp)
+            --print()
+            --print("deltaH LP: "..lp_deltah)
+            --print("deltaH HP: "..hp_deltah)
             print()
-            print("deltaH LP: "..lp_deltah)
-            print("deltaH HP: "..hp_deltah)
             print()
-            print("crossover: "..crossover_pipe_pressure)
-            print("condenser: "..condenser_pressure/1000)
-            print("MSL: "..msl_pressure)
+            print("RPM "..rpm.." "..angular_velocity)
+            print("Static head: "..H_static)
+            print("Flow: "..pump_mass_flow)
+            print("Flow: "..pump_flow)
+            print("Hydraulic Power: "..pump_hydr_power / 1000)
+            print("Shaft Power: "..pump_power)
+            print("RPM Coeff: "..base_power)
+            print((pump_hydr_power/1000)/(hp_power + lp_power))
+            print("Friction: "..friction_torque)
+            print("Turbine trq: "..trb_torque)
+            print("Power in: "..hp_power + lp_power)
+            print()
+            print("FWP Outlet P: "..fwp_outlet_pressure)
+            print("RPV Pressure: "..msl_pressure)
+            print("Sparger flow: "..sparger_mass_outflow)
         end
 
         sendValues()

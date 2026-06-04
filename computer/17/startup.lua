@@ -1,17 +1,21 @@
 os.loadAPI("comm_manager.lua")
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(1)
+modem.open(2)
 
 local NUM_WORKERS = 5
 
 local queue = {}
+
+local rpm = 0
 
 local source_map = {
     device_turbine = "0 -60 -17",
     condenser = "7.5 -59 -7",
     turbine   = "5 -59 -9.5",
     ambient = "0 -50 0",
-    powergrid = "7 -59 13"
+    powergrid = "7 -59 13",
+    feedwater = "-8.5 -59 -6.5"
 }
 
 local cr_lights = {
@@ -68,6 +72,8 @@ local function listener()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
+        local state = {}
+
         if channel == 1 then
             -- Validate message format
             if type(message) == "table" and message[1] and message[2] then
@@ -75,6 +81,14 @@ local function listener()
             else
                 print("Invalid message received")
             end
+        elseif channel == 2 then
+            for pair in string.gmatch(message, "[^;]+") do
+                local key, value = string.match(pair, "([^:]+):([^:]+)")
+                if key and value then
+                    state[key] = tonumber(value) or value
+                end
+            end
+            rpm = state.rpm or 0
         end
     end
 end
@@ -108,7 +122,6 @@ end
 function turbineAudio()
     local pitch
     while true do
-        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
         if rpm > 10 then
             pitch = rpm / 3000 + 0.5
             customPlaySound("device_turbine", "custom:turbines_ambient", pitch, 4)

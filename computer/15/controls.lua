@@ -163,15 +163,15 @@ function FWP_BYPASS(xpos, ypos)
     pump_switch(xpos + 6, ypos + 1, "BPS2", fwp_bypass_2)
 end
 
-function FWP_VALVES(xpos, ypos)
+function FWP_SUPPLY(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
-    term.write("FWPT1 VLV. FWPT2 VLV.")
+    term.write("FWPT STEAM SUPPLY VLV")
 
-    pump_switch(xpos + 1, ypos + 1, "LPSV", lpsv_1)
-    pump_switch(xpos + 6, ypos + 1, "HPSV", hpsv_1)
-    pump_switch(xpos + 12, ypos + 1, "LPSV", lpsv_2)
-    pump_switch(xpos + 17, ypos + 1, "HPSV", hpsv_2)
+    pump_switch(xpos + 1, ypos + 1, "LP-1", lpsv_1)
+    pump_switch(xpos + 6, ypos + 1, "HP-1", hpsv_1)
+    pump_switch(xpos + 12, ypos + 1, "LP-2", lpsv_2)
+    pump_switch(xpos + 17, ypos + 1, "HP-2", hpsv_2)
 end
 
 function calculateValues()
@@ -210,7 +210,7 @@ end
 function draw()
     CBP(2, 3)
     FWP_BYPASS(2, 7)
-    FWP_VALVES(13, 7)
+    FWP_SUPPLY(14, 7)
 end
 
 function interact() -- Button interactions

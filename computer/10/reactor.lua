@@ -5,22 +5,14 @@ os.loadAPI("steam_properties.lua")
 
 --constants
 dT = tonumber(arguments[1])
+data = tonumber(arguments[2])
 
---read variables
-rct_feed_flow = comm_manager.getOutput("rct/water_inflow.txt", 1)
-rct_water_mass = comm_manager.getOutput("rct/water_mass.txt", 1)
+beta = {0.000215, 0.001424, 0.001274, 0.002568, 0.000748, 0.000273}
+lambda = {0.0124, 0.0305, 0.111, 0.301, 1.14, 3.01}
+beta_total = 0.006502
 
-rct_steam_flow = rct_feed_flow - 1
+C = {1, 1, 1, 1, 1, 1}
+l = 0.00002
+n = 1000
+k = 0.1
 
---volume 339m³
-rct_water_mass = rct_water_mass - (rct_steam_flow - rct_feed_flow) *dT
-
---save new variables
-comm_manager.sendOutput("rct/steam_outflow.txt", 1, rct_steam_flow)
-comm_manager.sendOutput("rct/water_mass.txt", 1, rct_water_mass)
-
---write turbine input
-comm_manager.sendOutput("trb/steam_inflow.txt", 1, rct_steam_flow)
-
-print("Feedwater flow: "..rct_feed_flow)
-print("Water mass: "..rct_water_mass)

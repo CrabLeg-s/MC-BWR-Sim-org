@@ -739,7 +739,6 @@ function readUpdates()
             end
             rpm = state.rpm or 0
             generator_power = state.generator_power or 0
-            -- sync_override = state.input_sync_override
             trip = state.input_turbine_trip
         end
     end

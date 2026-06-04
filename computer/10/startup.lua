@@ -3,6 +3,7 @@
 trbdata = 0
 cnddata = 0
 fwpdata = 1
+rctdata = 0
 
 os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
@@ -186,6 +187,13 @@ function fwpSimLoop()
     end
 end
 
+function rctSimLoop()
+    while true do
+        shell.run("reactor.lua", tostring(dT), rctdata)
+        sleep(1)
+    end
+end
+
 while true do
-    parallel.waitForAny(mainLoop,  cndSimLoop, trbSimLoop, fwpSimLoop)
+    parallel.waitForAny(mainLoop,  cndSimLoop, trbSimLoop, fwpSimLoop, rctSimLoop)
 end
