@@ -154,13 +154,13 @@ function CBP(xpos, ypos)
     pump_switch(xpos + 6, ypos + 1, "CBP2", cbp_pump_2)
 end
 
-function FWP_BYPASS(xpos, ypos)
+function FWP(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
-    term.write("FWP BYPASS")
+    term.write("FEED PUMPS")
 
-    pump_switch(xpos + 1, ypos + 1, "BPS1", fwp_bypass_1)
-    pump_switch(xpos + 6, ypos + 1, "BPS2", fwp_bypass_2)
+    pump_switch(xpos + 1, ypos + 1, "FWP1", fwp_bypass_1)
+    pump_switch(xpos + 6, ypos + 1, "FWP2", fwp_bypass_2)
 end
 
 function FWP_SUPPLY(xpos, ypos)
@@ -209,7 +209,7 @@ end
 
 function draw()
     CBP(2, 3)
-    FWP_BYPASS(2, 7)
+    FWP(2, 7)
     FWP_SUPPLY(14, 7)
 end
 

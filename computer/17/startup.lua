@@ -11,6 +11,7 @@ local rpm = 0
 
 local source_map = {
     device_turbine = "0 -60 -17",
+    device_cbp_1 = "-17 -58 -2",
     condenser = "7.5 -59 -7",
     turbine   = "5 -59 -9.5",
     ambient = "0 -50 0",
@@ -61,11 +62,11 @@ local function customPlaySound(source, sound, pitch, volume)
 
 
     
-    if sound == "custom:lightoff" then
-        lights_toggle("minecraft:stone")
-    elseif sound == "custom:lighton" then
-        lights_toggle("minecraft:sea_lantern")
-    end
+    --if sound == "custom:lightoff" then
+    --    lights_toggle("minecraft:stone")
+    --elseif sound == "custom:lighton" then
+    --    lights_toggle("minecraft:sea_lantern")
+    --end
 end
 
 local function listener()
@@ -89,6 +90,9 @@ local function listener()
                 end
             end
             rpm = state.rpm or 0
+            cbp_1_rpm = state.cbp_1_rpm or 0
+            cbp_pump_1 = state.input_cbp_pump_1 or "true"
+            cbp_pump_2 = state.input_cbp_pump_2
         end
     end
 end
@@ -125,19 +129,43 @@ function turbineAudio()
         if rpm > 10 then
             pitch = rpm / 3000 + 0.5
             customPlaySound("device_turbine", "custom:turbines_ambient", pitch, 4)
-            print(pitch)
-            print("rpm: "..rpm)
+            --print(pitch)
+            --print("rpm: "..rpm)
         end
         sleep(0.5)
     end
 end 
+
+cbp_pump_1_previous = "false"
+function cbpAudio()
+    local pitch
+    while true do
+        if cbp_1_rpm ~= nil then
+            main_pitch = cbp_1_rpm / 3000 + 0.5
+            hum_volume = (1 - (cbp_1_rpm / 3000)) * 3
+            main_volume = (cbp_1_rpm / 3000) * 10
+            if cbp_pump_1 == "true" then
+                customPlaySound("device_cbp_1", "custom:electrical_hum", 1, hum_volume)
+            end
+            if cbp_1_rpm > 0 then
+                customPlaySound("device_cbp_1", "custom:motor_ambient", main_pitch, main_volume)
+            end
+
+            if cbp_pump_1 ~= cbp_pump_1_previous then
+                cbp_pump_1_previous = cbp_pump_1
+                customPlaySound("device_cbp_1", "custom:lightoff", 1, 0.5)
+            end
+        end
+        sleep(0.1)
+    end
+end
 
 function alarmSounds()
     parallel.waitForAll(table.unpack(threads))
 end
 
 function hardwareSounds()
-    parallel.waitForAny(turbineAudio)
+    parallel.waitForAny(turbineAudio, cbpAudio)
 end
 
 parallel.waitForAny(hardwareSounds, alarmSounds)
