@@ -143,9 +143,17 @@ function cbpAudio()
         if cbp_1_rpm ~= nil then
             main_pitch = cbp_1_rpm / 3000 + 0.5
             hum_volume = (1 - (cbp_1_rpm / 3000)) * 3
-            main_volume = (cbp_1_rpm / 3000) * 10
+            main_volume = (cbp_1_rpm / 3000) * 2
+
+            local sync_rpm = 3000
+            local slip = (sync_rpm - cbp_1_rpm) / sync_rpm
+
+            rotor_growl_volume = slip * 3
+            rotor_growl_pitch = 0.8 + (1 - slip) * 0.2
+
             if cbp_pump_1 == "true" then
                 customPlaySound("device_cbp_1", "custom:electrical_hum", 1, hum_volume)
+                customPlaySound("device_cbp_1", "custom:motor_growl", rotor_growl_pitch, rotor_growl_volume)
             end
             if cbp_1_rpm > 0 then
                 customPlaySound("device_cbp_1", "custom:motor_ambient", main_pitch, main_volume)
@@ -156,7 +164,7 @@ function cbpAudio()
                 customPlaySound("device_cbp_1", "custom:lightoff", 1, 0.5)
             end
         end
-        sleep(0.1)
+        sleep(0.125)
     end
 end
 

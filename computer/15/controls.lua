@@ -145,6 +145,15 @@ function setpointInteract(xpos, ypos, clickx, clicky, value, digits)
     return math.max(0, math.min(maxValue, newvalue))
 end
 
+function CP(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos+1, ypos)
+    term.write("COND PUMPS")
+
+    pump_switch(xpos + 1, ypos + 1, "CP-1", cp_pump_1)
+    pump_switch(xpos + 6, ypos + 1, "CP-2", cp_pump_2)
+end
+
 function CBP(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
@@ -159,8 +168,8 @@ function FWP(xpos, ypos)
     term.setCursorPos(xpos+1, ypos)
     term.write("FEED PUMPS")
 
-    pump_switch(xpos + 1, ypos + 1, "FWP1", fwp_bypass_1)
-    pump_switch(xpos + 6, ypos + 1, "FWP2", fwp_bypass_2)
+    pump_switch(xpos + 1, ypos + 1, "FWP1", fwp_pump_1)
+    pump_switch(xpos + 6, ypos + 1, "FWP2", fwp_pump_2)
 end
 
 function FWP_SUPPLY(xpos, ypos)
@@ -208,7 +217,8 @@ function main()
 end
 
 function draw()
-    CBP(2, 3)
+    CP(2, 3)
+    CBP(14, 3)
     FWP(2, 7)
     FWP_SUPPLY(14, 7)
 end
@@ -232,23 +242,33 @@ function interact() -- Button interactions
 
 
             if checkTouched(3, 5, 4, 6, x, y) then
-                cbp_pump_1 = false
+                cp_pump_1 = false
             elseif checkTouched(5, 5, 7, 6, x, y) then
-                cbp_pump_1 = true
+                cp_pump_1 = true
             elseif checkTouched(8, 5, 9, 6, x, y) then
-                cbp_pump_2 = false
+                cp_pump_2 = false
             elseif checkTouched(10, 5, 12, 6, x, y) then
+                cp_pump_2 = true
+            end
+
+            if checkTouched(15, 5, 16, 6, x, y) then
+                cbp_pump_1 = false
+            elseif checkTouched(17, 5, 19, 6, x, y) then
+                cbp_pump_1 = true
+            elseif checkTouched(20, 5, 21, 6, x, y) then
+                cbp_pump_2 = false
+            elseif checkTouched(22, 5, 24, 6, x, y) then
                 cbp_pump_2 = true
             end
 
             if checkTouched(3, 9, 4, 10, x, y) then
-                fwp_bypass_1 = false
+                fwp_pump_1 = false
             elseif checkTouched(5, 9, 7, 10, x, y) then
-                fwp_bypass_1 = true
+                fwp_pump_1 = true
             elseif checkTouched(8, 9, 9, 10, x, y) then
-                fwp_bypass_2 = false
+                fwp_pump_2 = false
             elseif checkTouched(10, 9, 12, 10, x, y) then
-                fwp_bypass_2 = true
+                fwp_pump_2 = true
             end
         end
     end
@@ -265,6 +285,8 @@ local function sendValues()
     local fields = {
         { "input_cbp_pump_1", cbp_pump_1 },
         { "input_cbp_pump_2", cbp_pump_2 },
+        { "input_fwp_pump_1", fwp_pump_1 },
+        { "input_fwp_pump_2", fwp_pump_2 },
 
     }
 

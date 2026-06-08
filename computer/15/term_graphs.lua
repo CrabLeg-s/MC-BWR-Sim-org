@@ -17,7 +17,7 @@ vertical_offset = 0
 horizontal_offset = 0
 
 local graphTitles = {
-    {17, 1, colours.red, "CND P [100kPa]"},
+    {17, 1, colours.red, "CBP 1 RPM"},
     {17, 2, colours.green, "N/A"},
     {34, 1, colours.blue, "N/A"},
     {34, 2, colours.cyan, "MAIN PRS [10kPa]"},
@@ -343,8 +343,8 @@ function updateValues()
                     state[key] = tonumber(value) or value
                 end
             end
-            condenser_pressure = state.condenser_pressure /10 or 0
-            addHistory(1, condenser_pressure)
+            cbp_1_rpm = state.cbp_1_rpm or 0
+            addHistory(1, cbp_1_rpm)
             steam_pressure = state.msl_pressure / 10 or 0
             addHistory(4, steam_pressure)
             sleep(1)

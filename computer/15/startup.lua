@@ -43,8 +43,8 @@ mon1.setPaletteColor(colours.orange, 0x2E2927)
 mon1.setPaletteColor(colours.lightBlue, 0x78452A)
 mon1.setPaletteColor(colours.grey, 0x262626)
 
-fwp_1_trip = true
-fwp_2_trip = true
+fwp_1_trip = false
+fwp_2_trip = false
 condenser_pressure = 0
 hp_supply_pressure = 0
 lp_supply_pressure = 0
@@ -53,6 +53,13 @@ fwp_1_rpm = 0
 fwp_2_rpm = 0
 fwp_1_flow = 0
 fwp_2_flow = 0
+
+cbp_1_rpm = 0
+cbp_2_rpm = 0
+cbp_1_discharge = 0
+cbp_2_discharge = 0
+cbp_1_flow = 0
+cbp_2_flow = 0
 
 alarms = {
     fwp_trip = {
@@ -145,6 +152,19 @@ alarms = {
         pitch = 1,
         speaker = speaker1,
         delay = 0.8
+    },
+    low_fwp_suction = {
+        condition = function()
+            return cbp_1_discharge < 2000
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm14",
+        pitch = 1.26,
+        speaker = speaker1,
+        delay = 1.6
     },
 }
 
@@ -358,7 +378,7 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(10, 2,  "FWP 1 TRIP", alarms.fwp_1_trip.output, 1)
     annunciator(31, 2,  "FWP 2 TRIP", alarms.fwp_2_trip.output, 1)
     annunciator(52, 2,  "LP SUPPLY P LO", alarms.low_lp_pressure.output, 2)
-    annunciator(73, 2,  "LOW FWP SUCTION", false, 1)
+    annunciator(73, 2,  "LOW FWP SUCTION", alarms.low_fwp_suction.output, 1)
 
     annunciator(10, 4,  "B1", false, 1)
     annunciator(31, 4,  "B2", false, 1)
@@ -556,6 +576,46 @@ function printDisplays()
     term.setBackgroundColor(colours.black)
     sevenSeg(math.floor(fwp_2_flow), 5, 63, 10)
     displays_lib.thickBox(61, 9, 19, 6, colours.orange)
+
+
+    -- CBP PUMPS
+    displays_lib.thickBox(3, 18, 19, 7, colours.orange, colours.lightGrey)
+    term.setCursorPos(4, 18)
+    term.setBackgroundColor(colours.lightBlue)
+    term.setTextColor(colours.black)
+    term.write(" \xF8TTK")
+    term.write("    CBP - 1 ")
+
+    term.setBackgroundColor(colours.lightGrey)
+    term.setCursorPos(5, 19)
+    term.write("   RPM: "..math.floor(cbp_1_rpm))
+    term.setCursorPos(4, 20)
+    term.write("   FLOW: "..math.floor(cbp_1_flow).." kg/s")
+
+    term.setCursorPos(5, 21)
+    term.write("DISCH.: "..math.floor(cbp_1_discharge).." kPa")
+    term.setCursorPos(5, 22)
+    term.write("BYPASS: N/A %")
+
+
+    displays_lib.thickBox(23, 18, 19, 7, colours.orange, colours.lightGrey)
+    term.setCursorPos(24, 18)
+    term.setBackgroundColor(colours.lightBlue)
+    term.setTextColor(colours.black)
+    term.write(" \xF8TTK")
+    term.write("    CBP - 2 ")
+
+    term.setBackgroundColor(colours.lightGrey)
+    term.setCursorPos(25, 19)
+    term.write("   RPM: "..math.floor(cbp_2_rpm))
+    term.setCursorPos(24, 20)
+    term.write("   FLOW: "..math.floor(cbp_2_flow).." kg/s")
+
+    term.setCursorPos(25, 21)
+    term.write("DISCH.: "..math.floor(cbp_2_discharge).." kPa")
+    term.setCursorPos(25, 22)
+    term.write("BYPASS: N/A %")
+    term.setBackgroundColor(colours.black)
 end
 
 
@@ -640,6 +700,9 @@ function readUpdates()
             end
             fwp_1_rpm = state.fwp_1_rpm
             fwp_1_flow = state.fwp_1_flow
+            cbp_1_rpm = state.cbp_1_rpm
+            cbp_1_discharge = state.cbp_1_discharge
+            cbp_1_flow = state.cbp_1_flow
             condenser_pressure = state.condenser_pressure
             hp_supply_pressure = state.msl_pressure
             lp_supply_pressure = state.crossover_pipe_pressure
