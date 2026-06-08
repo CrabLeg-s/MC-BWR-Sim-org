@@ -616,6 +616,26 @@ function printDisplays()
     term.setCursorPos(25, 22)
     term.write("BYPASS: N/A %")
     term.setBackgroundColor(colours.black)
+
+    displays_lib.thickBox(3, 14, 19, 4, colours.orange, colours.brown)
+    term.setTextColor(colours.black)
+    term.setBackgroundColor(colours.lightBlue)
+    term.setCursorPos(4, 15)
+    term.write(" DISCH")
+    term.setCursorPos(4, 14)
+    term.write(" RPM  ")
+    displays_lib.horizontalGauge(15, 14, cbp_1_rpm, 3000, 5, 500)
+    displays_lib.horizontalGauge(15, 15, cbp_1_discharge, 4200, 5, 500)
+
+    displays_lib.thickBox(23, 14, 19, 4, colours.orange, colours.brown)
+    term.setTextColor(colours.black)
+    term.setBackgroundColor(colours.lightBlue)
+    term.setCursorPos(24, 15)
+    term.write(" DISCH")
+    term.setCursorPos(24, 14)
+    term.write(" RPM  ")
+    displays_lib.horizontalGauge(35, 14, cbp_2_rpm, 3000, 5, 500)
+    displays_lib.horizontalGauge(35, 15, cbp_2_discharge, 4200, 5, 500)
 end
 
 

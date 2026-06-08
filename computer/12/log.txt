@@ -1,104 +1,104 @@
+[19:53] RPM_SET 0 -> 3000
+[18:02] cbp_pump_1 false -> true
+[17:56] cbp_pump_1 true -> false
 ----------------------------
-[13:14] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[13:13] TURBINE TRIP 
-----------------------------
-----------------------------
-[12:32] TURBINE TRIP CLEARED
+[17:18] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
 [REASON:] Low vacuum
-[12:31] TURBINE TRIP 
+[17:17] TURBINE TRIP 
 ----------------------------
 ----------------------------
-[12:07] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[12:06] TURBINE TRIP 
-----------------------------
-----------------------------
-[11:53] TURBINE TRIP CLEARED
+[17:02] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
 [REASON:] Low vacuum
-[11:52] TURBINE TRIP 
+[17:01] TURBINE TRIP 
 ----------------------------
 ----------------------------
-[11:35] TURBINE TRIP CLEARED
-----------------------------
-[11:35] RPM_SET 3000 -> 0
-----------------------------
-[REASON:] Low vacuum
-[11:34] TURBINE TRIP 
-----------------------------
-[9:59] ramp_rate 1 -> 3
-[9:59] RPM_SET 0 -> 3000
-[8:50] cbp_pump_1 false -> true
-[7:29] cbp_pump_1 true -> false
-----------------------------
-[6:48] TURBINE TRIP CLEARED
+[16:11] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
 [REASON:] Low vacuum
-[6:48] TURBINE TRIP 
+[16:10] TURBINE TRIP 
 ----------------------------
+[14:42] fwp_pump_1 0 -> true
+[12:36] fwp_pump_1 true -> 0
+[11:21] fwp_pump_1 0 -> true
+[11:20] cbp_pump_1 false -> true
+[10:47] cbp_pump_1 true -> false
+[10:23] cbp_pump_1 false -> true
+[10:17] cbp_pump_1 true -> false
+[4:45] cbp_pump_1 false -> true
+[4:17] cbp_pump_1 true -> false
+[4:15] cbp_pump_1 false -> true
+[4:06] cbp_pump_1 true -> false
+[4:04] cbp_pump_1 false -> true
+[4:04] fwp_pump_1 true -> 0
+[3:53] fwp_pump_1 0 -> true
+[3:51] cbp_pump_1 true -> false
+[3:39] cbp_pump_1 false -> true
+[3:32] cbp_pump_1 true -> false
+[1:24] fwp_pump_1 true -> 0
+[0:58] cbp_pump_1 false -> true
+[0:36] cbp_pump_1 true -> false
+[0:32] fwp_pump_1 0 -> true
+[0:20] cbp_pump_1 false -> true
+[0:01] cbp_pump_1 true -> false
+[23:34] fwp_pump_1 true -> 0
+[20:08] fwp_pump_1 false -> true
+[19:47] fwp_pump_1 true -> false
 ----------------------------
-[6:29] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[6:28] TURBINE TRIP 
-----------------------------
-----------------------------
-[5:18] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[5:18] TURBINE TRIP 
-----------------------------
-----------------------------
-[5:01] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[5:00] TURBINE TRIP 
-----------------------------
-----------------------------
-[4:46] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[4:45] TURBINE TRIP 
-----------------------------
-----------------------------
-[4:21] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[4:21] TURBINE TRIP 
-----------------------------
-----------------------------
-[3:43] TURBINE TRIP CLEARED
+[19:43] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
 [REASON:] Low vacuum
-[3:42] TURBINE TRIP 
+[19:43] TURBINE TRIP 
 ----------------------------
+[18:51] cbp_pump_1 false -> true
+[18:47] cbp_pump_1 true -> false
+[18:00] cbp_pump_1 false -> true
+[17:41] cbp_pump_1 true -> false
 ----------------------------
-[3:02] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[3:01] TURBINE TRIP 
-----------------------------
-----------------------------
-[2:45] TURBINE TRIP CLEARED
+[16:13] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
 [REASON:] Low vacuum
-[2:45] TURBINE TRIP 
+[16:13] TURBINE TRIP 
 ----------------------------
 ----------------------------
+[15:07] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Low vacuum
+[15:06] TURBINE TRIP 
+----------------------------
+[14:43] cbp_pump_1 false -> true
+----------------------------
+[14:37] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Low vacuum
+[14:36] TURBINE TRIP 
+----------------------------
+[13:24] cbp_pump_1 true -> false
+[13:13] fwp_pump_1 0 -> true
+----------------------------
+[12:55] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Low vacuum
+[12:54] TURBINE TRIP 
+----------------------------
+----------------------------
+[9:00] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Low vacuum
+[8:59] TURBINE TRIP 
+----------------------------
+----------------------------
+[8:59] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Low vacuum

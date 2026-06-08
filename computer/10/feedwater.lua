@@ -16,7 +16,7 @@ hp_trb_steam_inflow = 5
 lp_trb_steam_inflow = 10
 angular_velocity = 400
 rpm = 5500
-fwp_shaft_power = 0
+fwp_shaft_torque = 0
 fwp_outlet_pressure = 7100
 cbp_outlet_pressure = 4100
 cp_outlet_pressure = 1400
@@ -33,8 +33,10 @@ fwp_pump_2 = "false"
 
 
 cbp_angular_velocity = 0
-cbp_pump_torque = 0
+cbp_pump_torque = 100
+cbp_mass_flow = 0
 Te = 0
+Te_CBP = 0
 slip = 1
 
 cp_angular_velocity = 300
@@ -87,6 +89,46 @@ function readUpdates()
     end
 end
 
+function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P)
+    local pump_angular_velocity = (rpm * (2*math.pi)) / 60
+    local n = rpm/rated_rpm
+    local A = math.pi*0.3^2 -- pipe area, could be made variable
+    local rho = steam_properties.getWaterProperties(discharge_T, "density")
+    local height = 4 --m, could be made variable
+    local g = 9.81 --m/s/s
+    local K = 18 -- could be made variable
+    local K_dimensional = K / (2 * g * A^2)
+
+    local H_static = height + (discharge_P - suction_P) / (rho * g)
+
+    local excess_head = shutoff_head*n^2 - H_static
+
+    if excess_head <= 0 then
+        pump_flow = 0
+    else
+        pump_flow =
+        math.sqrt(excess_head /
+        (K_dimensional + flow_coefficient))
+    end
+
+    local H_pump = (shutoff_head*n^2)-(flow_coefficient*pump_flow^2)
+
+    local H_sys = K_dimensional*pump_flow^2 + H_static
+    local pump_mass_flow = pump_flow * rho -- kg/s
+    local pump_hydr_power = rho * g * pump_flow * H_pump
+
+    local efficiency_max = 0.85 -- could be made variable
+    local flow_BEP = math.max(0.001, (650 * n)) -- could be made variable
+    local k = 0.8 -- efficiency coefficient, could be made variable
+    local efficiency = math.max(0.1, efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2))
+
+    local rpm_coeff = 1000*(rpm/rated_rpm)
+    local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
+
+    local pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
+    local pump_torque = (pump_power*1000)/(math.max(50, pump_angular_velocity))
+    return pump_mass_flow, pump_torque
+end
 
 function simLoop()
     while true do
@@ -233,14 +275,14 @@ function simLoop()
         lp_deltah = lp_trb_inlet_enthalpy-lp_trb_outlet_enthalpy
         lp_power = lp_deltah * lp_trb_steam_inflow - (Q2/1000)
 
-        trb_power = lp_power + hp_power - (fwp_shaft_power)
+        trb_power = lp_power + hp_power
 
-        inertia = 50 -- kg*m²
+        inertia = 150 -- kg*m²
         trb_torque = (trb_power*1000)/(math.max(50, angular_velocity))
         
         friction_torque = angular_velocity^2 * 0.002 + 300
 
-        alpha = (trb_torque-friction_torque)/inertia
+        alpha = (trb_torque-friction_torque-fwp_shaft_torque)/inertia
         
         angular_velocity = math.max(0, (angular_velocity + alpha * dT))
         if angular_velocity == nil then angular_velocity = 0 end
@@ -253,41 +295,8 @@ function simLoop()
         --------------------
         -- PUMP SIM START --
         --------------------
-        function feedwaterPump()
-            local n = rpm/5500
-            local A = math.pi*0.3^2 -- pipe area
-            local suction_P = cbp_outlet_pressure*1000 --Pa
-            local discharge_T = 200 -- °C
-            local discharge_P = fwp_outlet_pressure*1000 --Pa
-            local rho = steam_properties.getWaterProperties(discharge_T, "density")
-            local height = 4 --m
-            local g = 9.81 --m/s/s
-            local K = 18 
-            local K_dimensional = K / (2 * g * A^2)
-
-            local H_static = height + (discharge_P - suction_P) / (rho * g)
-
-            local pump_flow = math.sqrt(math.max(0.0001, (500 * n^2 - H_static)) / (K_dimensional + 140)) -- m³/s
-            if pump_flow*rho < 1 then pump_flow = 0 end
-            local H_pump = (500*n^2)-(100*pump_flow^2)
-
-            local H_sys = K_dimensional*pump_flow^2 + H_static
-            local pump_mass_flow = pump_flow * rho -- kg/s
-            local pump_hydr_power = rho * g * pump_flow * H_pump 
-
-            local efficiency_max = 0.85
-            local flow_BEP = 650
-            local k = 0.8
-            local efficiency = math.max(0.1, efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2))
-
-            local rated_rpm = 3000
-            local rpm_coeff = 1000*(rpm/rated_rpm)
-            local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
-
-            local pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
-            return pump_mass_flow, pump_power
-        end
-        fwp_mass_flow, fwp_shaft_power = feedwaterPump()
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        fwp_mass_flow, fwp_shaft_torque = pumpFlow(500, 140, rpm, 5500, cbp_outlet_pressure*1000, 200, fwp_outlet_pressure*1000)
         ------------------
         -- PUMP SIM END --
         ------------------
@@ -404,10 +413,10 @@ function simLoop()
             local Te_raw = torque_elec(cbp_angular_velocity)
 
             local alpha = 0.05
-            Te = math.min(Te_raw, (Te + alpha * (Te_raw - Te))) -- smoothed torque
+            Te_CBP = math.min(Te_raw, (Te_CBP + alpha * (Te_raw - Te_CBP))) -- smoothed torque
 
             local cbp_friction_torque = cbp_angular_velocity^2 * 0.002 + 300
-            local angular_accel = (Te - cbp_pump_torque - cbp_friction_torque) / cbp_inertia
+            local angular_accel = (Te_CBP - cbp_pump_torque - cbp_friction_torque) / cbp_inertia
             cbp_current = motor_current(cbp_angular_velocity)
             return math.max(0, (cbp_angular_velocity + angular_accel * dT))
         end
@@ -417,43 +426,10 @@ function simLoop()
             alpha = 0.1
         end
         cbp_angular_velocity = cbp_angular_velocity + alpha * (math.min(omega_sync, (pumpMotor())) - cbp_angular_velocity)
-        cbp_rpm = cbp_angular_velocity * (60/(2*math.pi))
+        cbp_rpm = math.max(0, cbp_angular_velocity * (60/(2*math.pi)))
 
-        function boosterPump()
-            local n = cbp_rpm/3000 -- rated: 3000
-            local A = math.pi*0.3^2 -- pipe area
-            local suction_P = cp_outlet_pressure*1000 --Pa, from condensate pumps
-            local discharge_T = 30 -- °C
-            local discharge_P = cbp_outlet_pressure*1000 --Pa, to feedwater pumps
-            local rho = steam_properties.getWaterProperties(discharge_T, "density")
-            local height = 4 --m
-            local g = 9.81 --m/s/s
-            local K = 18 
-            local K_dimensional = K / (2 * g * A^2)
-
-            local H_static = height + (discharge_P - suction_P) / (rho * g)
-
-            local cbp_flow = math.sqrt(math.max(0.0001, (400 * n^2 - H_static)) / (K_dimensional + 140)) -- m³/s
-            if cbp_flow*rho < 1 then cbp_flow = 0 end
-            local H_pump = (400*n^2)-(100*cbp_flow^2)
-
-            local H_sys = K_dimensional*cbp_flow^2 + H_static
-            cbp_mass_flow = cbp_flow * rho -- kg/s
-            local pump_hydr_power = rho * g * cbp_flow * H_pump 
-
-            local efficiency_max = 0.85
-            local flow_BEP = 650
-            local k = 0.8
-            local efficiency = math.max(0.1, efficiency_max * (1-k*((cbp_mass_flow - flow_BEP)/flow_BEP)^2))
-
-            local rated_rpm = 3000
-            local rpm_coeff = 1000*(cbp_rpm/rated_rpm)
-            local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
-
-            local pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
-            cbp_pump_torque = (pump_power*1000)/(math.max(50, cbp_angular_velocity))
-        end
-        boosterPump()
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        cbp_mass_flow, cbp_pump_torque = pumpFlow(410, 100, cbp_rpm, 3000, cp_outlet_pressure*1000, 30, cbp_outlet_pressure*1000)
 
         local compliance = 1
         cbp_outlet_pressure = cbp_outlet_pressure + compliance * (cbp_mass_flow - fwp_mass_flow) * dT
@@ -569,41 +545,9 @@ function simLoop()
         cp_angular_velocity = cp_angular_velocity + alpha * (math.min(omega_sync, (pumpMotorCP())) - cp_angular_velocity)
         cp_rpm = cp_angular_velocity * (60/(2*math.pi))
 
-        function condensatePump()
-            n = cp_rpm/3000 -- rated: 3000
-            A = math.pi*0.3^2 -- pipe area
-            suction_P = 4*1000 --Pa, from condenser hotwell
-            discharge_T = 30 -- °C
-            discharge_P = cp_outlet_pressure*1000 --Pa, to feedwater pumps
-            rho = steam_properties.getWaterProperties(discharge_T, "density")
-            height = 4 --m
-            g = 9.81 --m/s/s
-            K = 18 
-            K_dimensional = K / (2 * g * A^2)
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        cp_mass_flow, cp_pump_torque = pumpFlow(280, 140, cp_rpm, 3000, 4*1000, 30, cp_outlet_pressure*1000)
 
-            H_static = height + (discharge_P - suction_P) / (rho * g)
-
-            cp_flow = math.sqrt(math.max(0.0001, (280 * n^2 - H_static)) / (K_dimensional + 140)) -- m³/s
-            if cp_flow*rho < 1 then cp_flow = 0 end
-            H_pump = (280*n^2)-(100*cp_flow^2)
-
-            H_sys = K_dimensional*cp_flow^2 + H_static
-            cp_mass_flow = cp_flow * rho -- kg/s
-            pump_hydr_power = rho * g * cp_flow * H_pump 
-
-            efficiency_max = 0.85
-            flow_BEP = 650
-            k = 0.8
-            efficiency = math.max(0.1, efficiency_max * (1-k*((cp_mass_flow - flow_BEP)/flow_BEP)^2))
-
-            rated_rpm = 3000
-            rpm_coeff = 1000*(cp_rpm/rated_rpm)
-            base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
-
-            pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
-            cp_pump_torque = (pump_power*1000)/(math.max(50, cp_angular_velocity))
-        end
-        condensatePump()
 
         local compliance = 1
         cp_outlet_pressure = cp_outlet_pressure + compliance * (cp_mass_flow - cbp_mass_flow) * dT
@@ -613,42 +557,6 @@ function simLoop()
         ----------------
         cbp()
         cp()
-
-        function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P)
-            local n = rpm/rated_rpm
-            local A = math.pi*0.3^2 -- pipe area, could be made variable
-            local rho = steam_properties.getWaterProperties(discharge_T, "density")
-            local height = 4 --m, could be made variable
-            local g = 9.81 --m/s/s
-            local K = 18 -- could be made variable
-            local K_dimensional = K / (2 * g * A^2)
-
-            local H_static = height + (discharge_P - suction_P) / (rho * g)
-
-            local pump_flow = math.sqrt(math.max(0.0001, (shutoff_head * n^2 - H_static)) / (K_dimensional + flow_coefficient)) -- m³/s
-            if pump_flow*rho < 1 then pump_flow = 0 end
-            local H_pump = (shutoff_head*n^2)-(flow_coefficient*pump_flow^2)
-
-            local H_sys = K_dimensional*pump_flow^2 + H_static
-            local pump_mass_flow = pump_flow * rho -- kg/s
-            local pump_hydr_power = rho * g * pump_flow * H_pump
-
-            local efficiency_max = 0.85 -- could be made variable
-            local flow_BEP = 650 * n -- could be made variable
-            local k = 0.8 -- efficiency coefficient, could be made variable
-            local efficiency = math.max(0.1, efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2))
-
-            local rpm_coeff = 1000*(rpm/rated_rpm)
-            local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
-
-            local pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
-            local pump_torque = (pump_power*1000)/(math.max(50, pump_angular_velocity))
-            return pump_mass_flow, pump_torque
-        end
-
-
-
-
 
         if data == 1 then
             print()
@@ -661,30 +569,18 @@ function simLoop()
             --print()
             --print("deltaH LP: "..lp_deltah)
             --print("deltaH HP: "..hp_deltah)
-            print()
             print("Flow: "..fwp_mass_flow)
-            print("Shaft Power: "..fwp_shaft_power)
-            print()
+            print("Shaft Torque: "..fwp_shaft_torque)
             print("FWP Outlet P: "..fwp_outlet_pressure)
             print("RPV Pressure: "..msl_pressure)
             print("Sparger flow: "..sparger_mass_outflow)
-            print()
             print(" == CBP ==")
-            print()
-            print("Static head: "..H_static)
             print("Flow: "..cbp_mass_flow)
-            print("Hydraulic Power: "..pump_hydr_power / 1000)
-            print("Shaft Power: "..pump_power)
-            print("RPM Coeff: "..base_power)
             print("Torque: "..cbp_pump_torque)
-            print()
             print("CBP Motor RPM: "..cbp_rpm)
             print("CBP Motor current: "..cbp_current)
-            print(Te)
             print("CBP Outlet: "..cbp_outlet_pressure)
-            print()
             print(" == CP ==")
-            print()
             print("Flow: "..cp_mass_flow)
             print("RPM: "..cp_rpm)
             print("CBP Motor current: "..cp_current)
