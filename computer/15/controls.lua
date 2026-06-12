@@ -6,27 +6,11 @@ flash_state = true
 cbp_pump_1 = true
 cbp_pump_2 = false
 
-fwp_bypass_1 = false
-fwp_bypass_2 = false
+fwp_pump_1 = true
+fwp_pump_2 = false
 
-cp_1 = true
-cp_2 = true
-
-sjae_1 = true
-sjae_2 = true
-sjae_3 = true
-sjae_4 = false
-
-sjae_A = true
-sjae_B = true
-
-car_1 = false
-car_2 = false
-
-hotwell_makeup = true
-hotwell_drain = false
-
-vacuum_breaker = 0
+cp_pump_1 = true
+cp_pump_2 = false
 
 --
 
@@ -287,7 +271,8 @@ local function sendValues()
         { "input_cbp_pump_2", cbp_pump_2 },
         { "input_fwp_pump_1", fwp_pump_1 },
         { "input_fwp_pump_2", fwp_pump_2 },
-
+        { "input_cp_pump_1", cp_pump_1 },
+        { "input_cp_pump_2", cp_pump_2 }
     }
 
     local parts = {}

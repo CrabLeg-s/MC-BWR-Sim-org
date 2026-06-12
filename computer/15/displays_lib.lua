@@ -51,6 +51,71 @@ function horizontalGauge(x, y, value, target, half_width, scale)
     term.setBackgroundColor(colours.black)
 end
 
+function verticalGauge(x, y, value, range_bottom, range_top, minimum, maximum, target, size)
+    local value_scaled = (math.min(range_top, (value - range_bottom)) / range_top)*size
+    local minimum_scaled = (math.min(range_top, (minimum - range_bottom)) / range_top)*size
+    local maximum_scaled = (math.min(range_top, (maximum - range_bottom)) / range_top)*size
+    local target_scaled = (math.min(range_top, (target - range_bottom)) / range_top)*size
+    local background = term.getBackgroundColor()
+    local text = term.getTextColor()
+    for i = 1, size do -- print background
+        term.setCursorPos(x, y+i-1)
+        term.setBackgroundColor(background)
+        term.setTextColor(text)
+
+        if size-i < math.floor(minimum_scaled) then
+            term.setBackgroundColor(colours.brown)
+            term.write(" ")
+        elseif size-i > math.floor(maximum_scaled) then
+            term.setBackgroundColor(colours.brown)
+            term.write(" ")
+        elseif size-i == math.floor(target_scaled) then
+            term.setBackgroundColor(colours.yellow)
+            term.write(" ")
+        else
+            term.write(" ") -- clear
+        end
+    end
+    for i = 1, size do
+        term.setCursorPos(x, y+i-1)
+        term.setBackgroundColor(text)
+        term.setTextColor(background)
+        if size-i == math.floor(value_scaled) or (value > range_top and i == 1) then -- on correct line
+
+            local indicatorText = colours.white
+            local indicatorBackground = colours.black
+            if size-i < math.floor(minimum_scaled) then
+                indicatorText = colours.red
+                indicatorBackground = colours.brown
+            elseif size-i > math.floor(maximum_scaled) then
+                indicatorText = colours.red
+                indicatorBackground = colours.brown
+            elseif size-i == math.floor(target_scaled) then
+                indicatorText = colours.blue
+                indicatorBackground = colours.yellow
+            end
+
+            local index = math.floor((value_scaled-(size-i))*10)
+            if index < 3 then
+                term.setBackgroundColor(indicatorText)
+                term.setTextColor(indicatorBackground)
+                term.write("\x8F")
+            elseif index > 6 then
+                term.setBackgroundColor(indicatorBackground)
+                term.setTextColor(indicatorText)
+                term.write("\x83")
+            else
+                term.setBackgroundColor(indicatorBackground)
+                term.setTextColor(indicatorText)
+                term.write("\x8C")
+            end
+        end
+    end
+
+    term.setBackgroundColor(background)
+    term.setTextColor(text)
+end
+
 function thickBox(x, y, w, h, colour, bgcolour)
     if bgcolour then
         paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)

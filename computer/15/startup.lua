@@ -37,7 +37,8 @@ mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
-mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
+--mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- I don't even know why I changed this tbh
+mon1.setPaletteColor(colours.yellow, 0x1C1C3D) 
 mon1.setPaletteColor(colours.green, 0x021702) 
 mon1.setPaletteColor(colours.orange, 0x2E2927)
 mon1.setPaletteColor(colours.lightBlue, 0x78452A)
@@ -51,6 +52,8 @@ lp_supply_pressure = 0
 
 fwp_1_rpm = 0
 fwp_2_rpm = 0
+fwp_1_discharge = 0
+fwp_2_discharge = 0
 fwp_1_flow = 0
 fwp_2_flow = 0
 
@@ -60,6 +63,17 @@ cbp_1_discharge = 0
 cbp_2_discharge = 0
 cbp_1_flow = 0
 cbp_2_flow = 0
+cbp_1_current = 0
+cbp_2_current = 0
+
+cp_1_rpm = 0
+cp_2_rpm = 0
+cp_1_discharge = 0
+cp_2_discharge = 0
+cp_1_flow = 0
+cp_2_flow = 0
+cp_1_current = 0
+cp_2_current = 0
 
 alarms = {
     fwp_trip = {
@@ -165,6 +179,67 @@ alarms = {
         pitch = 1.26,
         speaker = speaker1,
         delay = 1.6
+    },
+    low_cbp_suction = {
+        condition = function()
+            return cp_1_discharge < 400
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm14",
+        pitch = 1.26,
+        speaker = speaker1,
+        delay = 1.6
+    },
+    cbp_1_overcurrent = {
+        condition = function()
+            return cbp_1_current > 500
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm11",
+        pitch = 1,
+        delay = 0.6
+    },
+    cbp_2_overcurrent = {
+        condition = function()
+            return cbp_2_current > 500
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm11",
+        pitch = 1,
+        delay = 0.6
+    },
+    cp_1_overcurrent = {
+        condition = function()
+            return cp_1_current > 500
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm11",
+        pitch = 1,
+        delay = 0.6
+    },
+    cp_2_overcurrent = {
+        condition = function()
+            return cp_2_current > 500
+        end,
+        active = false,
+        acknowledged = false,
+        output = false,
+
+        sound = "custom:smallalarm11",
+        pitch = 1,
+        delay = 0.6
     },
 }
 
@@ -380,20 +455,20 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(52, 2,  "LP SUPPLY P LO", alarms.low_lp_pressure.output, 2)
     annunciator(73, 2,  "LOW FWP SUCTION", alarms.low_fwp_suction.output, 1)
 
-    annunciator(10, 4,  "B1", false, 1)
-    annunciator(31, 4,  "B2", false, 1)
+    annunciator(10, 4,  "CBP 1 TRIP", false, 1)
+    annunciator(31, 4,  "CBP 2 TRIP", false, 1)
     annunciator(52, 4,  "HP SUPPLY P LO", alarms.low_hp_pressure.output, 2)
-    annunciator(73, 4,  "LOW CBP SUCTION", false, 1)
+    annunciator(73, 4,  "LOW CBP SUCTION", alarms.low_cbp_suction.output, 1)
 
-    annunciator(10, 6,  "C1", false, 1)
-    annunciator(31, 6,  "C2", false, 1)
+    annunciator(10, 6,  "CP 1 TRIP", false, 1)
+    annunciator(31, 6,  "CP 2 TRIP", false, 1)
     annunciator(52, 6,  "HIGH BACKPRESSURE", alarms.high_backpressure.output, 1)
     annunciator(73, 6,  "LOW CP SUCTION", false, 1)
 
-    annunciator(10, 8,  "D1", false, 1)
-    annunciator(31, 8,  "D2", false, 1)
-    annunciator(52, 8,  "D3", false, 1)
-    annunciator(73, 8,  "D4", false, 1)
+    annunciator(10, 8,  "CBP 1 OVERCURRENT", alarms.cbp_1_overcurrent.output, 1)
+    annunciator(31, 8,  "CBP 2 OVERCURRENT", alarms.cbp_2_overcurrent.output, 1)
+    annunciator(52, 8,  "CP 1 OVERCURRENT", alarms.cp_1_overcurrent.output, 1)
+    annunciator(73, 8,  "CP 2 OVERCURRENT", alarms.cp_2_overcurrent.output, 1)
 
     annunciator(10, 10,  "E1", false, 1)
     annunciator(31, 10,  "E2", false, 1)
@@ -485,164 +560,231 @@ function alarmSoundHandler()
     end
 end
 
-function horizontalGauge(x, y, value, target, half_width, scale)
-    local step = scale / 4  -- sub-character granularity (4 sub-steps per char)
-    local range = half_width * scale  -- total value range shown on one side
-
-    -- Draw background and center marker
-    term.setCursorPos(x - half_width, y)
-    term.setTextColor(colours.red)
-    term.setBackgroundColor(colours.brown)
-    term.write(string.rep(" ", half_width) .. "|" .. string.rep(" ", half_width))
-
-    local delta = value - target  -- positive = right of target, negative = left
-
-    for i = 0, half_width - 1 do
-        local offset
-        if delta >= 0 then
-            offset = delta - (i * scale)
-            term.setCursorPos(x + i + 1, y)
-            if offset >= step and offset < step * 2 then
-                term.write("\x84")
-            elseif offset >= step * 2 and offset < step * 3 then
-                term.write("\x07")
-            elseif offset >= step * 3 and offset < scale then
-                term.write("\x88")
-            elseif delta >= range then  -- out of range, show arrow at edge
-                if i == half_width - 1 then
-                    term.write("\x10")
-                end
-            elseif offset >= scale and offset < scale + step then
-                term.write("\x88\x84")  -- spills into next segment
-            end
-        else
-            offset = (-delta) - (i * scale)
-            term.setCursorPos(x - i - 1, y)
-            if offset >= step and offset < step * 2 then
-                term.write("\x88")
-            elseif offset >= step * 2 and offset < step * 3 then
-                term.write("\x07")
-            elseif offset >= step * 3 and offset < scale then
-                term.write("\x84")
-            elseif (-delta) >= range then  -- out of range, show arrow at edge
-                if i == half_width - 1 then
-                    term.write("\x11")
-                end
-            elseif offset >= scale and offset < scale + step then
-                term.setCursorPos(x - i - 2, y)
-                term.write("\x88\x84")
-            end
-        end
-    end
-
-    term.setBackgroundColor(colours.black)
-end
-
 function printDisplays()
     term.redirect(mon1)
 
-    --RPM
-    term.setTextColor(colours.white)
-    term.setBackgroundColor(colours.grey)
-    term.setCursorPos(45, 3)
-    term.write("   RPM FWP 1  ")
-    term.setBackgroundColor(colours.black)
-    local gen_load = generator_power or 0
-    sevenSeg(math.floor(fwp_1_rpm), 4, 46, 4)
-    displays_lib.thickBox(44, 3, 16, 6, colours.orange)
+    local function fwpstats(x,y)
+        --RPM
+        term.setTextColor(colours.white)
+        term.setBackgroundColor(colours.grey)
+        term.setCursorPos(45+x, 3+y)
+        term.write("   RPM FWP 1  ")
+        term.setBackgroundColor(colours.black)
+        local gen_load = generator_power or 0
+        sevenSeg(math.floor(fwp_1_rpm), 4, 46+x, 4+y)
+        displays_lib.thickBox(44+x, 3+y, 16, 6, colours.orange)
 
-    term.setTextColor(colours.white)
-    term.setBackgroundColor(colours.grey)
-    term.setCursorPos(45, 9)
-    term.write("   RPM FWP 2  ")
-    term.setBackgroundColor(colours.black)
-    sevenSeg(math.floor(fwp_2_rpm), 4, 46, 10)
-    displays_lib.thickBox(44, 9, 16, 6, colours.orange)
+        term.setTextColor(colours.white)
+        term.setBackgroundColor(colours.grey)
+        term.setCursorPos(45+x, 9+y)
+        term.write("   RPM FWP 2  ")
+        term.setBackgroundColor(colours.black)
+        sevenSeg(math.floor(fwp_2_rpm), 4, 46+x, 10+y)
+        displays_lib.thickBox(44+x, 9+y, 16, 6, colours.orange)
 
-    --FLOW
-    term.setTextColor(colours.white)
-    term.setBackgroundColor(colours.grey)
-    term.setCursorPos(62, 3)
-    term.write("    FLOW FWP 1   ")
-    term.setBackgroundColor(colours.black)
-    local gen_load = generator_power or 0
-    sevenSeg(math.floor(fwp_1_flow), 5, 63, 4)
-    displays_lib.thickBox(61, 3, 19, 6, colours.orange)
+        --FLOW
+        term.setTextColor(colours.white)
+        term.setBackgroundColor(colours.grey)
+        term.setCursorPos(62+x, 3+y)
+        term.write("  FLOW FWP 1  ")
+        term.setBackgroundColor(colours.black)
+        local gen_load = generator_power or 0
+        sevenSeg(math.floor(fwp_1_flow), 4, 63+x, 4+y)
+        displays_lib.thickBox(61+x, 3+y, 16, 6, colours.orange)
 
-    term.setTextColor(colours.white)
-    term.setBackgroundColor(colours.grey)
-    term.setCursorPos(62, 9)
-    term.write("    FLOW FWP 2   ")
-    term.setBackgroundColor(colours.black)
-    sevenSeg(math.floor(fwp_2_flow), 5, 63, 10)
-    displays_lib.thickBox(61, 9, 19, 6, colours.orange)
-
-
-    -- CBP PUMPS
-    displays_lib.thickBox(3, 18, 19, 7, colours.orange, colours.lightGrey)
-    term.setCursorPos(4, 18)
-    term.setBackgroundColor(colours.lightBlue)
-    term.setTextColor(colours.black)
-    term.write(" \xF8TTK")
-    term.write("    CBP - 1 ")
-
-    term.setBackgroundColor(colours.lightGrey)
-    term.setCursorPos(5, 19)
-    term.write("   RPM: "..math.floor(cbp_1_rpm))
-    term.setCursorPos(4, 20)
-    term.write("   FLOW: "..math.floor(cbp_1_flow).." kg/s")
-
-    term.setCursorPos(5, 21)
-    term.write("DISCH.: "..math.floor(cbp_1_discharge).." kPa")
-    term.setCursorPos(5, 22)
-    term.write("BYPASS: N/A %")
+        term.setTextColor(colours.white)
+        term.setBackgroundColor(colours.grey)
+        term.setCursorPos(62+x, 9+y)
+        term.write("  FLOW FWP 2  ")
+        term.setBackgroundColor(colours.black)
+        sevenSeg(math.floor(fwp_2_flow), 4, 63+x, 10+y)
+        displays_lib.thickBox(61+x, 9+y, 16, 6, colours.orange)
 
 
-    displays_lib.thickBox(23, 18, 19, 7, colours.orange, colours.lightGrey)
-    term.setCursorPos(24, 18)
-    term.setBackgroundColor(colours.lightBlue)
-    term.setTextColor(colours.black)
-    term.write(" \xF8TTK")
-    term.write("    CBP - 2 ")
 
-    term.setBackgroundColor(colours.lightGrey)
-    term.setCursorPos(25, 19)
-    term.write("   RPM: "..math.floor(cbp_2_rpm))
-    term.setCursorPos(24, 20)
-    term.write("   FLOW: "..math.floor(cbp_2_flow).." kg/s")
+        displays_lib.thickBox(44 + x, 18 + y, 16, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(45 + x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write(" FWP - 1 ")
 
-    term.setCursorPos(25, 21)
-    term.write("DISCH.: "..math.floor(cbp_2_discharge).." kPa")
-    term.setCursorPos(25, 22)
-    term.write("BYPASS: N/A %")
-    term.setBackgroundColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(46+x, 19+y)
+        term.write(" \x1EP: "..math.floor(fwp_1_discharge-cbp_1_discharge).." kPa")
+        term.setCursorPos(45+x, 20+y)
+        term.write("  IN: "..math.floor(cbp_1_discharge).." kPa")
+        term.setCursorPos(46+x, 21+y)
+        term.write("OUT: "..math.floor(fwp_1_discharge).." kPa")
+        term.setCursorPos(46+x, 22+y)
+        term.write("BYP: N/A %")
 
-    displays_lib.thickBox(3, 14, 19, 4, colours.orange, colours.brown)
-    term.setTextColor(colours.black)
-    term.setBackgroundColor(colours.lightBlue)
-    term.setCursorPos(4, 15)
-    term.write(" DISCH")
-    term.setCursorPos(4, 14)
-    term.write(" RPM  ")
-    displays_lib.horizontalGauge(15, 14, cbp_1_rpm, 3000, 5, 500)
-    displays_lib.horizontalGauge(15, 15, cbp_1_discharge, 4200, 5, 500)
 
-    displays_lib.thickBox(23, 14, 19, 4, colours.orange, colours.brown)
-    term.setTextColor(colours.black)
-    term.setBackgroundColor(colours.lightBlue)
-    term.setCursorPos(24, 15)
-    term.write(" DISCH")
-    term.setCursorPos(24, 14)
-    term.write(" RPM  ")
-    displays_lib.horizontalGauge(35, 14, cbp_2_rpm, 3000, 5, 500)
-    displays_lib.horizontalGauge(35, 15, cbp_2_discharge, 4200, 5, 500)
+
+        displays_lib.thickBox(61 + x, 18 + y, 16, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(62 + x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write(" FWP - 2 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(63+x, 19+y)
+        term.write(" \x1EP: "..math.floor(fwp_2_discharge-cbp_2_discharge).." kPa")
+        term.setCursorPos(62+x, 20+y)
+        term.write("  IN: "..math.floor(cbp_2_discharge).." kPa")
+        term.setCursorPos(63+x, 21+y)
+        term.write("OUT: "..math.floor(fwp_2_discharge).." kPa")
+        term.setCursorPos(63+x, 22+y)
+        term.write("BYP: N/A %")
+
+
+
+        displays_lib.thickBox(44 + x, 15 + y, 16, 3, colours.orange, colours.lightGrey)
+        term.setCursorPos(46+x, 15+y)
+        term.write("RPV: "..math.floor(hp_supply_pressure).." kPa")
+        displays_lib.thickBox(61 + x, 15 + y, 16, 3, colours.orange, colours.lightGrey)
+        term.setCursorPos(63+x, 15+y)
+        term.write("LVL: ".."-0.0".." m")
+    end
+
+    local function cbp1stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 17, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("  CBP - 1 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(cbp_1_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(cbp_1_current).." A")
+
+        term.setCursorPos(4+x, 21+y)
+        term.write(" FLOW: "..math.floor(cbp_1_flow).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write(" BYP: N/A %")
+    end
+    cbp1stats(17,0)
+
+    local function cbp2stats(x,y)
+        displays_lib.thickBox(23+x, 18+y, 17, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(24+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("  CBP - 2 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(25+x, 19+y)
+        term.write(" RPM: "..math.floor(cbp_2_rpm))
+        term.setCursorPos(24+x, 20+y)
+        term.write(" AMPS: "..math.floor(cbp_2_current).." A")
+
+        term.setCursorPos(24+x, 21+y)
+        term.write(" FLOW: "..math.floor(cbp_2_flow).." kg/s")
+        term.setCursorPos(25+x, 22+y)
+        term.write(" BYP: N/A %")
+        term.setBackgroundColor(colours.black)
+    end
+    cbp2stats(15,0)
+
+    local function cp1stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 17, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("   CP - 1 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(cp_1_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(cp_1_current).." A")
+
+        term.setCursorPos(4+x, 21+y)
+        term.write(" FLOW: "..math.floor(cp_1_flow).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write(" BYP: N/A %")
+    end
+
+    local function cp2stats(x,y)
+        displays_lib.thickBox(23+x, 18+y, 17, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(24+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("   CP - 2 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(25+x, 19+y)
+        term.write(" RPM: "..math.floor(cp_2_rpm))
+        term.setCursorPos(24+x, 20+y)
+        term.write(" AMPS: "..math.floor(cp_2_current).." A")
+
+        term.setCursorPos(24+x, 21+y)
+        term.write(" FLOW: "..math.floor(cp_2_flow).." kg/s")
+        term.setCursorPos(25+x, 22+y)
+        term.write(" BYP: N/A %")
+        term.setBackgroundColor(colours.black)
+    end
+
+    cp2stats(15,-7)
+    cp1stats(17,-7)
+    fwpstats(19, 0)
+
+    local function dischargegauge(x,y)
+        displays_lib.thickBox(2+x, 5+y, 6, 14, colours.orange, colours.black)
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        local str = "  CP  DISCH "
+        for i = 1, #str do
+            term.setCursorPos(3+x, 5 + i - 1+y)
+            term.write(str:sub(i, i))
+        end
+        local str = "  CBP DISCH "
+        for i = 1, #str do
+            term.setCursorPos(5+x, 5 + i - 1+y)
+            term.write(str:sub(i, i))
+        end
+        term.setTextColor(colours.lightGrey)
+        term.setBackgroundColor(colours.black)
+        displays_lib.verticalGauge(6+x, 5+y, cbp_1_discharge, 0, 7000, 2000, 7000, 4200, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(4+x, 5+y, cp_1_discharge, 0, 2500, 400, 2500, 1400, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+    end
+    dischargegauge(11,6)
+
+    local function fwpdischarge(x,y)
+        displays_lib.thickBox(2+x, 5+y, 6, 14, colours.orange, colours.black)
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        local str = "  RPV PRESS "
+        for i = 1, #str do
+            term.setCursorPos(3+x, 5 + i - 1+y)
+            term.write(str:sub(i, i))
+        end
+        local str = "  FWP DISCH "
+        for i = 1, #str do
+            term.setCursorPos(5+x, 5 + i - 1+y)
+            term.write(str:sub(i, i))
+        end
+        term.setTextColor(colours.lightGrey)
+        term.setBackgroundColor(colours.black)
+        displays_lib.verticalGauge(6+x, 5+y, fwp_1_discharge, 0, 10000, 6000, 8000, 7100, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(4+x, 5+y, hp_supply_pressure, 0, 10000, 6000, 8000, 7100, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+    end
+    fwpdischarge(54,6)
 end
+
 
 
 function printLoop() -- Main print/update loop
     while true do
         term.redirect(mon1)
-        printDiagram()
+        -- printDiagram() -- might use this for a printed out manual
         printDisplays()
         sleep(0.5)
     end
@@ -719,10 +861,16 @@ function readUpdates()
                 end
             end
             fwp_1_rpm = state.fwp_1_rpm
+            fwp_1_discharge = state.fwp_1_discharge
             fwp_1_flow = state.fwp_1_flow
             cbp_1_rpm = state.cbp_1_rpm
             cbp_1_discharge = state.cbp_1_discharge
             cbp_1_flow = state.cbp_1_flow
+            cbp_1_current = state.cbp_1_current
+            cp_1_rpm = state.cp_1_rpm
+            cp_1_discharge = state.cp_1_discharge
+            cp_1_flow = state.cp_1_flow
+            cp_1_current = state.cp_1_current
             condenser_pressure = state.condenser_pressure
             hp_supply_pressure = state.msl_pressure
             lp_supply_pressure = state.crossover_pipe_pressure

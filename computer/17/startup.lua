@@ -12,6 +12,7 @@ local rpm = 0
 local source_map = {
     device_turbine = "0 -60 -17",
     device_cbp_1 = "-17 -58 -2",
+    device_cp_1 = "-17 -58 -10",
     condenser = "7.5 -59 -7",
     turbine   = "5 -59 -9.5",
     ambient = "0 -50 0",
@@ -91,8 +92,17 @@ local function listener()
             end
             rpm = state.rpm or 0
             cbp_1_rpm = state.cbp_1_rpm or 0
+            cbp_2_rpm = state.cbp_2_rpm or 0
+            cbp_1_current = state.cbp_1_current or 0
+            cbp_2_current = state.cbp_2_current or 0
+            cp_1_rpm = state.cp_1_rpm or 0
+            cp_2_rpm = state.cp_2_rpm or 0
+            cp_1_current = state.cp_1_current or 0
+            cp_2_current = state.cp_2_current or 0
             cbp_pump_1 = state.input_cbp_pump_1 or "true"
-            cbp_pump_2 = state.input_cbp_pump_2
+            cbp_pump_2 = state.input_cbp_pump_2 or "true"
+            cp_pump_1 = state.input_cp_pump_1 or "true"
+            cp_pump_2 = state.input_cp_pump_2 or "true"
         end
     end
 end
@@ -141,19 +151,19 @@ function cbpAudio()
     local pitch
     while true do
         if cbp_1_rpm ~= nil then
-            main_pitch = cbp_1_rpm / 3000 + 0.5
-            hum_volume = (1 - (cbp_1_rpm / 3000)) * 3
-            main_volume = (cbp_1_rpm / 3000) * 2
+            local main_pitch = cbp_1_rpm / 3000 + 0.5
+            local hum_volume = (cbp_1_current / 1600) * 3
+            local main_volume = (cbp_1_rpm / 3000) * 2
 
             local sync_rpm = 3000
             local slip = (sync_rpm - cbp_1_rpm) / sync_rpm
 
-            rotor_growl_volume = slip * 3
-            rotor_growl_pitch = 0.8 + (1 - slip) * 0.2
+            local rotor_growl_volume = slip * 3
+            local rotor_growl_pitch = 0.8 + (1 - slip) * 0.2
 
             if cbp_pump_1 == "true" then
-                customPlaySound("device_cbp_1", "custom:electrical_hum", 1, hum_volume)
-                customPlaySound("device_cbp_1", "custom:motor_growl", rotor_growl_pitch, rotor_growl_volume)
+                customPlaySound("device_cbp_1", "custom:electrical_hum", rotor_growl_pitch, rotor_growl_volume)
+                customPlaySound("device_cbp_1", "custom:motor_growl", 1, hum_volume)
             end
             if cbp_1_rpm > 0 then
                 customPlaySound("device_cbp_1", "custom:motor_ambient", main_pitch, main_volume)
@@ -162,6 +172,39 @@ function cbpAudio()
             if cbp_pump_1 ~= cbp_pump_1_previous then
                 cbp_pump_1_previous = cbp_pump_1
                 customPlaySound("device_cbp_1", "custom:lightoff", 1, 0.5)
+            end
+            print(cbp_1_current)
+        end
+        sleep(0.125)
+    end
+end
+
+cp_pump_1_previous = "false"
+function cpAudio()
+    local pitch
+    while true do
+        if cp_1_rpm ~= nil then
+            local main_pitch = cp_1_rpm / 3000 + 0.5
+            local hum_volume = (cp_1_current / 1600) * 3
+            local main_volume = (cp_1_rpm / 3000) * 2
+
+            local sync_rpm = 3000
+            local slip = (sync_rpm - cp_1_rpm) / sync_rpm
+
+            local rotor_growl_volume = slip * 3
+            local rotor_growl_pitch = 0.8 + (1 - slip) * 0.2
+
+            if cp_pump_1 == "true" then
+                customPlaySound("device_cp_1", "custom:electrical_hum", rotor_growl_pitch, rotor_growl_volume)
+                customPlaySound("device_cp_1", "custom:motor_growl", 1, hum_volume)
+            end
+            if cp_1_rpm > 0 then
+                customPlaySound("device_cp_1", "custom:motor_ambient", main_pitch, main_volume)
+            end
+
+            if cp_pump_1 ~= cp_pump_1_previous then
+                cp_pump_1_previous = cp_pump_1
+                customPlaySound("device_cp_1", "custom:lightoff", 1, 0.5)
             end
         end
         sleep(0.125)
@@ -173,7 +216,7 @@ function alarmSounds()
 end
 
 function hardwareSounds()
-    parallel.waitForAny(turbineAudio, cbpAudio)
+    parallel.waitForAny(turbineAudio, cpAudio, cbpAudio)
 end
 
 parallel.waitForAny(hardwareSounds, alarmSounds)

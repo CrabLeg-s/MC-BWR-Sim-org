@@ -33,14 +33,15 @@ fwp_pump_2 = "false"
 
 
 cbp_angular_velocity = 0
-cbp_pump_torque = 100
+cbp_rpm = 0
+cbp_pump_torque = 0
+cbp_motor_torque = 0
 cbp_mass_flow = 0
-Te = 0
-Te_CBP = 0
-slip = 1
 
-cp_angular_velocity = 300
+cp_angular_velocity = 0
+cp_rpm = 0
 cp_pump_torque = 0
+cp_motor_torque = 0
 cp_pump_1 = "true"
 
 -- SEND OUTPUT VALUES TO COMM SERVER
@@ -48,12 +49,19 @@ local CHANNEL = 10
 
 local function sendValues()
     local fields = {
-        { "fwp_1_flow", fwp_mass_flow },
         { "fwp_1_rpm", rpm },
+        { "fwp_1_discharge", fwp_outlet_pressure },
+        { "fwp_1_flow", fwp_mass_flow },
         { "cbp_1_rpm", cbp_rpm },
         { "cbp_1_discharge", cbp_outlet_pressure },
         { "cbp_1_flow", cbp_mass_flow },
-
+        { "cp_1_rpm", cp_rpm },
+        { "cp_1_discharge", cp_outlet_pressure },
+        { "cp_1_flow", cp_mass_flow },
+        { "cbp_1_current", cbp_1_current },
+        { "cbp_2_current", cbp_2_current },
+        { "cp_1_current", cp_1_current },
+        { "cp_2_current", cp_2_current },
     }
 
     local parts = {}
@@ -82,7 +90,10 @@ function readUpdates()
             msl_pressure = state.msl_pressure or msl_pressure
             condenser_pressure = state.condenser_pressure or condenser_pressure
             crossover_pipe_pressure = state.crossover_pipe_pressure or crossover_pipe_pressure
+            cp_pump_1 = state.input_cp_pump_1
+            cp_pump_2 = state.input_cp_pump_2
             cbp_pump_1 = state.input_cbp_pump_1
+            cbp_pump_2 = state.input_cbp_pump_2
             fwp_pump_1 = state.input_fwp_pump_1
             fwp_pump_2 = state.input_fwp_pump_2
         end
@@ -120,7 +131,7 @@ function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, dis
     local efficiency_max = 0.85 -- could be made variable
     local flow_BEP = math.max(0.001, (650 * n)) -- could be made variable
     local k = 0.8 -- efficiency coefficient, could be made variable
-    local efficiency = math.max(0.1, efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2))
+    local efficiency = efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2)
 
     local rpm_coeff = 1000*(rpm/rated_rpm)
     local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
@@ -128,6 +139,96 @@ function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, dis
     local pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
     local pump_torque = (pump_power*1000)/(math.max(50, pump_angular_velocity))
     return pump_mass_flow, pump_torque
+end
+
+function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, torque_old, V_ll, f)
+    -- vibe coded section start --
+    -- motor / grid constants (6kV, 50Hz, 2-pole)
+    local poles = 2
+    local V_ph = V_ll / math.sqrt(3)
+    local omega_sync = 2 * math.pi * f  -- 3000 rpm synchronous speed
+    local omega_r = angular_velocity
+
+    -- equivalent circuit parameters (referred)
+    local R1 = motorSpecs["R1"]
+    local X1 = motorSpecs["X1"]
+    local Xm = motorSpecs["Xm"]
+    local X2 = motorSpecs["X2"]
+    local R2_run = motorSpecs["R2_run"]
+    local R2_start = motorSpecs["R2_start"]
+
+    local function effective_R2(slip)
+        local slip = (omega_sync - omega_r) / omega_sync
+        -- linear blend between deep-bar and running values
+        local t = math.min(1, slip / 0.2)
+        return R2_run + t * (R2_start - R2_run)
+    end
+    local R2 = effective_R2(slip)
+
+    local function thevenin()
+        local denom = (R1^2 + (X1 + Xm)^2)
+
+        local Vth = V_ph * (Xm / math.sqrt(denom))
+        local Rth = R1 * (Xm^2 / denom)
+        local Xth = Xm * (X1*(X1 + Xm) + R1^2) / denom
+
+        return Vth, Rth, Xth
+    end
+    local Vth, Rth, Xth = thevenin()
+
+    local function torque_elec(omega_r)
+        local slip = (omega_sync - omega_r) / omega_sync
+        if slip < 1e-10 then slip = 1e-10 end
+        local R2s = R2 / slip
+        local denom = (Rth + R2s)^2 + (Xth + X2)^2
+        local Te = (3 * Vth^2 * R2s) / (omega_sync * denom)
+        return Te
+    end
+
+    local function motor_current(omega_r)
+        local slip = (omega_sync - omega_r) / omega_sync
+        if slip < 1e-10 then slip = 1e-10 end
+
+        local Zth_r = Rth
+        local Xth_r = Xth
+
+        local Zr_real = R2 / slip
+        local Zr_imag = X2
+
+        -- complex magnitude approximation:
+        local Z_total_real = Zth_r + Zr_real
+        local Z_total_imag = Xth_r + Zr_imag
+        local Z_mag = math.sqrt(Z_total_real^2 + Z_total_imag^2)
+
+        local I2 = Vth / Z_mag
+        local Im = V_ph / Xm
+        local I = math.sqrt(I2^2 + Im^2)
+        return I
+    end
+    -- vibe coded section end --
+
+
+    function pumpMotor(Te_old)
+        local Te_raw = torque_elec(angular_velocity)
+
+        local alpha = 0.05
+        local Te = math.min(Te_raw, (Te_old + alpha * (Te_raw - Te_old))) -- smoothed torque to avoid rpm jumps even at low load
+
+        local friction_torque = angular_velocity^2 * 0.002 + 300 -- general purpose friction i guess
+        local angular_accel = (Te - external_torque - friction_torque) / inertia
+        local electrical_current = motor_current(angular_velocity)
+        local angular_velocity_new = math.max(0, (angular_velocity + angular_accel * dT))
+        return angular_velocity_new, electrical_current, Te
+    end
+    local angular_velocity_raw, electrical_current, torque = pumpMotor(torque_old)
+
+    local alpha = 1
+    if angular_velocity > 300 then -- near synchronous speed
+        alpha = 0.1
+    end
+    local angular_velocity = angular_velocity + alpha * (math.min(omega_sync, (angular_velocity_raw)) - angular_velocity) -- smoothed angular velocity, only at near synchronous speed to avoid oscillation of doom
+    local rpm = angular_velocity * (60/(2*math.pi)) -- convert to rpm
+    return rpm, electrical_current, torque
 end
 
 function simLoop()
@@ -326,237 +427,58 @@ function simLoop()
         -------------------
         -- CBP SIM START --
         -------------------
-        function cbp()
-        -- vibe coded section start --
+        cbp_motor_specs = {
+        R1 = 0.16,
+        X1 = 1.1,
+        Xm = 20,
+        X2 = 0.9,
+        R2_run  = 0.12,
+        R2_start = 0.4
+        }
 
-        -- motor / grid constants (6kV, 50Hz, 2-pole)
-        if cbp_pump_1 == "true" then V_ll = 6000 else V_ll = 0 end
-        local f = 50
-        local poles = 2
+        cbp_angular_velocity = (cbp_rpm * (2*math.pi))/60
 
-        local V_ph = V_ll / math.sqrt(3)
-        local omega_sync = 2 * math.pi * f  -- 3000 rpm synchronous speed
-
-        -- equivalent circuit parameters (referred)
-        local R1 = 0.16
-        local X1 = 1.1
-        local Xm = 20
-
-        --local R2 = 0.12
-        local X2 = 0.9
-
-        local R2_run  = 0.12   -- near-synchronous, low slip
-        local R2_start = 0.4  -- standstill, skin effect
-
-        local function effective_R2(slip)
-            -- linear blend between deep-bar and running values
-            local t = math.min(1, slip / 0.2)
-            return R2_run + t * (R2_start - R2_run)
-        end
-
-        local R2 = effective_R2(slip)
-
-        -- mechanical system
-        local cbp_inertia = 150
-
-        local function thevenin()
-            local denom = (R1^2 + (X1 + Xm)^2)
-
-            local Vth = V_ph * (Xm / math.sqrt(denom))
-            local Rth = R1 * (Xm^2 / denom)
-            local Xth = Xm * (X1*(X1 + Xm) + R1^2) / denom
-
-            return Vth, Rth, Xth
-        end
-
-        local Vth, Rth, Xth = thevenin()
-
-        local function torque_elec(omega_r)
-            local slip = (omega_sync - omega_r) / omega_sync
-            if slip < 1e-10 then slip = 1e-10 end
-
-            local R2s = R2 / slip
-
-            local denom = (Rth + R2s)^2 + (Xth + X2)^2
-
-            local Te = (3 * Vth^2 * R2s) / (omega_sync * denom)
-
-            return Te
-        end
-
-        local function motor_current(omega_r)
-            local slip = (omega_sync - omega_r) / omega_sync
-            if slip < 1e-10 then slip = 1e-10 end
-
-            local Zth_r = Rth
-            local Xth_r = Xth
-
-            local Zr_real = R2 / slip
-            local Zr_imag = X2
-
-            -- complex magnitude approximation:
-            local Z_total_real = Zth_r + Zr_real
-            local Z_total_imag = Xth_r + Zr_imag
-
-            local Z_mag = math.sqrt(Z_total_real^2 + Z_total_imag^2)
-
-            local I2 = Vth / Z_mag
-            local Im = V_ph / Xm
-
-            local I = math.sqrt(I2^2 + Im^2)
-            return I
-        end
-        -- vibe coded section end --
-
-
-        function pumpMotor()
-            local Te_raw = torque_elec(cbp_angular_velocity)
-
-            local alpha = 0.05
-            Te_CBP = math.min(Te_raw, (Te_CBP + alpha * (Te_raw - Te_CBP))) -- smoothed torque
-
-            local cbp_friction_torque = cbp_angular_velocity^2 * 0.002 + 300
-            local angular_accel = (Te_CBP - cbp_pump_torque - cbp_friction_torque) / cbp_inertia
-            cbp_current = motor_current(cbp_angular_velocity)
-            return math.max(0, (cbp_angular_velocity + angular_accel * dT))
-        end
-
-        local alpha = 1
-        if cbp_angular_velocity > 300 then
-            alpha = 0.1
-        end
-        cbp_angular_velocity = cbp_angular_velocity + alpha * (math.min(omega_sync, (pumpMotor())) - cbp_angular_velocity)
-        cbp_rpm = math.max(0, cbp_angular_velocity * (60/(2*math.pi)))
+        --motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
+        if cbp_pump_1 == "true" then cbp_1_voltage = 6000 else cbp_1_voltage = 0 end
+        cbp_rpm, cbp_1_current, cbp_motor_torque = inductionMotor(cbp_motor_specs, 150, cbp_angular_velocity, cbp_pump_torque, cbp_motor_torque, cbp_1_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cbp_mass_flow, cbp_pump_torque = pumpFlow(410, 100, cbp_rpm, 3000, cp_outlet_pressure*1000, 30, cbp_outlet_pressure*1000)
+        cbp_mass_flow, cbp_pump_torque = pumpFlow(400, 100, cbp_rpm, 3000, cp_outlet_pressure*1000, 30, cbp_outlet_pressure*1000)
 
         local compliance = 1
         cbp_outlet_pressure = cbp_outlet_pressure + compliance * (cbp_mass_flow - fwp_mass_flow) * dT
-        end
         -----------------
         -- CBP SIM END --
         -----------------
 
-
-
+        
+    
         ------------------
         -- CP SIM START --
         ------------------
-        function cp()
-        -- vibe coded section start --
+        cp_motor_specs = {
+        R1 = 0.16,
+        X1 = 1.1,
+        Xm = 20,
+        X2 = 0.9,
+        R2_run  = 0.12,
+        R2_start = 0.4
+        }
 
-        -- motor / grid constants (6kV, 50Hz, 2-pole)
-        if cp_pump_1 == "true" then V_ll = 6000 else V_ll = 0 end
-        local f = 50
-        local poles = 2
+        cp_angular_velocity = (cp_rpm * (2*math.pi))/60
 
-        local V_ph = V_ll / math.sqrt(3)
-        local omega_sync = 2 * math.pi * f  -- 3000 rpm synchronous speed
-
-        -- equivalent circuit parameters (referred)
-        local R1 = 0.16
-        local X1 = 1.1
-        local Xm = 20
-
-        --local R2 = 0.12
-        local X2 = 0.9
-
-        local R2_run  = 0.12   -- near-synchronous, low slip
-        local R2_start = 0.4  -- standstill, skin effect
-
-        local function effective_R2CP(slip)
-            -- linear blend between deep-bar and running values
-            local t = math.min(1, slip / 0.2)
-            return R2_run + t * (R2_start - R2_run)
-        end
-
-        local R2 = effective_R2CP(slip)
-
-        -- mechanical system
-        local cp_inertia = 150
-
-        local function theveninCP()
-            local denom = (R1^2 + (X1 + Xm)^2)
-
-            local Vth = V_ph * (Xm / math.sqrt(denom))
-            local Rth = R1 * (Xm^2 / denom)
-            local Xth = Xm * (X1*(X1 + Xm) + R1^2) / denom
-
-            return Vth, Rth, Xth
-        end
-
-        local Vth, Rth, Xth = theveninCP()
-
-        local function torque_elecCP(omega_r)
-            local slip = (omega_sync - omega_r) / omega_sync
-            if slip < 1e-10 then slip = 1e-10 end
-
-            local R2s = R2 / slip
-
-            local denom = (Rth + R2s)^2 + (Xth + X2)^2
-
-            local Te = (3 * Vth^2 * R2s) / (omega_sync * denom)
-
-            return Te
-        end
-
-        local function motor_currentCP(omega_r)
-            local slip = (omega_sync - omega_r) / omega_sync
-            if slip < 1e-10 then slip = 1e-10 end
-
-            local Zth_r = Rth
-            local Xth_r = Xth
-
-            local Zr_real = R2 / slip
-            local Zr_imag = X2
-
-            -- complex magnitude approximation:
-            local Z_total_real = Zth_r + Zr_real
-            local Z_total_imag = Xth_r + Zr_imag
-
-            local Z_mag = math.sqrt(Z_total_real^2 + Z_total_imag^2)
-
-            local I2 = Vth / Z_mag
-            local Im = V_ph / Xm
-
-            local I = math.sqrt(I2^2 + Im^2)
-            return I
-        end
-        -- vibe coded section end --
-
-
-        function pumpMotorCP()
-            local Te_raw = torque_elecCP(cp_angular_velocity)
-
-            local alpha = 0.05
-            Te = math.min(Te_raw, (Te + alpha * (Te_raw - Te))) -- smoothed torque
-
-            local cp_friction_torque = cp_angular_velocity^2 * 0.002 + 300
-            local angular_accel = (Te - cp_pump_torque - cp_friction_torque) / cp_inertia
-            cp_current = motor_currentCP(cp_angular_velocity)
-            return math.max(0, (cp_angular_velocity + angular_accel * dT))
-        end
-
-        local alpha = 1
-        if cp_angular_velocity > 300 then
-            alpha = 0.1
-        end
-        cp_angular_velocity = cp_angular_velocity + alpha * (math.min(omega_sync, (pumpMotorCP())) - cp_angular_velocity)
-        cp_rpm = cp_angular_velocity * (60/(2*math.pi))
+        --motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
+        if cp_pump_1 == "true" then cp_1_voltage = 6000 else cp_1_voltage = 0 end
+        cp_rpm, cp_1_current, cp_motor_torque = inductionMotor(cp_motor_specs, 150, cp_angular_velocity, cp_pump_torque, cp_motor_torque, cp_1_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cp_mass_flow, cp_pump_torque = pumpFlow(280, 140, cp_rpm, 3000, 4*1000, 30, cp_outlet_pressure*1000)
-
+        cp_mass_flow, cp_pump_torque = pumpFlow(270, 140, cp_rpm, 3000, 4*1000, 30, cp_outlet_pressure*1000)
 
         local compliance = 1
         cp_outlet_pressure = cp_outlet_pressure + compliance * (cp_mass_flow - cbp_mass_flow) * dT
-        end
         ----------------
         -- CP SIM END --
         ----------------
-        cbp()
-        cp()
 
         if data == 1 then
             print()
@@ -578,14 +500,16 @@ function simLoop()
             print("Flow: "..cbp_mass_flow)
             print("Torque: "..cbp_pump_torque)
             print("CBP Motor RPM: "..cbp_rpm)
-            print("CBP Motor current: "..cbp_current)
+            print("CBP Motor current: "..cbp_1_current)
             print("CBP Outlet: "..cbp_outlet_pressure)
             print(" == CP ==")
             print("Flow: "..cp_mass_flow)
             print("RPM: "..cp_rpm)
-            print("CBP Motor current: "..cp_current)
+            print("CBP Motor current: "..cp_1_current)
             print("Torque: "..cp_pump_torque)
             print("CP Outlet: "..cp_outlet_pressure)
+            print(cp_motor_torque)
+            print(cbp_motor_torque)
         end
 
         sendValues()
