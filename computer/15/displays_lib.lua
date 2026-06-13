@@ -65,15 +65,15 @@ function verticalGauge(x, y, value, range_bottom, range_top, minimum, maximum, t
 
         if size-i < math.floor(minimum_scaled) then
             term.setBackgroundColor(colours.brown)
-            term.write(" ")
+            term.write("\xB4")
         elseif size-i > math.floor(maximum_scaled) then
             term.setBackgroundColor(colours.brown)
-            term.write(" ")
+            term.write("\xB4")
         elseif size-i == math.floor(target_scaled) then
             term.setBackgroundColor(colours.yellow)
-            term.write(" ")
+            term.write("\xB4")
         else
-            term.write(" ") -- clear
+            term.write("\xB4") -- clear
         end
     end
     for i = 1, size do
