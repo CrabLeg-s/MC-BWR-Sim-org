@@ -58,56 +58,65 @@ function verticalGauge(x, y, value, range_bottom, range_top, minimum, maximum, t
     local target_scaled = (math.min(range_top, (target - range_bottom)) / range_top)*size
     local background = term.getBackgroundColor()
     local text = term.getTextColor()
-    for i = 1, size do -- print background
-        term.setCursorPos(x, y+i-1)
-        term.setBackgroundColor(background)
-        term.setTextColor(text)
 
-        if size-i < math.floor(minimum_scaled) then
-            term.setBackgroundColor(colours.brown)
-            term.write("\xB4")
-        elseif size-i > math.floor(maximum_scaled) then
-            term.setBackgroundColor(colours.brown)
-            term.write("\xB4")
-        elseif size-i == math.floor(target_scaled) then
-            term.setBackgroundColor(colours.yellow)
-            term.write("\xB4")
+    local function evaluateBackgroundColor(j) -- determines what the background colour should be at vertical position j
+        local colour
+        if j < math.floor(minimum_scaled) then
+            colour = colours.brown
+        elseif j > math.floor(maximum_scaled) then
+            colour = colours.brown
+        elseif j == math.floor(target_scaled) then
+            colour = colours.yellow
         else
-            term.write("\xB4") -- clear
+            colour = colours.black
         end
+        return colour
     end
+
+    for i = 1, size do -- print gauge background
+        term.setCursorPos(x, y+i-1)
+        term.setTextColor(text) -- set the colour of the little dashes to the original text colour
+        local gaugeBackground = evaluateBackgroundColor(size-i)
+        term.setBackgroundColor(gaugeBackground)
+        term.write("\xB4")
+    end
+
     for i = 1, size do
         term.setCursorPos(x, y+i-1)
-        term.setBackgroundColor(text)
-        term.setTextColor(background)
         if size-i == math.floor(value_scaled) or (value > range_top and i == 1) then -- on correct line
 
             local indicatorText = colours.white
-            local indicatorBackground = colours.black
-            if size-i < math.floor(minimum_scaled) then
-                indicatorText = colours.red
-                indicatorBackground = colours.brown
-            elseif size-i > math.floor(maximum_scaled) then
-                indicatorText = colours.red
-                indicatorBackground = colours.brown
-            elseif size-i == math.floor(target_scaled) then
-                indicatorText = colours.blue
-                indicatorBackground = colours.yellow
-            end
+            local indicatorBackground = evaluateBackgroundColor(size-i)
 
             local index = math.floor((value_scaled-(size-i))*10)
             if index < 3 then
                 term.setBackgroundColor(indicatorText)
                 term.setTextColor(indicatorBackground)
-                term.write("\x8F")
+                term.write("\x8B") -- middle
+
+                if i-1 < size-1 then -- don't write out of bounds
+                    term.setCursorPos(x, y+i)
+                    indicatorBackground = evaluateBackgroundColor(size-i-1)
+                    term.setBackgroundColor(indicatorBackground)
+                    term.setTextColor(indicatorText)
+                    term.write("\x81") -- bottom
+                end
             elseif index > 6 then
                 term.setBackgroundColor(indicatorBackground)
                 term.setTextColor(indicatorText)
-                term.write("\x83")
+                term.write("\x87") -- middle
+
+                if i-2 > -1 then -- don't write out of bounds
+                    term.setCursorPos(x, y+i-2)
+                    indicatorBackground = evaluateBackgroundColor(size-i+1)
+                    term.setBackgroundColor(indicatorBackground)
+                    term.setTextColor(indicatorText)
+                    term.write("\x90") -- top
+                end
             else
                 term.setBackgroundColor(indicatorBackground)
                 term.setTextColor(indicatorText)
-                term.write("\x8C")
+                term.write("\x9D") -- middle
             end
         end
     end
