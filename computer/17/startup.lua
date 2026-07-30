@@ -1,13 +1,16 @@
+-- FX HANDLER
+
 os.loadAPI("comm_manager.lua")
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(1)
 modem.open(2)
 
+ambience_sounds = false
+alarm_sounds = true
+
 local NUM_WORKERS = 5
 
 local queue = {}
-
-local rpm = 0
 
 local source_map = {
     device_turbine = "0 -60 -17",
@@ -70,6 +73,7 @@ local function customPlaySound(source, sound, pitch, volume)
     --end
 end
 
+local rpm = 0
 local function listener()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
@@ -136,7 +140,7 @@ end
 function turbineAudio()
     local pitch
     while true do
-        if rpm > 10 then
+        if rpm > 10 and ambience_sounds == true then
             pitch = rpm / 3000 + 0.5
             customPlaySound("device_turbine", "custom:turbines_ambient", pitch, 4)
             --print(pitch)
@@ -150,7 +154,7 @@ cbp_pump_1_previous = "false"
 function cbpAudio()
     local pitch
     while true do
-        if cbp_1_rpm ~= nil then
+        if cbp_1_rpm ~= nil and ambience_sounds == true then
             local main_pitch = cbp_1_rpm / 3000 + 0.5
             local hum_volume = (cbp_1_current / 1600) * 3
             local main_volume = (cbp_1_rpm / 3000) * 2
@@ -183,7 +187,7 @@ cp_pump_1_previous = "false"
 function cpAudio()
     local pitch
     while true do
-        if cp_1_rpm ~= nil then
+        if cp_1_rpm ~= nil and ambience_sounds == true then
             local main_pitch = cp_1_rpm / 3000 + 0.5
             local hum_volume = (cp_1_current / 1600) * 3
             local main_volume = (cp_1_rpm / 3000) * 2

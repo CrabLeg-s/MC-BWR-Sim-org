@@ -8,6 +8,10 @@ local function graphs()
     shell.run("term_graphs.lua")
 end
 
+local function music()
+    shell.run("music_player.lua")
+end
+
 local function uiManager()
     while true do
         local event, key = os.pullEvent("key")
@@ -16,8 +20,10 @@ local function uiManager()
             _G.selected = "logs"
         elseif key == keys.s then
             _G.selected = "graphs"
+        elseif key == keys.a then
+            _G.selected = "music"
         end
     end
 end
 
-parallel.waitForAll(logs, graphs, uiManager)
+parallel.waitForAll(logs, graphs, music, uiManager)

@@ -42,6 +42,7 @@ cp_angular_velocity = 0
 cp_rpm = 0
 cp_pump_torque = 0
 cp_motor_torque = 0
+cp_mass_flow = 0
 cp_pump_1 = "true"
 
 -- SEND OUTPUT VALUES TO COMM SERVER
@@ -62,6 +63,9 @@ local function sendValues()
         { "cbp_2_current", cbp_2_current },
         { "cp_1_current", cp_1_current },
         { "cp_2_current", cp_2_current },
+
+        { "cbp_1_torque", cbp_pump_torque },
+        { "cbp_1_efficiency", cbp_efficiency },
     }
 
     local parts = {}
@@ -111,8 +115,14 @@ function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, dis
     local K_dimensional = K / (2 * g * A^2)
 
     local H_static = height + (discharge_P - suction_P) / (rho * g)
+    
+    local P_sat = steam_properties.antoineP(discharge_T)
+    local cavitation_intensity = math.max(0, math.min(1, (P_sat - suction_P/1000) / P_sat))
 
-    local excess_head = shutoff_head*n^2 - H_static
+
+    local shutoff_head_eff = shutoff_head * (1-cavitation_intensity)
+
+    local excess_head = shutoff_head_eff*n^2 - H_static
 
     if excess_head <= 0 then
         pump_flow = 0
@@ -122,23 +132,26 @@ function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, dis
         (K_dimensional + flow_coefficient))
     end
 
-    local H_pump = (shutoff_head*n^2)-(flow_coefficient*pump_flow^2)
+    local H_pump = (shutoff_head_eff*n^2)-(flow_coefficient*pump_flow^2)
 
     local H_sys = K_dimensional*pump_flow^2 + H_static
     local pump_mass_flow = pump_flow * rho -- kg/s
     local pump_hydr_power = rho * g * pump_flow * H_pump
 
-    local efficiency_max = 0.85 -- could be made variable
-    local flow_BEP = math.max(0.001, (650 * n)) -- could be made variable
-    local k = 0.8 -- efficiency coefficient, could be made variable
-    local efficiency = efficiency_max * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2)
+    local efficiency_peak_coeff = 0.9 -- could be made variable
+    local flow_BEP = math.max(0.00001, (650 * n)) -- could be made variable - 650kg/s currently, scales with pump RPM
+    local k = 0.2 -- efficiency coefficient, could be made variable
+    local efficiency = efficiency_peak_coeff * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2)
 
     local rpm_coeff = 1000*(rpm/rated_rpm)
-    local base_power = (0.02*rpm_coeff) + (0.0005*rpm_coeff^2)
+    local base_power = (0.02*rpm_coeff) + (0.001*rpm_coeff^2)
 
-    local pump_power = math.max(base_power, (pump_hydr_power/1000 / efficiency)) -- kW
+    local pump_power = math.max(0, (base_power + (pump_hydr_power/1000) / efficiency)) -- kW
     local pump_torque = (pump_power*1000)/(math.max(50, pump_angular_velocity))
-    return pump_mass_flow, pump_torque
+
+    local efficiency_power = math.max(0.0001, pump_power) -- prevent division by zero
+    local pump_efficiency = (pump_hydr_power/1000/efficiency_power)*100
+    return pump_mass_flow, pump_torque, pump_efficiency, cavitation_intensity
 end
 
 function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, torque_old, V_ll, f)
@@ -397,7 +410,10 @@ function simLoop()
         -- PUMP SIM START --
         --------------------
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        fwp_mass_flow, fwp_shaft_torque = pumpFlow(500, 140, rpm, 5500, cbp_outlet_pressure*1000, 200, fwp_outlet_pressure*1000)
+        fwp_mass_flow_new, fwp_shaft_torque, fwp_eff, x = pumpFlow(500, 140, rpm, 5500, cbp_outlet_pressure*1000, 200, fwp_outlet_pressure*1000)
+
+        local alpha = 0.1
+        fwp_mass_flow = fwp_mass_flow + alpha * (fwp_mass_flow_new - fwp_mass_flow)
         ------------------
         -- PUMP SIM END --
         ------------------
@@ -416,12 +432,11 @@ function simLoop()
         local alpha = 0.07
         sparger_mass_outflow = sparger_mass_outflow + alpha * (sparger_outflow * rho - sparger_mass_outflow)
 
-        local compliance = 1
+        local compliance = 2
         fwp_outlet_pressure = fwp_outlet_pressure + compliance * (fwp_mass_flow - sparger_mass_outflow) * dT
         ------------------------
         -- FWP PIPING SIM END --
         ------------------------
-
 
 
         -------------------
@@ -443,10 +458,13 @@ function simLoop()
         cbp_rpm, cbp_1_current, cbp_motor_torque = inductionMotor(cbp_motor_specs, 150, cbp_angular_velocity, cbp_pump_torque, cbp_motor_torque, cbp_1_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cbp_mass_flow, cbp_pump_torque = pumpFlow(400, 100, cbp_rpm, 3000, cp_outlet_pressure*1000, 30, cbp_outlet_pressure*1000)
+        cbp_mass_flow_new, cbp_pump_torque, cbp_efficiency = pumpFlow(400, 100, cbp_rpm, 3000, cp_outlet_pressure*1000, 30, cbp_outlet_pressure*1000)
 
-        local compliance = 1
-        cbp_outlet_pressure = cbp_outlet_pressure + compliance * (cbp_mass_flow - fwp_mass_flow) * dT
+        local alpha = 0.1
+        cbp_mass_flow = cbp_mass_flow + alpha * (cbp_mass_flow_new - cbp_mass_flow)
+
+        local compliance = 2
+        cbp_outlet_pressure = math.max(0, (cbp_outlet_pressure + compliance * (cbp_mass_flow - fwp_mass_flow) * dT))
         -----------------
         -- CBP SIM END --
         -----------------
@@ -472,10 +490,13 @@ function simLoop()
         cp_rpm, cp_1_current, cp_motor_torque = inductionMotor(cp_motor_specs, 150, cp_angular_velocity, cp_pump_torque, cp_motor_torque, cp_1_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cp_mass_flow, cp_pump_torque = pumpFlow(270, 140, cp_rpm, 3000, 4*1000, 30, cp_outlet_pressure*1000)
+        cp_mass_flow_new, cp_pump_torque, cp_pump_eff = pumpFlow(270, 140, cp_rpm, 3000, 4*1000, 30, cp_outlet_pressure*1000)
 
-        local compliance = 1
-        cp_outlet_pressure = cp_outlet_pressure + compliance * (cp_mass_flow - cbp_mass_flow) * dT
+        local alpha = 0.1
+        cp_mass_flow = cp_mass_flow + alpha * (cp_mass_flow_new - cp_mass_flow)
+
+        local compliance = 2
+        cp_outlet_pressure = math.max(0, (cp_outlet_pressure + compliance * (cp_mass_flow - cbp_mass_flow) * dT))
         ----------------
         -- CP SIM END --
         ----------------
@@ -508,8 +529,7 @@ function simLoop()
             print("CBP Motor current: "..cp_1_current)
             print("Torque: "..cp_pump_torque)
             print("CP Outlet: "..cp_outlet_pressure)
-            print(cp_motor_torque)
-            print(cbp_motor_torque)
+            print(x)
         end
 
         sendValues()

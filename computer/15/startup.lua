@@ -195,7 +195,7 @@ alarms = {
     },
     cbp_1_overcurrent = {
         condition = function()
-            return cbp_1_current > 500
+            return false
         end,
         active = false,
         acknowledged = false,
@@ -207,7 +207,7 @@ alarms = {
     },
     cbp_2_overcurrent = {
         condition = function()
-            return cbp_2_current > 500
+            return false
         end,
         active = false,
         acknowledged = false,
@@ -219,7 +219,7 @@ alarms = {
     },
     cp_1_overcurrent = {
         condition = function()
-            return cp_1_current > 500
+            return false
         end,
         active = false,
         acknowledged = false,
@@ -231,7 +231,7 @@ alarms = {
     },
     cp_2_overcurrent = {
         condition = function()
-            return cp_2_current > 500
+            return false
         end,
         active = false,
         acknowledged = false,
@@ -312,7 +312,7 @@ end
 -- 7 SEGMENT DISPLAY CODE
 -- Should probably make this a library or something
 
-function printDiagram() -- condenser graphic
+function printDiagram() -- graphic
     term.redirect(mon1)
     term.setTextColor(colours.lightGrey)
     for i = 0, 7 do
@@ -479,30 +479,49 @@ end
 
 function annunciatorHandler()
     local flash_state = false
-    local prev_active_states = {}  -- track previous active state for all alarms
+    local slow_flash_state = false
+    local clock = 0
+    local prev_active_states = {}
 
     while true do
-        flash_state = not flash_state
+        clock = clock + 1
+        if clock == 4 then
+            clock = 0
+        end
+        flash_state = clock == 1 or clock == 3
+        slow_flash_state = clock == 2 or clock == 1
+
         local any_changed = false
 
         for name, alarm in pairs(alarms) do
             local condition = alarm.condition()
 
-            -- latch active
+
+            -- Alarm appears
             if condition then
                 alarm.active = true
+                alarm.cleared = false
             end
 
-            -- acknowledge handling
-            if rs.getInput("left") and alarm.active then
-                alarm.acknowledged = true
+            -- Acknowledge button
+            if rs.getInput("left") then
+                if alarm.active or alarm.cleared then
+                    alarm.acknowledged = true
+                end
             end
 
-            -- reset logic
-            if not condition then
+            -- Alarm condition disappears
+            if not condition and alarm.active then
                 alarm.active = false
+                alarm.cleared = true
+            end
+
+            -- Fully reset after acknowledgement of returned alarm
+            if alarm.cleared and alarm.acknowledged then
+                alarm.cleared = false
                 alarm.acknowledged = false
             end
+
 
             -- output logic
             if alarm.active then
@@ -511,20 +530,22 @@ function annunciatorHandler()
                 else
                     alarm.output = flash_state
                 end
+
+            elseif alarm.cleared then
+                -- condition cleared but not acknowledged
+                alarm.output = slow_flash_state
             else
                 alarm.output = false
             end
 
-            -- check if this alarm changed state
+
+            -- detect changes
             if prev_active_states[name] ~= alarm.output then
                 any_changed = true
             end
-
-            -- update previous state
             prev_active_states[name] = alarm.output
         end
 
-        -- play global sound if any alarm changed
         if any_changed then
             alarmspeaker.playSound("minecraft:block.lever.click", 0.3, 2)
         end
@@ -663,7 +684,7 @@ function printDisplays()
         term.write(" AMPS: "..math.floor(cbp_1_current).." A")
 
         term.setCursorPos(4+x, 21+y)
-        term.write(" FLOW: "..math.floor(cbp_1_flow).." kg/s")
+        term.write(" FLOW: "..math.floor(math.min(999,cbp_1_flow)).." kg/s")
         term.setCursorPos(5+x, 22+y)
         term.write(" BYP: N/A %")
     end
@@ -684,7 +705,7 @@ function printDisplays()
         term.write(" AMPS: "..math.floor(cbp_2_current).." A")
 
         term.setCursorPos(24+x, 21+y)
-        term.write(" FLOW: "..math.floor(cbp_2_flow).." kg/s")
+        term.write(" FLOW: "..math.floor(math.min(999,cbp_2_flow)).." kg/s")
         term.setCursorPos(25+x, 22+y)
         term.write(" BYP: N/A %")
         term.setBackgroundColor(colours.black)
@@ -706,7 +727,7 @@ function printDisplays()
         term.write(" AMPS: "..math.floor(cp_1_current).." A")
 
         term.setCursorPos(4+x, 21+y)
-        term.write(" FLOW: "..math.floor(cp_1_flow).." kg/s")
+        term.write(" FLOW: "..math.floor(math.min(999,cp_1_flow)).." kg/s")
         term.setCursorPos(5+x, 22+y)
         term.write(" BYP: N/A %")
     end
@@ -726,7 +747,7 @@ function printDisplays()
         term.write(" AMPS: "..math.floor(cp_2_current).." A")
 
         term.setCursorPos(24+x, 21+y)
-        term.write(" FLOW: "..math.floor(cp_2_flow).." kg/s")
+        term.write(" FLOW: "..math.floor(math.min(999,cp_2_flow)).." kg/s")
         term.setCursorPos(25+x, 22+y)
         term.write(" BYP: N/A %")
         term.setBackgroundColor(colours.black)

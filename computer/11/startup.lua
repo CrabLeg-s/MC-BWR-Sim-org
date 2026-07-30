@@ -1,5 +1,8 @@
 -- TURBINE MONITOR --
 
+-- for future OS implementation
+_G.selected = "graphs"
+
 -- Peripheral setup
 mon1 = peripheral.wrap("top")
 mon2 = peripheral.wrap("right")
@@ -307,21 +310,25 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
 
     -- annunciators:
 
-    annunciator(10, 3,  "TURBINE TRIP", alarms.trip.output, 1)
-    annunciator(31, 3,  "REVERSE POWER", alarms.rev_power.output, 1)
-    annunciator(52, 3,  "", false, 1)
+    annunciator(10, 2,  "A1", false, 1)
+    annunciator(31, 2,  "...", false, 1)
+    annunciator(52, 2,  "", false, 1)
 
-    annunciator(10, 5,  "", false, 1)
-    annunciator(31, 5,  "", false, 1)
-    annunciator(52, 5,  "", false, 3)
+    annunciator(10, 4,  "TURBINE TRIP", alarms.trip.output, 1)
+    annunciator(31, 4,  "REVERSE POWER", alarms.rev_power.output, 1)
+    annunciator(52, 4,  "", false, 1)
 
-    annunciator(10, 7,  "", false, 1)
-    annunciator(31, 7,  "", false, 1)
-    annunciator(52, 7,  "", false, 3)
+    annunciator(10, 6,  "", false, 1)
+    annunciator(31, 6,  "", false, 1)
+    annunciator(52, 6,  "", false, 3)
 
-    annunciator(10, 9,  "", false, 1)
-    annunciator(31, 9,  "", false, 1)
-    annunciator(52, 9,  "", false, 3)
+    annunciator(10, 8,  "", false, 1)
+    annunciator(31, 8,  "", false, 1)
+    annunciator(52, 8,  "", false, 3)
+
+    annunciator(10,10,  "", false, 1)
+    annunciator(31,10,  "", false, 1)
+    annunciator(52,10,  "", false, 3)
 end
 
 function annunciatorHandler()

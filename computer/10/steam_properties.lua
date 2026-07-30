@@ -211,6 +211,18 @@ function antoineT(P_kPa)
     return B / (A - math.log10(P_mmHg)) - C
 end
 
+function antoineP(T)
+    local A, B, C
+    if T < 100 then
+        A, B, C = 8.07131, 1730.63, 233.426
+    else
+        A, B, C = 8.14019, 1810.94, 244.485
+    end
+    local P_mmHg = 10^(A - B / (T + C))
+    local P_kPa = P_mmHg / 7.50062
+    return P_kPa
+end
+
 function getVaporEnthalpy(P)
     h = getLatentHeat(P) + getSatLiquidEnthalpy(P)
     return h

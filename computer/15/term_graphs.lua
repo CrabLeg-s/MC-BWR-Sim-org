@@ -18,7 +18,7 @@ horizontal_offset = 0
 
 local graphTitles = {
     {17, 1, colours.red, "CBP 1 RPM"},
-    {17, 2, colours.green, "N/A"},
+    {17, 2, colours.green, "CBP TORQUE"},
     {34, 1, colours.blue, "N/A"},
     {34, 2, colours.cyan, "MAIN PRS [10kPa]"},
 }
@@ -345,6 +345,13 @@ function updateValues()
             end
             cbp_1_rpm = state.cbp_1_rpm or 0
             addHistory(1, cbp_1_rpm)
+
+            cbp_1_torque = state.cbp_1_torque /10 or 0
+            addHistory(2, cbp_1_torque)
+
+            cbp_1_efficiency = state.cbp_1_efficiency * 10 or 0
+            addHistory(3, cbp_1_efficiency)
+
             steam_pressure = state.msl_pressure / 10 or 0
             addHistory(4, steam_pressure)
             sleep(1)

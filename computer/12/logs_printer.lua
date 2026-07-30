@@ -13,9 +13,23 @@ local queue = {}
 local lastline = ""
 
 local function printTop()
+    local w, h = term.getSize()
+
+    -- OS level bar
     term.setCursorPos(1, 1)
     term.setTextColor(colours.lightGrey)
-    term.write(" \xAE | LOGS | GRPH")
+    term.write(" \xAE | LOGS | GRPH | JKBX")
+
+
+    -- Program level bar
+    paintutils.drawFilledBox(1, 2, w, 3, colours.lightBlue)
+    term.setCursorPos(1, 2)
+    term.setTextColor(colours.black)
+    term.write(" TIKTEK | CO2")
+    term.setCursorPos(1, 3)
+    term.write(" CRABOS 4.0")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(colours.white)
 end
 
 local function writeToLog(msg)
@@ -68,9 +82,9 @@ local function printLogFile() -- initial print from log file
 
 
 
-        for i = 1, h - 2 do 
-            term.setCursorPos(1, i + 1)
-            term.write(lines[(h - 1) - i])
+        for i = 1, h - 4 do 
+            term.setCursorPos(1, i + 3)
+            term.write(lines[(h - 3) - i])
         end
 
         term.setCursorPos(1, h)

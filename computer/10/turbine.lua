@@ -106,6 +106,7 @@ end
 -- PID CONTROLLERS --
 ---------------------
 speed_setpoint_raw = 3000
+speed_setpoint_raw_old = 3000
 speed_setpoint = 3000
 ramp_rate = 1
 
@@ -215,22 +216,25 @@ function autoControlLoop()
         speed_setpoint = speed_setpoint_raw
     end
 
-    if turbine_trip == "false" then
+    if speed_setpoint_raw_old ~= speed_setpoint_raw then speed_setpoint = rpm end -- handle sudden setpoint change while rpm isn't at raw (requested) setpoint
+
+    if turbine_trip == "false" then -- set setpoint to zero on trip
     else
         speed_setpoint = 0
     end
 
-    if speed_setpoint == 0 then flow_setpoint_raw = 0
+    if speed_setpoint == 0 then flow_setpoint_raw = 0 -- zero flow at zero rpm
     else
         flow_setpoint_raw, rpm_integral = pid(speed_setpoint, rpm, rpm_integral, rpm_old, speed_setpointP, speed_setpointI, speed_setpointD, rpm_feedforward)
     end
+
 
     alpha = 0.2
     turbine_flow_setpoint = turbine_flow_setpoint + alpha * (math.max(0, flow_setpoint_raw) - turbine_flow_setpoint)
 
     rpm_old = rpm
 
-
+    speed_setpoint_raw_old = speed_setpoint_raw
 
 
 

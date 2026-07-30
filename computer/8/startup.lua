@@ -899,18 +899,27 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     end
 
     -- annunciators:
-    annunciator(2,  6,  "LOW PERIOD", false, 1)
-    annunciator(2,  8,  "HIGH THERMAL POWER", false, 1)
-    annunciator(2,  10, "LOW THERMAL POWER", false, 2)
-    annunciator(21, 6,  "TEMP IMBALANCE", true, 1)
-    annunciator(21, 8,  "HALF TRIP", false, 1)
-    annunciator(21, 10, "REACTOR TRIP", true, 1)
-    annunciator(41, 6,  "HIGH WATER LVL", false, 1)
-    annunciator(41, 8,  "LOW WATER LEVEL", true, 1)
-    annunciator(41, 10, "EXPOSED RODS", true, 1)
-    annunciator(60, 6,  "HIGH RPV PRESSURE", false, 1)
-    annunciator(60, 8,  "LOW RPV PRESSURE", true, 1)
-    annunciator(60, 10, "SCRAM BYPASS", true, 3)
+    annunciator(2,  2,  "A1", false, 1)
+    annunciator(2,  4,  "B1", false, 1)
+    annunciator(2,  6,  "C1", false, 1)
+    annunciator(2,  8,  "D1", false, 1)
+    annunciator(2,  10, "E1", false, 2)
+    annunciator(21, 2,  "A2", false, 1)
+    annunciator(21, 4,  "B2", false, 1)
+    annunciator(21, 6,  "C2", false, 1)
+    annunciator(21, 8,  "D2", false, 1)
+    annunciator(21, 10, "E2", false, 1)
+    annunciator(41, 2,  "A3", false, 1)
+    annunciator(41, 4,  "B3", false, 1)
+    annunciator(41, 6,  "C3", false, 1)
+    annunciator(41, 8,  "D3", false, 1)
+    annunciator(41, 10, "E3", false, 1)
+    annunciator(60, 2,  "A4", false, 1)
+    annunciator(60, 4,  "B4", false, 1)
+    annunciator(60, 6,  "C4", false, 1)
+    annunciator(60, 8,  "D4", false, 1)
+    annunciator(60, 10, "E4", false, 1)
+
 end
 
 vertical_pos = 1

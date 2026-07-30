@@ -27,7 +27,7 @@ function topBar()
 
     term.setCursorPos(1, 1)
     term.setTextColor(colours.lightGrey)
-    term.write(" \xAE | LOGS | GRPH")
+    term.write(" \xAE | LOGS | GRPH | JKBX")
 
 
     -- Program level bar
