@@ -21,14 +21,35 @@ local graphTitles = {
     {34, 2, colours.cyan, "MAIN PRS [10kPa]"},
 }
 
+function drawVolume()
+	paintutils.drawBox(26,1,47,1,colors.lightGray)
+	local width = math.floor(21 * (volume / 3) + 0.5)-1
+	if not (width == -1) then
+		paintutils.drawBox(26,1,27+width,1,colors.white)
+	end
+	if volume < 0.6 then
+		term.setCursorPos(27+width+2,1)
+		term.setBackgroundColor(colors.lightGray)
+		term.setTextColor(colors.white)
+	else
+		term.setCursorPos(27+width-3-(volume == 3 and 1 or 0),1)
+		term.setBackgroundColor(colors.white)
+		term.setTextColor(colors.black)
+	end
+	term.write(math.floor(100 * (volume / 3) + 0.5) .. "%")
+	term.setBackgroundColor(colours.black)
+	term.setTextColor(colours.white)
+end
+
 function topBar()
     local w, h = term.getSize()
     -- OS level bar (windows)
 
     term.setCursorPos(1, 1)
-    term.setBackgroundColor(colours.grey)
+	paintutils.drawFilledBox(1, 1, 25, 1, colours.grey)
+	paintutils.drawFilledBox(47, 1, w, 1, colours.grey)
+    drawVolume()
     term.setTextColor(colours.white)
-	term.clearLine()
 	term.setBackgroundColor(colours.lightGrey)
 	term.setCursorPos(2, 1)
 	term.write("->")

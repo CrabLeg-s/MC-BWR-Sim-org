@@ -1,4 +1,5 @@
 _G.selected = "graphs"
+_G.volume = 1.5
 
 local speaker = peripheral.wrap("speaker_11")
 

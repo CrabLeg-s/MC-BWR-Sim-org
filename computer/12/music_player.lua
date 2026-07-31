@@ -2,19 +2,62 @@ selected = false
 
 local speaker = peripheral.wrap("speaker_11")
 
-local function buttonPress()
+local function buttonPress(pitch)
     --speaker0.playSound("custom:smallalarm1", 0.5, 3)
-    speaker.playSound("minecraft:block.lever.click", 0.5, 2)
+	if pitch then
+		x = (pitch / 9) + 1.7
+	else
+		x = 2
+	end
+    speaker.playSound("minecraft:block.lever.click", 0.5, x)
 end
+
+
+
+
+local function fixTime(t)
+	return (t / 24) * 20 * 60
+end
+
+local function firstWord(str)
+	return str:match("^(%S+)")
+end
+
+function parseTime(str)
+	local h, m, s
+    
+	h, m, s = str:match("^(%d+):(%d+):(%d+)$")
+	if h then
+        return tonumber(h) * 3600 + tonumber(m) * 60 + tonumber(s)
+    end
+
+	m, s = str:match("^(%d+):(%d+)$")
+	if m then
+        return tonumber(m) * 60 + tonumber(s)
+    end
+	return nil, "Invalid time format"
+end
+
+function formatTime(seconds)
+    local minutes = math.floor(seconds / 60)
+    local secs = seconds % 60
+
+    return string.format("%02d:%02d", minutes, secs)
+end
+
+
+
+
+
 
 function topBar()
     local w, h = term.getSize()
     -- OS level bar (windows)
 
     term.setCursorPos(1, 1)
-    term.setBackgroundColor(colours.grey)
     term.setTextColor(colours.white)
-	term.clearLine()
+	paintutils.drawFilledBox(1, 1, 25, 1, colours.grey)
+	paintutils.drawFilledBox(47, 1, w, 1, colours.grey)
 	term.setBackgroundColor(colours.lightGrey)
 	term.setCursorPos(2, 1)
 	term.write("->")
@@ -30,7 +73,7 @@ function topBar()
     paintutils.drawFilledBox(1, 2, w, 3, colours.lightBlue)
     term.setCursorPos(1, 2)
     term.setTextColor(colours.black)
-    term.write(" TIKTEK | CO2")
+    term.write(" TIKTEK | CO2  Spotify Premium")
     term.setCursorPos(1, 3)
     term.write(" CRABOS 4.0")
     term.setBackgroundColor(colours.black)
@@ -53,8 +96,9 @@ local clicked_result = nil
 local playing = false
 local queue = {}
 local now_playing = nil
+local previous_playing = nil
+local initial_time = nil
 local looping = 0
-local volume = 1.5
 
 local playing_id = nil
 local last_download_url = nil
@@ -85,20 +129,21 @@ function redrawScreen()
 
 	    --Draw the three top tabs
         topBar()
+		drawVolume()
         
 	    tabs = {" Now Playing ", " Search "}
         
 	    for i=1,#tabs,1 do
     		if tab == i then
-			    term.setTextColor(colors.black)
-			    term.setBackgroundColor(colors.white)
+			    term.setTextColor(colors.white)
+			    term.setBackgroundColor(colors.lightGray)
 		    else
     			term.setTextColor(colors.white)
 			    term.setBackgroundColor(colors.gray)
 		    end
             
 
-		    term.setCursorPos((i==1 and 24 or i==2 and 38), 2)
+		    term.setCursorPos((i==1 and 26 or i==2 and 40), 3)
 		    term.write(tabs[i])
 	    end
 
@@ -109,6 +154,26 @@ function redrawScreen()
 	    end
         term.setBackgroundColor(colors.black)
     end
+end
+
+function drawVolume()
+	paintutils.drawBox(26,1,47,1,colors.lightGray)
+	local width = math.floor(21 * (volume / 3) + 0.5)-1
+	if not (width == -1) then
+		paintutils.drawBox(26,1,27+width,1,colors.white)
+	end
+	if volume < 0.6 then
+		term.setCursorPos(27+width+2,1)
+		term.setBackgroundColor(colors.lightGray)
+		term.setTextColor(colors.white)
+	else
+		term.setCursorPos(27+width-3-(volume == 3 and 1 or 0),1)
+		term.setBackgroundColor(colors.white)
+		term.setTextColor(colors.black)
+	end
+	term.write(math.floor(100 * (volume / 3) + 0.5) .. "%")
+	term.setBackgroundColor(colours.black)
+	term.setTextColor(colours.white)
 end
 
 function drawNowPlaying()
@@ -178,29 +243,25 @@ function drawNowPlaying()
 	end
 	term.setCursorPos(2 + 7 + 7, 8)
 	if looping == 0 then
-		term.write(" Loop Off ")
+		term.write(" Loop Off   ")
 	elseif looping == 1 then
 		term.write(" Loop Queue ")
 	else
-		term.write(" Loop Song ")
+		term.write(" Loop Song  ")
 	end
 
-	term.setCursorPos(2,10)
-	paintutils.drawBox(2,10,25,10,colors.gray)
-	local width = math.floor(24 * (volume / 3) + 0.5)-1
-	if not (width == -1) then
-		paintutils.drawBox(2,10,2+width,10,colors.white)
-	end
-	if volume < 0.6 then
-		term.setCursorPos(2+width+2,10)
-		term.setBackgroundColor(colors.gray)
-		term.setTextColor(colors.white)
+	drawVolume()
+
+	if now_playing ~= nil and initial_time ~= nil then
+		paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+		term.setCursorPos(3, 10)
+		local duration_s = parseTime(firstWord(now_playing.artist))
+		term.write(formatTime(math.floor((fixTime(os.time())-initial_time))) .."/"..formatTime(duration_s))
 	else
-		term.setCursorPos(2+width-3-(volume == 3 and 1 or 0),10)
-		term.setBackgroundColor(colors.white)
-		term.setTextColor(colors.black)
+		paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
 	end
-	term.write(math.floor(100 * (volume / 3) + 0.5) .. "%")
+
+
 
 	if #queue > 0 then
 		term.setBackgroundColor(colors.black)
@@ -222,6 +283,8 @@ function drawSearch()
 	term.setCursorPos(3,6)
 	term.setTextColor(colors.black)
 	term.write(last_search or "Search...")
+
+	drawVolume()
 
 	--Search results
 	if search_results ~= nil then
@@ -332,15 +395,16 @@ function uiLoop()
                     if _G.selected == "music" then
 					    if button == 1 then
     						-- Tabs
-						    if in_search_result == false then ---------------------------------------
-    							if y == 2 then
-								    if x < 37 then
+						    if in_search_result == false then 
+    							if y == 3 or y == 2 then
+								    if x < 40 then
     									tab = 1
 								    else
     									tab = 2
 								    end
                                     buttonPress()
 								    redrawScreen()
+									drawVolume()
 							    end
 						    end
                             
@@ -371,6 +435,7 @@ function uiLoop()
 										    in_search_result = true
 										    clicked_result = i
 										    redrawScreen()
+											drawVolume()
 									    end
 								    end
 							    end
@@ -452,6 +517,7 @@ function uiLoop()
 							    end
                                 
 							    redrawScreen()
+								drawVolume()
 						    elseif tab == 1 and in_search_result == false then
     							-- Now playing tab clicks
                                 
@@ -543,22 +609,8 @@ function uiLoop()
 								    end
 							    end
 
-							    if y == 10 then
-    								-- Volume slider
-								    if x >= 1 and x < 2 + 24 then
-                                        buttonPress()
-									    volume = (x - 1) / 24 * 3
-
-									    -- for _, speaker in ipairs(speakers) do
-									    -- 	speaker.stop()
-									    -- 	os.queueEvent("playback_stopped")
-									    -- end
-									    -- playing_id = nil
-									    -- os.queueEvent("audio_update")
-								    end
-							    end
-
 							    redrawScreen()
+								drawVolume()
 						    end
 					    end
                     end
@@ -567,31 +619,28 @@ function uiLoop()
 					local event, button, x, y = os.pullEvent("mouse_drag")
 
 					if button == 1 then
-
-						if tab == 1 and in_search_result == false then
-
-							if y >= 9 and y <= 11 then
-								-- Volume slider
-								if x >= 1 and x < 2 + 24 then
-									volume = (x - 1) / 24 * 3
-
-									-- for _, speaker in ipairs(speakers) do
-									-- 	speaker.stop()
-									-- 	os.queueEvent("playback_stopped")
-									-- end
-									-- playing_id = nil
-									-- os.queueEvent("audio_update")
-								end
+						if y == 1 then
+							-- Volume slider
+							if x >= 26 and x < 47 then
+								_G.volume = (x - 26) / 20 * 3
+								buttonPress(_G.volume)
+								-- for _, speaker in ipairs(speakers) do
+								-- 	speaker.stop()
+								-- 	os.queueEvent("playback_stopped")
+								-- end
+								-- playing_id = nil
+								-- os.queueEvent("audio_update")
 							end
-
-							redrawScreen()
 						end
+						redrawScreen()
+						drawVolume()
 					end
 				end,
 				function()
 					local event = os.pullEvent("redraw_screen")
 
 					redrawScreen()
+					drawVolume()
 				end
 			)
 		end
@@ -622,6 +671,7 @@ function audioLoop()
 					if not chunk then
 						if looping == 2 or (looping == 1 and #queue == 0) then
 							playing_id = nil
+							initial_time = nil
 						elseif looping == 1 and #queue > 0 then
 							table.insert(queue, now_playing)
 							now_playing = queue[1]
@@ -660,6 +710,9 @@ function audioLoop()
 								local name = peripheral.getName(speaker)
 								if #speakers > 1 then
 									if speaker.playAudio(buffer, volume) then
+										if initial_time == nil then
+											initial_time = fixTime(os.time())
+										end
 										parallel.waitForAny(
 											function()
 												repeat until select(2, os.pullEvent("speaker_audio_empty")) == name
@@ -670,6 +723,7 @@ function audioLoop()
 											end
 										)
 										if not playing or playing_id ~= thisnowplayingid then
+											initial_time = nil 
 											return
 										end
 									end
@@ -766,4 +820,23 @@ function checkSwitched()
     end
 end
 
-parallel.waitForAny(uiLoop, audioLoop, httpLoop, checkSwitched)
+function secondLoop()
+	while true do
+		if _G.selected == "music" and tab == 1 then
+			term.setTextColor(colors.white)
+			term.setBackgroundColor(colors.gray)
+
+			if now_playing ~= nil and initial_time ~= nil then
+				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+				term.setCursorPos(3, 10)
+				local duration_s = parseTime(firstWord(now_playing.artist))
+				term.write(formatTime(math.floor((fixTime(os.time())-initial_time))) .."/"..formatTime(duration_s))
+			else
+				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+			end
+		end
+		sleep(0.1)
+	end
+end
+
+parallel.waitForAny(uiLoop, audioLoop, httpLoop, checkSwitched, secondLoop)
