@@ -256,7 +256,9 @@ function drawNowPlaying()
 		paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
 		term.setCursorPos(3, 10)
 		local duration_s = parseTime(firstWord(now_playing.artist))
-		term.write(formatTime(math.floor((fixTime(os.time())-initial_time))) .."/"..formatTime(duration_s))
+		local playtime_s = math.floor((fixTime(os.time())-initial_time))
+		if playtime_s < 0 then playtime_s = playtime_s + 1200 end
+		term.write(formatTime(playtime_s) .."/"..formatTime(duration_s))
 	else
 		paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
 	end
@@ -677,17 +679,20 @@ function audioLoop()
 							now_playing = queue[1]
 							table.remove(queue, 1)
 							playing_id = nil
+							initial_time = nil
 						else
 							if #queue > 0 then
 								now_playing = queue[1]
 								table.remove(queue, 1)
 								playing_id = nil
+								initial_time = nil
 							else
 								now_playing = nil
 								playing = false
 								playing_id = nil
 								is_loading = false
 								is_error = false
+								initial_time = nil
 							end
 						end
 
@@ -739,11 +744,13 @@ function audioLoop()
 											end
 										)
 										if not playing or playing_id ~= thisnowplayingid then
+											initial_time = nil
 											return
 										end
 									end
 								end
 								if not playing or playing_id ~= thisnowplayingid then
+									initial_time = nil
 									return
 								end
 							end
@@ -753,11 +760,13 @@ function audioLoop()
 						if not ok then
 							needs_next_chunk = 2
 							is_error = true
+							initial_time = nil
 							break
 						end
 						
 						-- If we're not playing anymore, exit the chunk processing loop
 						if not playing or playing_id ~= thisnowplayingid then
+							initial_time = nil
 							break
 						end
 					end
@@ -830,9 +839,11 @@ function secondLoop()
 				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
 				term.setCursorPos(3, 10)
 				local duration_s = parseTime(firstWord(now_playing.artist))
-				term.write(formatTime(math.floor((fixTime(os.time())-initial_time))) .."/"..formatTime(duration_s))
+				local playtime_s = math.floor((fixTime(os.time())-initial_time))
+				if playtime_s < 0 then playtime_s = playtime_s + 1200 end
+				term.write(formatTime(playtime_s).."/"..formatTime(duration_s))
 			else
-				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey) 
 			end
 		end
 		sleep(0.1)
