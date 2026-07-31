@@ -9,6 +9,7 @@ msiv = true
 trip_button1 = false
 trip_button2 = false
 
+rpm = 0
 speed_setpoint = 2000
 speed_setpoint_temp = 2000
 
@@ -452,7 +453,12 @@ end
 function updateValues()
     while true do
         sendValues()
-
+        if rpm > speed_setpoint - 25 and rpm < speed_setpoint + 25 and ramp_rate > 2 then
+            ramp_rate = 2
+        end
+        if rpm > speed_setpoint - 10 and rpm < speed_setpoint + 10 and ramp_rate > 1 then
+            ramp_rate = 1
+        end
         sleep(0.08)
     end
 end
@@ -471,11 +477,14 @@ function readUpdates()
                     state[key] = tonumber(value) or value
                 end
             end
+            turbine_steam_inflow = state.turbine_steam_inflow
             low_vacuum_trip = state.input_trip_turbine_lowvacuum
 
-            if low_vacuum_trip == "true" then
+            if low_vacuum_trip == "true" and turbine_steam_inflow > 1 then
                 speed_setpoint_temp = 0
                 speed_setpoint = 0
+                trip_button1 = true
+                trip_button2 = true
             end
         end
     end

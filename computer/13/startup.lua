@@ -351,30 +351,49 @@ end
 
 function annunciatorHandler()
     local flash_state = false
-    local prev_active_states = {}  -- track previous active state for all alarms
+    local slow_flash_state = false
+    local clock = 0
+    local prev_active_states = {}
 
     while true do
-        flash_state = not flash_state
+        clock = clock + 1
+        if clock == 4 then
+            clock = 0
+        end
+        flash_state = clock == 1 or clock == 3
+        slow_flash_state = clock == 2 or clock == 1
+
         local any_changed = false
 
         for name, alarm in pairs(alarms) do
             local condition = alarm.condition()
 
-            -- latch active
+
+            -- Alarm appears
             if condition then
                 alarm.active = true
+                alarm.cleared = false
             end
 
-            -- acknowledge handling
-            if rs.getInput("left") and alarm.active then
-                alarm.acknowledged = true
+            -- Acknowledge button
+            if rs.getInput("left") then
+                if alarm.active or alarm.cleared then
+                    alarm.acknowledged = true
+                end
             end
 
-            -- reset logic
-            if not condition then
+            -- Alarm condition disappears
+            if not condition and alarm.active then
                 alarm.active = false
+                alarm.cleared = true
+            end
+
+            -- Fully reset after acknowledgement of returned alarm
+            if alarm.cleared and alarm.acknowledged then
+                alarm.cleared = false
                 alarm.acknowledged = false
             end
+
 
             -- output logic
             if alarm.active then
@@ -383,20 +402,22 @@ function annunciatorHandler()
                 else
                     alarm.output = flash_state
                 end
+
+            elseif alarm.cleared then
+                -- condition cleared but not acknowledged
+                alarm.output = slow_flash_state
             else
                 alarm.output = false
             end
 
-            -- check if this alarm changed state
+
+            -- detect changes
             if prev_active_states[name] ~= alarm.output then
                 any_changed = true
             end
-
-            -- update previous state
             prev_active_states[name] = alarm.output
         end
 
-        -- play global sound if any alarm changed
         if any_changed then
             alarmspeaker.playSound("minecraft:block.lever.click", 0.3, 2)
         end

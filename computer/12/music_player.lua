@@ -12,9 +12,18 @@ function topBar()
     -- OS level bar (windows)
 
     term.setCursorPos(1, 1)
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colours.lightGrey)
-    term.write(" \xAE | LOGS | GRPH | JKBX")
+    term.setBackgroundColor(colours.grey)
+    term.setTextColor(colours.white)
+	term.clearLine()
+	term.setBackgroundColor(colours.lightGrey)
+	term.setCursorPos(2, 1)
+	term.write("->")
+	term.setCursorPos(5, 1)
+	term.write(" LOGS ")
+	term.setCursorPos(12, 1)
+	term.write(" GRPH ")
+	term.setCursorPos(19, 1)
+	term.write(" JKBX ")
 
 
     -- Program level bar
@@ -61,7 +70,7 @@ local decoder = require "cc.audio.dfpwm".make_decoder()
 local needs_next_chunk = 0
 local buffer
 
-local speakers = { peripheral.wrap("speaker_18") }
+local speakers = { peripheral.wrap("speaker_18"), peripheral.wrap("speaker_19") }
 
 function redrawScreen()
     if _G.selected == "music" then

@@ -64,7 +64,6 @@ local function sendValues()
     modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
 end
 
-
 function readUpdates()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
@@ -81,12 +80,25 @@ function readUpdates()
             manual_trip = state.input_trip_turbine_manual 
             low_vacuum_trip = state.input_trip_turbine_lowvacuum
 
-            if manual_trip == "true" then
-                turbine_trip = "Manual trip"
-            elseif low_vacuum_trip == "true" then
-                turbine_trip = "Low vacuum"
-            else
-                turbine_trip = "false"
+
+
+            -- Protection system trip <example: low vacuum> gets detected by the turbine control panel -> control panel issues a manual trip (which sends a trip signal) so the operator can reset it
+            -- scuffed implementation? probably
+            if turbine_trip == "false" and trb_steam_inflow > 1 then
+                -- Only set a trip "reason" if the previous trip is "false", and if there's steam flow through the turbine
+
+                if low_vacuum_trip == "true" then 
+                    turbine_trip = "Low vacuum"
+
+
+
+                elseif manual_trip == "true" then -- keep manual trip last
+                    turbine_trip = "Manual trip"
+                end
+            end
+
+            if manual_trip == "false" then -- reset condition when manual trip clears
+                turbine_trip = "false" -- operator reset
             end
 
 

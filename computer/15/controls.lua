@@ -191,7 +191,7 @@ function main()
         term.write("TTK")
         term.setTextColor(colours.white)
         term.setCursorPos(2, 1)
-        term.write("CONDENSER CONTROL PANEL")
+        term.write("CONDENSATE & FEEDWATER CONTROL PANEL")
         term.setBackgroundColor(colours.black)
 
         calculateValues()

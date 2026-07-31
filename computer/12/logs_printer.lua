@@ -17,8 +17,18 @@ local function printTop()
 
     -- OS level bar
     term.setCursorPos(1, 1)
-    term.setTextColor(colours.lightGrey)
-    term.write(" \xAE | LOGS | GRPH | JKBX")
+    term.setBackgroundColor(colours.grey)
+    term.setTextColor(colours.white)
+	term.clearLine()
+	term.setBackgroundColor(colours.lightGrey)
+	term.setCursorPos(2, 1)
+	term.write("->")
+	term.setCursorPos(5, 1)
+	term.write(" LOGS ")
+	term.setCursorPos(12, 1)
+	term.write(" GRPH ")
+	term.setCursorPos(19, 1)
+	term.write(" JKBX ")
 
 
     -- Program level bar
@@ -127,10 +137,12 @@ end
 local function printLine()
     local messageData = table.remove(queue, 1) -- key, oldvalue, newvalue, time
 
+    -- remove "input_" from key
     local cleanKey = messageData[1]:gsub("^input_", "") 
     local normalPrint = true
     local proceedPrint = true
 
+    -- shorten/replace certain names
     if cleanKey == "vacuum_breaker" then cleanKey = "VACBRK" end
     if cleanKey == "hotwell_makeup" then cleanKey = "HWMU" end
     if cleanKey == "hotwell_drain" then cleanKey = "HWDN" end
@@ -139,15 +151,19 @@ local function printLine()
     if cleanKey == "pressure_setpoint" then cleanKey = "PRS_SET" end
     if cleanKey == "synchronized" then cleanKey = "GEN_SYNC" end
 
+
+    -- don't print a normal message for "input_trip_" keys
     if cleanKey:match("^trip_") then 
-        proceedPrint = false -- don't write anything
+        proceedPrint = false
     end
 
+    -- abnormal print for turbine trip
     if cleanKey == "turbine_trip" then 
         normalPrint = false
         cleanKey = "TURBINE TRIP" 
     end
 
+    -- print normal log messages, write to log when written
     if normalPrint and proceedPrint then
         local realtime = textutils.formatTime(messageData[4], true)
         local msg = "[" .. realtime .. "] " .. cleanKey .. " " .. messageData[2] .. " -> " .. messageData[3]
@@ -161,7 +177,8 @@ local function printLine()
         lastline = ""
         writeToLog(msg)
         
-    elseif proceedPrint then -- abnormal messages -> trips, events
+    -- abnormal messages -> trips, events
+    elseif proceedPrint then 
         writeToLog("----------------------------") -- draw top border
         printLogFile()
 

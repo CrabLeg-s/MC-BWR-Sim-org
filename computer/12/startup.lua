@@ -1,5 +1,12 @@
 _G.selected = "graphs"
 
+local speaker = peripheral.wrap("speaker_11")
+
+local function buttonPress()
+    --speaker0.playSound("custom:smallalarm1", 0.5, 3)
+    speaker.playSound("minecraft:block.lever.click", 0.5, 2)
+end
+
 local function logs()
     shell.run("logs_printer.lua")
 end
@@ -14,14 +21,18 @@ end
 
 local function uiManager()
     while true do
-        local event, key = os.pullEvent("key")
-
-        if key == keys.w then
-            _G.selected = "logs"
-        elseif key == keys.s then
-            _G.selected = "graphs"
-        elseif key == keys.a then
-            _G.selected = "music"
+        local event, button, x, y = os.pullEvent("mouse_click")
+		if button == 1 and y == 1 then
+            if x > 5 and x < 10 then
+                _G.selected = "logs"
+                buttonPress()
+            elseif x > 12 and x < 17 then
+                _G.selected = "graphs"
+                buttonPress()
+            elseif x > 19 and x < 24 then
+                _G.selected = "music"
+                buttonPress()
+            end
         end
     end
 end

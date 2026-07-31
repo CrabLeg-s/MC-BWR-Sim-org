@@ -16,7 +16,6 @@ steam_R = 461.5 -- J/(kg*K)
 NCG_R = 286.9 -- J/(kg*K) for NCGs (air)
 steam_molar_mass = 18.015 --kg/mol
 ncg_molar_mass = 28.97 --kg/mol, this is for air (turbine sealing leakage)
-mixture_molar_mass = 46.985 --kg/mol
 atmospheric_P = 101325
 
 condenser_tube_ID = 0.019 -- inner diameter
@@ -243,7 +242,7 @@ function simLoop()
         ncg_inleakage = ncg_inleakage + vacuum_breaker_flow
         
         -- Tube side heat transfer
-        cooling_water_temp_outflow = math.min(condenser_tube_ID_temp - 0.1, (cooling_water_temp_outflow))
+        cooling_water_temp_outflow = math.min(condenser_tube_ID_temp, (cooling_water_temp_outflow))
         cooling_water_temp_average = (cooling_water_temp_inflow + cooling_water_temp_outflow) / 2
         TTD = steam_satT - cooling_water_temp_outflow
         
@@ -264,19 +263,32 @@ function simLoop()
         -- The Gnielinski correlation is preferable for laminar flow (supposedly) (not used)
         Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
         
-        --NCG stuff--
-        if condenser_steam_mass == 0 or ncg_mass == 0 then -- prevent division by zero
-            f_NCG = 1
+        -- NCG heat transfer degradation
+        local total_gas_mass = condenser_steam_mass + ncg_mass
+
+        if total_gas_mass <= 0 or ncg_mass <= 0 then
             ncg_fraction = 0
+            f_NCG = 1
         else
-        
-            ncg_fraction = ncg_mass / (condenser_steam_mass + ncg_mass)
-            local term1 = (1 - ncg_fraction) ^ 0.95
-            local term2 = (1 + (ncg_fraction / (1 - ncg_fraction)) * (steam_molar_mass / ncg_molar_mass)) ^ (-0.5)
+            ncg_fraction = ncg_mass / total_gas_mass
+
+            -- Numerical protection
+            ncg_fraction = math.max(0, math.min(0.95, ncg_fraction))
+
+            local steam_to_ncg_ratio = steam_molar_mass / ncg_molar_mass
+            local ncg_ratio = ncg_fraction / (1 - ncg_fraction)
+
+            local term1 = (1 - ncg_fraction)^0.95
+            local term2 = (1 + ncg_ratio * steam_to_ncg_ratio)^(-0.5)
+
             f_NCG = term1 * term2
+
+            -- Prevent total collapse of heat transfer due to numerical spikes
+            f_NCG = math.max(0.01, math.min(1, f_NCG))
         end
-        -- f_NCG - coefficient based on the presence of non condensable gases in the condenser
-        cw_heat_transfer_coeff = f_NCG * Nusselt*(cooling_water_thermal_conductivity/condenser_tube_ID)
+
+        cw_heat_transfer_coeff = f_NCG * Nusselt *
+            (cooling_water_thermal_conductivity / condenser_tube_ID)
         
         
         
@@ -295,8 +307,9 @@ function simLoop()
         h_fg_eff = steam_latent_heat + 0.68 * (condensate_film_specific_heat/1000) * steam_sat_condenser_OD_dT
         
         g_constant = 9.81
-        
-        steam_heat_transfer_coefficient = n_vertical_tubes^(-1/6) * 0.725 * ((condensate_film_density*(condensate_film_density-steam_density) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*condenser_tube_OD*(steam_sat_condenser_OD_dT)))^(1/4)
+        local density_difference = math.max(0.001, condensate_film_density-steam_density)
+
+        steam_heat_transfer_coefficient = n_vertical_tubes^(-1/6) * 0.725 * ((condensate_film_density*(density_difference) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*condenser_tube_OD*(steam_sat_condenser_OD_dT)))^(1/4)
         
 
         
@@ -348,6 +361,9 @@ function simLoop()
         local n_ncg   = ncg_mass / ncg_molar_mass -- ncg moles
         local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
         local y_ncg   = n_ncg / (n_ncg + n_steam)  -- mole/volume fraction
+        local y_steam = 1 - y_ncg
+        local mixture_molar_mass = y_steam * steam_molar_mass 
+                                 + y_ncg * ncg_molar_mass
         local sjae_ncg_extracted   = sjae_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
         local sjae_steam_extracted = sjae_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
         
@@ -359,7 +375,10 @@ function simLoop()
         -- SJAE STAGE 2A
         local n_ncgA   = intercondenser_ncg_mass / ncg_molar_mass -- ncg moles
         local n_steamA = intercondenser_steam_mass / steam_molar_mass -- steam moles
-        local y_ncgA   = n_ncgA / (n_ncgA + n_steamA)  -- mole/volume fraction
+        local y_ncgA   = n_ncgA / (n_ncgA + n_steamA)  -- mole fraction
+        local y_steam = 1 - y_ncg
+        local mixture_molar_mass = y_steam * steam_molar_mass 
+                                 + y_ncg * ncg_molar_mass
         local sjae_ncg_extractedA   = sjaeA_mass_flow * y_ncgA * (ncg_molar_mass / mixture_molar_mass)
         local sjae_steam_extractedA = sjaeA_mass_flow * (1 - y_ncgA) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
 
@@ -396,6 +415,12 @@ function simLoop()
 
     
         -- CAR
+        local n_ncg   = ncg_mass / ncg_molar_mass -- ncg moles
+        local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
+        local y_ncg   = n_ncg / (n_ncg + n_steam)  -- mole/volume fraction
+        local y_steam = 1 - y_ncg
+        local mixture_molar_mass = y_steam * steam_molar_mass 
+                                 + y_ncg * ncg_molar_mass
         local car_ncg_extracted = car_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
         local car_steam_extracted = car_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass)
         
@@ -418,13 +443,9 @@ function simLoop()
             print("SJAE: "..sjae_mass_flow.." CAR: "..car_mass_flow)
             print("SJAE NCG: "..sjae_ncg_extracted.." CAR: "..car_ncg_extracted)
             print("SJAE STEAM: "..sjae_steam_extracted.." CAR: "..car_steam_extracted)
-            print("NCG: "..sjae_ncg_extracted)
-            print("STEAM: "..sjae_steam_extracted)
-            print(Q_water.. "  " ..condenser_tube_ID_temp)
-            print(Q_steam.. "  "..condenser_tube_OD_temp)
-            --print(intercondenser_pressure)
-            --print(intercondenser_steam_mass)
-            --print(intercondenser_ncg_mass)
+            print(intercondenser_pressure/1000)
+            print(intercondenser_steam_mass)
+            print(intercondenser_ncg_mass)
         end
 
         sendValues()
