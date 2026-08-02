@@ -9,6 +9,16 @@ cbp_pump_2 = false
 fwp_pump_1 = true
 fwp_pump_2 = false
 
+fwp_pump_1_lp = true
+fwp_pump_2_lp = true
+fwp_pump_1_hp = true
+fwp_pump_2_hp = true
+
+fwp_pump_1_lp_status = 0
+fwp_pump_1_hp_status = 0
+fwp_pump_2_lp_status = 0
+fwp_pump_2_hp_status = 0
+
 cp_pump_1 = true
 cp_pump_2 = false
 
@@ -24,14 +34,20 @@ mon2.setPaletteColor(colours.cyan, 0x0A6B0A) -- mode selector light
 mon2.setPaletteColor(colours.green, 0x021702) -- indicator off
 mon2.setPaletteColor(colours.yellow, 0x1C1C3D) 
 
-function pump_switch(x, y, name, status, flashoff)
+function pump_switch(x, y, name, status, flashoff, flashon)
 
-    if not flashoff then
+    local trip
+    local start
+
+    if not flashoff and not flashon then
         trip = status and colours.brown or colours.red
         start = status and colours.cyan or colours.green
-    else
+    elseif flashoff then -- OFF indicator flashing
         trip = flash_state and colours.brown or colours.red
         start = colours.green
+    elseif flashon then -- ON indicator flashing
+        trip = colours.brown 
+        start = flash_state and colours.green or colours.cyan
     end
 
     -- write pump name
@@ -161,10 +177,33 @@ function FWP_SUPPLY(xpos, ypos)
     term.setCursorPos(xpos+1, ypos)
     term.write("FWPT STEAM SUPPLY VLV")
 
-    pump_switch(xpos + 1, ypos + 1, "LP-1", lpsv_1)
-    pump_switch(xpos + 6, ypos + 1, "HP-1", hpsv_1)
-    pump_switch(xpos + 12, ypos + 1, "LP-2", lpsv_2)
-    pump_switch(xpos + 17, ypos + 1, "HP-2", hpsv_2)
+    local fwp1lpOPEN = false
+    local fwp2lpOPEN = false
+    local fwp1lpCLOSE = false
+    local fwp2lpCLOSE = false
+    local fwp1hpOPEN = false
+    local fwp2hpOPEN = false
+    local fwp1hpCLOSE = false
+    local fwp2hpCLOSE = false
+
+    if tonumber(fwp_pump_1_lp_status) < 0.99 and tonumber(fwp_pump_1_lp_status) > 0.01 then
+        if fwp_pump_1_lp then fwp1lpOPEN = true else fwp1lpCLOSE = true end
+    end
+    if tonumber(fwp_pump_2_lp_status) < 0.99 and tonumber(fwp_pump_2_lp_status) > 0.01 then
+        if fwp_pump_2_lp then fwp2lpOPEN = true else fwp2lpCLOSE = true end
+    end
+
+    if tonumber(fwp_pump_1_hp_status) < 0.99 and tonumber(fwp_pump_1_hp_status) > 0.01 then
+        if fwp_pump_1_hp then fwp1hpOPEN = true else fwp1hpCLOSE = true end
+    end
+    if tonumber(fwp_pump_2_hp_status) < 0.99 and tonumber(fwp_pump_2_hp_status) > 0.01 then
+        if fwp_pump_2_hp then fwp2hpOPEN = true else fwp2hpCLOSE = true end
+    end
+
+    pump_switch(xpos + 1, ypos + 1, "LP-1", fwp_pump_1_lp, fwp1lpCLOSE, fwp1lpOPEN)
+    pump_switch(xpos + 6, ypos + 1, "HP-1", fwp_pump_1_hp, fwp1hpCLOSE, fwp1hpOPEN)
+    pump_switch(xpos + 12, ypos + 1, "LP-2", fwp_pump_2_lp, fwp2lpCLOSE, fwp2lpOPEN)
+    pump_switch(xpos + 17, ypos + 1, "HP-2", fwp_pump_2_hp, fwp2hpCLOSE, fwp2hpOPEN)
 end
 
 function calculateValues()
@@ -204,7 +243,7 @@ function draw()
     CP(2, 3)
     CBP(14, 3)
     FWP(2, 7)
-    FWP_SUPPLY(14, 7)
+    FWP_SUPPLY(56, 7)
 end
 
 function interact() -- Button interactions
@@ -254,6 +293,26 @@ function interact() -- Button interactions
             elseif checkTouched(10, 9, 12, 10, x, y) then
                 fwp_pump_2 = true
             end
+
+            if checkTouched(57, 9, 58, 10, x, y) then
+                fwp_pump_1_lp = false
+            elseif checkTouched(59, 9, 61, 10, x, y) then
+                fwp_pump_1_lp = true
+            elseif checkTouched(62, 9, 63, 10, x, y) then
+                fwp_pump_1_hp = false
+            elseif checkTouched(64, 9, 66, 10, x, y) then
+                fwp_pump_1_hp = true
+            end
+
+            if checkTouched(68, 9, 69, 10, x, y) then
+                fwp_pump_2_lp = false
+            elseif checkTouched(70, 9, 72, 10, x, y) then
+                fwp_pump_2_lp = true
+            elseif checkTouched(73, 9, 74, 10, x, y) then
+                fwp_pump_2_hp = false
+            elseif checkTouched(75, 9, 77, 10, x, y) then
+                fwp_pump_2_hp = true
+            end
         end
     end
 end
@@ -272,7 +331,12 @@ local function sendValues()
         { "input_fwp_pump_1", fwp_pump_1 },
         { "input_fwp_pump_2", fwp_pump_2 },
         { "input_cp_pump_1", cp_pump_1 },
-        { "input_cp_pump_2", cp_pump_2 }
+        { "input_cp_pump_2", cp_pump_2 },
+        { "input_fwp_pump_1_lp", fwp_pump_1_lp },
+        { "input_fwp_pump_1_hp", fwp_pump_1_hp },
+        { "input_fwp_pump_2_lp", fwp_pump_2_lp },
+        { "input_fwp_pump_2_hp", fwp_pump_2_hp }
+        
     }
 
     local parts = {}
@@ -310,6 +374,11 @@ function readUpdates()
                 end
             end
             condenser_pressure = state.condenser_pressure
+
+            fwp_pump_1_lp_status = state.fwp_pump_1_lp_status
+            fwp_pump_1_hp_status = state.fwp_pump_1_hp_status
+            fwp_pump_2_lp_status = state.fwp_pump_2_lp_status
+            fwp_pump_2_hp_status = state.fwp_pump_2_hp_status
         end
     end
 end

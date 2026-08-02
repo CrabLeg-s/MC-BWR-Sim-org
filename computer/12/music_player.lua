@@ -70,7 +70,7 @@ function topBar()
 
 
     -- Program level bar
-    paintutils.drawFilledBox(1, 2, w, 3, colours.lightBlue)
+    paintutils.drawFilledBox(1, 2, w, 3, colours.green)
     term.setCursorPos(1, 2)
     term.setTextColor(colours.black)
     term.write(" TIKTEK | CO2  Spotify Premium")
@@ -176,6 +176,37 @@ function drawVolume()
 	term.setTextColor(colours.white)
 end
 
+favourites = {}
+
+function loadSongs(songs)
+    if #songs == 0 then return end
+
+    now_playing = songs[1]
+    queue = {}
+
+    for i = 2, #songs do
+        table.insert(queue, songs[i])
+    end
+end
+
+function saveFavourites()
+    local file = fs.open("favourites.txt", "w")
+    file.write(textutils.serialise(favourites))
+    file.close()
+end
+
+function loadFavourites()
+    if not fs.exists("favourites.txt") then
+        favourites = {}
+        return
+    end
+
+    local file = fs.open("favourites.txt", "r")
+    favourites = textutils.unserialise(file.readAll()) or {}
+    file.close()
+end
+loadFavourites()
+
 function drawNowPlaying()
 	if now_playing ~= nil then
 		term.setBackgroundColor(colors.black)
@@ -254,6 +285,8 @@ function drawNowPlaying()
 
 	if now_playing ~= nil and initial_time ~= nil then
 		paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+		term.setCursorPos(26, 10)
+		term.write("\x04")
 		term.setCursorPos(3, 10)
 		local duration_s = parseTime(firstWord(now_playing.artist))
 		local playtime_s = math.floor((fixTime(os.time())-initial_time))
@@ -261,6 +294,8 @@ function drawNowPlaying()
 		term.write(formatTime(playtime_s) .."/"..formatTime(duration_s))
 	else
 		paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+		term.setCursorPos(26, 10)
+		term.write("\x04")
 	end
 
 
@@ -342,7 +377,11 @@ function drawSearch()
 		term.clearLine()
 		term.write("Add to queue")
 
-		term.setCursorPos(2,16)
+		term.setCursorPos(2,15)
+		term.clearLine()
+		term.write("Add to favourites")
+
+		term.setCursorPos(2,18)
 		term.clearLine()
 		term.write("Cancel")
 	end
@@ -508,10 +547,27 @@ function uiLoop()
 								    end
 								    os.queueEvent("audio_update")
 							    end
+
+								if y == 15 then 
+									buttonPress()
+									term.setCursorPos(2,15)
+								    term.clearLine()
+								    term.write("Add to favourites")
+								    sleep(0.2)
+								    in_search_result = false
+								    if search_results[clicked_result].type == "playlist" then
+    									for i = 1, #search_results[clicked_result].playlist_items do
+										    table.insert(favourites, search_results[clicked_result].playlist_items[i])
+									    end
+								    else
+    									table.insert(favourites, search_results[clicked_result])
+										saveFavourites()
+								    end
+								end
                                 
-							    if y == 16 then
+							    if y == 18 then
                                     buttonPress()
-								    term.setCursorPos(2,16)
+								    term.setCursorPos(2,18)
 								    term.clearLine()
 								    term.write("Cancel")
 								    sleep(0.2)
@@ -522,8 +578,9 @@ function uiLoop()
 								drawVolume()
 						    elseif tab == 1 and in_search_result == false then
     							-- Now playing tab clicks
-                                
-							    if y == 8 then
+                                if y == 10 and x > 24 and x < 27 then
+									loadSongs(favourites)
+								elseif y == 8 then
     								-- Play/stop button
 								    if x >= 2 and x < 2 + 6 then
                                         buttonPress()
@@ -837,6 +894,8 @@ function secondLoop()
 
 			if now_playing ~= nil and initial_time ~= nil then
 				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey)
+				term.setCursorPos(26, 10)
+				term.write("\x04")
 				term.setCursorPos(3, 10)
 				local duration_s = parseTime(firstWord(now_playing.artist))
 				local playtime_s = math.floor((fixTime(os.time())-initial_time))
@@ -844,6 +903,8 @@ function secondLoop()
 				term.write(formatTime(playtime_s).."/"..formatTime(duration_s))
 			else
 				paintutils.drawFilledBox(2, 10, 27, 10, colours.grey) 
+				term.setCursorPos(26, 10)
+				term.write("\x04")
 			end
 		end
 		sleep(0.1)

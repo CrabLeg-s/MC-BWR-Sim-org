@@ -57,6 +57,11 @@ fwp_2_discharge = 0
 fwp_1_flow = 0
 fwp_2_flow = 0
 
+fwp1_hp_flow_setpoint = 0
+fwp1_lp_flow_setpoint = 0
+fwp2_hp_flow_setpoint = 0
+fwp2_lp_flow_setpoint = 0
+
 cbp_1_rpm = 0
 cbp_2_rpm = 0
 cbp_1_discharge = 0
@@ -798,6 +803,31 @@ function printDisplays()
         displays_lib.verticalGauge(4+x, 5+y, hp_supply_pressure, 0, 10000, 6000, 8000, 7100, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
     end
     fwpdischarge(54,6)
+
+
+    local function fwptsupply(x,y, number, val1, val2)
+        displays_lib.thickBox(x+2, 4+y, 6, 8, colours.orange, colours.black)
+
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        local str = " HPT"..number.." "
+        for i = 1, #str do
+            term.setCursorPos(3+x, 5 + i - 2+y)
+            term.write(str:sub(i, i))
+        end
+        local str = " LPT"..number.." "
+        for i = 1, #str do
+            term.setCursorPos(5+x, 5 + i - 2+y)
+            term.write(str:sub(i, i))
+        end
+        term.setTextColor(colours.lightGrey)
+        term.setBackgroundColor(colours.black)
+
+        displays_lib.verticalGauge(4+x, 4+y, val2, 0, 3, 0, 10000, -100, 6) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(6+x, 4+y, val1, 0, 7.2, 0, 10000, -100, 6) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+    end
+    fwptsupply(54,-1, 2, fwp2_lp_flow_setpoint, fwp2_hp_flow_setpoint)
+    fwptsupply(47,-1, 1, fwp1_lp_flow_setpoint, fwp1_hp_flow_setpoint)
 end
 
 
@@ -895,6 +925,12 @@ function readUpdates()
             condenser_pressure = state.condenser_pressure
             hp_supply_pressure = state.msl_pressure
             lp_supply_pressure = state.crossover_pipe_pressure
+
+
+            fwp1_hp_flow_setpoint = state.fwp1_hp_flow_setpoint
+            fwp1_lp_flow_setpoint = state.fwp1_lp_flow_setpoint
+            fwp2_hp_flow_setpoint = state.fwp2_hp_flow_setpoint
+            fwp2_lp_flow_setpoint = state.fwp2_lp_flow_setpoint
         end
     end
 end

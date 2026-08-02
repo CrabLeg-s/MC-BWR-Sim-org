@@ -45,6 +45,11 @@ cp_motor_torque = 0
 cp_mass_flow = 0
 cp_pump_1 = "true"
 
+fwp_pump_1_lp = false
+fwp_pump_1_hp = false
+fwp_pump_2_lp = false
+fwp_pump_2_hp = false
+
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
 
@@ -66,6 +71,17 @@ local function sendValues()
 
         { "cbp_1_torque", cbp_pump_torque },
         { "cbp_1_efficiency", cbp_efficiency },
+
+
+        { "fwp_pump_1_lp_status", fwp_pump_1_lp_status },
+        { "fwp_pump_1_hp_status", fwp_pump_1_hp_status },
+        { "fwp_pump_2_lp_status", fwp_pump_2_lp_status },
+        { "fwp_pump_2_hp_status", fwp_pump_2_hp_status },
+        
+        { "fwp1_hp_flow_setpoint", fwp1_hp_flow_setpoint },
+        { "fwp1_lp_flow_setpoint", fwp1_lp_flow_setpoint },
+        { "fwp2_hp_flow_setpoint", fwp2_hp_flow_setpoint },
+        { "fwp2_lp_flow_setpoint", fwp2_lp_flow_setpoint },
     }
 
     local parts = {}
@@ -100,6 +116,11 @@ function readUpdates()
             cbp_pump_2 = state.input_cbp_pump_2
             fwp_pump_1 = state.input_fwp_pump_1
             fwp_pump_2 = state.input_fwp_pump_2
+
+            fwp_pump_1_lp = state.input_fwp_pump_1_lp
+            fwp_pump_1_hp = state.input_fwp_pump_1_hp
+            fwp_pump_2_lp = state.input_fwp_pump_2_lp
+            fwp_pump_2_hp = state.input_fwp_pump_2_hp
         end
     end
 end
@@ -244,16 +265,84 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
+---------------------
+-- PID CONTROLLERS --
+---------------------
+fwp1_flow_setpoint = 0
+fwp1_hp_flow_setpoint = 0
+fwp1_lp_flow_setpoint = 0
+fwp2_flow_setpoint = 0
+fwp2_hp_flow_setpoint = 0
+fwp2_lp_flow_setpoint = 0
+
+fwp1_rpm_setpoint = 4000
+fwp1_rpm = 0
+fwp1_rpm_old = 0
+fwp1_rpm_integral = 0
+
+
+fwp_pump_1_lp_status = 0
+fwp_pump_1_hp_status = 0
+fwp_pump_2_lp_status = 0
+fwp_pump_2_hp_status = 0
+---------------------
+-- PID CONTROLLERS --
+---------------------
+
+-- FEED PUMP CONTROL MODES:
+--manual direct valve positioning MDVP
+--manual demand MD
+--auto AUTO
+
+function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
+    local pid_error = setpoint - processVariable
+    local integral = integral_old + pid_error * dT
+    local derivative = -(processVariable - processVariable_old) / dT
+    if feedforward ==  nil then
+        feedforward = 0
+    end
+    local output = (Kp * pid_error + Ki * integral + Kd * derivative) + feedforward
+    return output, integral
+end
+
+function autoControlLoop()
+    fwp1_rpm_setpoint = comm_manager.getInput("fwp/setpoints.txt", 1)
+
+    if fwp1_rpm_setpoint == 0 then 
+        fwp1_hp_flow_setpoint = 0 -- zero flow at zero rpm
+        fwp1_lp_flow_setpoint = 0
+    else
+        fwp1_rpm = rpm
+        fwp1_flow_setpoint_adjustment, fwp1_rpm_integral = pid(fwp1_rpm_setpoint, fwp1_rpm, fwp1_rpm_integral, fwp1_rpm_old, 0.0001, 0, 0.0004, 0)
+
+        fwp1_flow_setpoint = math.max(0, math.min(10, fwp1_flow_setpoint + fwp1_flow_setpoint_adjustment))
+
+        fwp1_lp_flow_setpoint = math.max(0, math.min(7, fwp1_flow_setpoint)) * fwp_pump_1_lp_status
+        fwp1_hp_flow_setpoint = math.max(0, math.min(3, fwp1_flow_setpoint-7)) * fwp_pump_1_hp_status
+    end
+
+    fwp1_rpm_old = fwp1_rpm
+
+
+
+    -- LP and HP supply valve closing/opening
+    if fwp_pump_1_lp == "true" then fwp_pump_1_lp_status = math.min(1, fwp_pump_1_lp_status + 0.01) else fwp_pump_1_lp_status = math.max(0, fwp_pump_1_lp_status - 0.01) end
+    if fwp_pump_1_hp == "true" then fwp_pump_1_hp_status = math.min(1, fwp_pump_1_hp_status + 0.01) else fwp_pump_1_hp_status = math.max(0, fwp_pump_1_hp_status - 0.01) end
+    if fwp_pump_2_lp == "true" then fwp_pump_2_lp_status = math.min(1, fwp_pump_2_lp_status + 0.01) else fwp_pump_2_lp_status = math.max(0, fwp_pump_2_lp_status - 0.01) end
+    if fwp_pump_2_hp == "true" then fwp_pump_2_hp_status = math.min(1, fwp_pump_2_hp_status + 0.01) else fwp_pump_2_hp_status = math.max(0, fwp_pump_2_hp_status - 0.01) end
+    
+end
+
 function simLoop()
     while true do
-        --autoControlLoop()
+        autoControlLoop()
 
         if fwp_pump_1 == "false" then 
             hp_trb_steam_inflow = 0
             lp_trb_steam_inflow = 0
         else
-            hp_trb_steam_inflow = comm_manager.getInput("fwp/hp_trb_steam_inflow.txt", 1)
-            lp_trb_steam_inflow = comm_manager.getInput("fwp/lp_trb_steam_inflow.txt", 1)
+            hp_trb_steam_inflow = math.max(0, fwp1_hp_flow_setpoint) --comm_manager.getInput("fwp/hp_trb_steam_inflow.txt", 1)
+            lp_trb_steam_inflow = math.max(0, fwp1_lp_flow_setpoint) --comm_manager.getInput("fwp/lp_trb_steam_inflow.txt", 1)
         end
 
         -----------------------
@@ -529,7 +618,9 @@ function simLoop()
             print("CBP Motor current: "..cp_1_current)
             print("Torque: "..cp_pump_torque)
             print("CP Outlet: "..cp_outlet_pressure)
-            print(x)
+            print(fwp1_rpm)
+            print(fwp1_hp_flow_setpoint.."  "..fwp_pump_1_hp_status.."  "..tostring(fwp_pump_1_lp))
+            print(fwp1_lp_flow_setpoint.."  "..fwp_pump_1_lp_status.."  "..tostring(fwp_pump_1_hp))
         end
 
         sendValues()

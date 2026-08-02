@@ -1,8 +1,8 @@
 -- MAIN SIMULATION LOOP
 
-trbdata = 1
+trbdata = 0
 cnddata = 0
-fwpdata = 0
+fwpdata = 1
 rctdata = 0
 
 os.loadAPI("comm_manager.lua")

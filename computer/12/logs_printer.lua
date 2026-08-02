@@ -53,7 +53,7 @@ local function printTop()
 
 
     -- Program level bar
-    paintutils.drawFilledBox(1, 2, w, 3, colours.lightBlue)
+    paintutils.drawFilledBox(1, 2, w, 3, colours.yellow)
     term.setCursorPos(1, 2)
     term.setTextColor(colours.black)
     term.write(" TIKTEK | CO2  Logs")
