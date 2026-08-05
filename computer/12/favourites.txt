@@ -1,0 +1,22 @@
+{
+  {
+    id = "jSa-ngVZdXY",
+    name = "IXION | Original Soundtrack | 01 Vanir's Legacy",
+    artist = "4:32 · Kasedo Games",
+  },
+  {
+    id = "Et4DIfPZI6s",
+    name = "IXION | Original Soundtrack | 11 Minus 273 Degrees",
+    artist = "4:03 · Kasedo Games",
+  },
+  {
+    id = "vzWwUBeB1RM",
+    name = "IXION | Original Soundtrack | 15 IXION",
+    artist = "5:21 · Kasedo Games",
+  },
+  {
+    id = "6n_8lPu3DZM",
+    name = "IXION | Original Soundtrack | 02 EMV Charon",
+    artist = "2:51 · Kasedo Games",
+  },
+}

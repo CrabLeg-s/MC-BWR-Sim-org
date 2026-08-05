@@ -52,10 +52,9 @@ lp_supply_pressure = 0
 
 fwp_1_rpm = 0
 fwp_2_rpm = 0
-fwp_1_discharge = 0
-fwp_2_discharge = 0
 fwp_1_flow = 0
 fwp_2_flow = 0
+fwp_discharge = 0
 
 fwp1_hp_flow_setpoint = 0
 fwp1_lp_flow_setpoint = 0
@@ -64,21 +63,19 @@ fwp2_lp_flow_setpoint = 0
 
 cbp_1_rpm = 0
 cbp_2_rpm = 0
-cbp_1_discharge = 0
-cbp_2_discharge = 0
 cbp_1_flow = 0
 cbp_2_flow = 0
 cbp_1_current = 0
 cbp_2_current = 0
+cbp_discharge = 0
 
 cp_1_rpm = 0
 cp_2_rpm = 0
-cp_1_discharge = 0
-cp_2_discharge = 0
 cp_1_flow = 0
 cp_2_flow = 0
 cp_1_current = 0
 cp_2_current = 0
+cp_discharge = 0
 
 alarms = {
     fwp_trip = {
@@ -174,7 +171,7 @@ alarms = {
     },
     low_fwp_suction = {
         condition = function()
-            return cbp_1_discharge < 2000
+            return cbp_discharge < 2000
         end,
         active = false,
         acknowledged = false,
@@ -187,7 +184,7 @@ alarms = {
     },
     low_cbp_suction = {
         condition = function()
-            return cp_1_discharge < 400
+            return cp_discharge < 400
         end,
         active = false,
         acknowledged = false,
@@ -637,11 +634,11 @@ function printDisplays()
 
         term.setBackgroundColor(colours.lightGrey)
         term.setCursorPos(46+x, 19+y)
-        term.write(" \x1EP: "..math.floor(fwp_1_discharge-cbp_1_discharge).." kPa")
+        term.write(" \x1EP: "..math.floor(fwp_discharge-cbp_discharge).." kPa")
         term.setCursorPos(45+x, 20+y)
-        term.write("  IN: "..math.floor(cbp_1_discharge).." kPa")
+        term.write("  IN: "..math.floor(cbp_discharge).." kPa")
         term.setCursorPos(46+x, 21+y)
-        term.write("OUT: "..math.floor(fwp_1_discharge).." kPa")
+        term.write("OUT: "..math.floor(fwp_discharge).." kPa")
         term.setCursorPos(46+x, 22+y)
         term.write("BYP: N/A %")
 
@@ -656,11 +653,11 @@ function printDisplays()
 
         term.setBackgroundColor(colours.lightGrey)
         term.setCursorPos(63+x, 19+y)
-        term.write(" \x1EP: "..math.floor(fwp_2_discharge-cbp_2_discharge).." kPa")
+        term.write(" \x1EP: "..math.floor(fwp_discharge-cbp_discharge).." kPa")
         term.setCursorPos(62+x, 20+y)
-        term.write("  IN: "..math.floor(cbp_2_discharge).." kPa")
+        term.write("  IN: "..math.floor(cbp_discharge).." kPa")
         term.setCursorPos(63+x, 21+y)
-        term.write("OUT: "..math.floor(fwp_2_discharge).." kPa")
+        term.write("OUT: "..math.floor(fwp_discharge).." kPa")
         term.setCursorPos(63+x, 22+y)
         term.write("BYP: N/A %")
 
@@ -778,8 +775,8 @@ function printDisplays()
         end
         term.setTextColor(colours.lightGrey)
         term.setBackgroundColor(colours.black)
-        displays_lib.verticalGauge(6+x, 5+y, cbp_1_discharge, 0, 7000, 2000, 7000, 4200, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
-        displays_lib.verticalGauge(4+x, 5+y, cp_1_discharge, 0, 2500, 400, 2500, 1400, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(6+x, 5+y, cbp_discharge, 0, 7000, 2000, 7000, 4200, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(4+x, 5+y, cp_discharge, 0, 2500, 400, 2500, 1400, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
     end
     dischargegauge(11,6)
 
@@ -799,7 +796,7 @@ function printDisplays()
         end
         term.setTextColor(colours.lightGrey)
         term.setBackgroundColor(colours.black)
-        displays_lib.verticalGauge(6+x, 5+y, fwp_1_discharge, 0, 10000, 6000, 8000, 7100, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(6+x, 5+y, fwp_discharge, 0, 10000, 6000, 8000, 7100, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
         displays_lib.verticalGauge(4+x, 5+y, hp_supply_pressure, 0, 10000, 6000, 8000, 7100, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
     end
     fwpdischarge(54,6)
@@ -823,7 +820,7 @@ function printDisplays()
         term.setTextColor(colours.lightGrey)
         term.setBackgroundColor(colours.black)
 
-        displays_lib.verticalGauge(4+x, 4+y, val2, 0, 3, 0, 10000, -100, 6) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+        displays_lib.verticalGauge(4+x, 4+y, val2, 0, 3.1, 0, 10000, -100, 6) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
         displays_lib.verticalGauge(6+x, 4+y, val1, 0, 7.2, 0, 10000, -100, 6) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
     end
     fwptsupply(54,-1, 2, fwp2_lp_flow_setpoint, fwp2_hp_flow_setpoint)
@@ -912,16 +909,35 @@ function readUpdates()
                 end
             end
             fwp_1_rpm = state.fwp_1_rpm
-            fwp_1_discharge = state.fwp_1_discharge
             fwp_1_flow = state.fwp_1_flow
+
+            fwp_2_rpm = state.fwp_2_rpm
+            fwp_2_flow = state.fwp_2_flow
+
+            fwp_discharge = state.fwp_discharge
+
+            -- condensate booster pumps
             cbp_1_rpm = state.cbp_1_rpm
-            cbp_1_discharge = state.cbp_1_discharge
             cbp_1_flow = state.cbp_1_flow
             cbp_1_current = state.cbp_1_current
+
+            cbp_2_rpm = state.cbp_2_rpm
+            cbp_2_flow = state.cbp_2_flow
+            cbp_2_current = state.cbp_2_current
+
+            cbp_discharge = state.cbp_discharge
+
+            -- condensate pumps
             cp_1_rpm = state.cp_1_rpm
-            cp_1_discharge = state.cp_1_discharge
             cp_1_flow = state.cp_1_flow
             cp_1_current = state.cp_1_current
+
+            cp_2_rpm = state.cp_2_rpm
+            cp_2_flow = state.cp_2_flow
+            cp_2_current = state.cp_2_current
+
+            cp_discharge = state.cp_discharge
+
             condenser_pressure = state.condenser_pressure
             hp_supply_pressure = state.msl_pressure
             lp_supply_pressure = state.crossover_pipe_pressure

@@ -483,8 +483,10 @@ function simLoop()
 
 
         sleep(dT)
+
     end
 end
+
 
 while true do
     parallel.waitForAny(simLoop, readUpdates)

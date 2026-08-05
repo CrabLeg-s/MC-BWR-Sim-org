@@ -454,8 +454,10 @@ function simLoop()
         shell.run("sjae.lua")
 
         sleep(dT)
+
     end
 end
+
 
 while true do
     parallel.waitForAny(simLoop, readUpdates)
