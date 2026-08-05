@@ -39,13 +39,15 @@ trip = "false"
 synchronized = false
 sync_command = false
 trip = "false"
+msl_pressure = 0
+crossover_pipe_pressure = 0
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
-mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- mode selector light
+mon1.setPaletteColor(colours.yellow, 0x1C1C3D) 
 mon1.setPaletteColor(colours.green, 0x021702) 
 mon1.setPaletteColor(colours.orange, 0x2E2927)
 mon1.setPaletteColor(colours.lightBlue, 0x78452A)
@@ -443,93 +445,54 @@ function printDisplays()
     --GEN LOAD
     term.setTextColor(colours.white)
     term.setBackgroundColor(colours.grey)
-    term.setCursorPos(53, 3)
+    term.setCursorPos(4, 3)
     term.write("     GEN LOAD [MW]     ")
     term.setBackgroundColor(colours.black)
     local gen_load = generator_power or 0
-    sevenSeg(gen_load, 7, 55, 4)
-    displays_lib.thickBox(52, 3, 25, 6, colours.orange)
+    sevenSeg(gen_load, 7, 5, 4)
+    displays_lib.thickBox(3, 3, 25, 6, colours.orange)
 
     --RPM
     term.setTextColor(colours.white)
     term.setBackgroundColor(colours.grey)
-    term.setCursorPos(53, 9)
+    term.setCursorPos(4, 9)
     term.write("          RPM          ")
     term.setBackgroundColor(colours.black)
-    sevenSeg(rpm, 7, 55, 10)
-    displays_lib.thickBox(52, 9, 25, 6, colours.orange)
-
-    --synchroscope border
-    displays_lib.thickBox(52, 15, 9, 7, colours.orange)
+    sevenSeg(rpm, 7, 5, 10)
+    displays_lib.thickBox(3, 9, 25, 6, colours.orange)
 
 
-end
 
-vibration = 0
-function calculateVibration()
-    local amplitude_1 = 141
-    local amplitude_2 = 100
-    local critical_speed_1 = 1900
-    local critical_speed_2 = 5000
-    local width1 = 320
-    local width2 = 1000
+    displays_lib.thickBox(3, 15, 10, 10, colours.orange)
+    term.setTextColor(colours.black)
+    term.setBackgroundColor(colours.lightGrey)
+    local str = " MSL P  "
+    for i = 1, #str do
+        term.setCursorPos(4, 15 + i - 1)
+        term.write(str:sub(i, i))
+    end
+    term.setTextColor(colours.lightGrey)
+    term.setBackgroundColor(colours.black)
+    displays_lib.verticalGauge(5, 15, msl_pressure, 0, 10000, 6000, 8000, 7100, 8) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
 
-    local peak1 = amplitude_1 / (((1+(rpm-critical_speed_1))/width1)^2)
-    local peak2 = amplitude_2 / (((1+(rpm-critical_speed_2))/width2)^2)
-    vibration = peak1 + peak2 - 7.7 -- set rpm = 0 to 0 vibration
-end
-
-function horizontalGauge(x, y, value, target, half_width, scale)
-    local step = scale / 4  -- sub-character granularity (4 sub-steps per char)
-    local range = half_width * scale  -- total value range shown on one side
-
-    -- Draw background and center marker
-    term.setCursorPos(x - half_width, y)
-    term.setTextColor(colours.red)
-    term.setBackgroundColor(colours.brown)
-    term.write(string.rep(" ", half_width) .. "|" .. string.rep(" ", half_width))
-
-    local delta = value - target  -- positive = right of target, negative = left
-
-    for i = 0, half_width - 1 do
-        local offset
-        if delta >= 0 then
-            offset = delta - (i * scale)
-            term.setCursorPos(x + i + 1, y)
-            if offset >= step and offset < step * 2 then
-                term.write("\x84")
-            elseif offset >= step * 2 and offset < step * 3 then
-                term.write("\x07")
-            elseif offset >= step * 3 and offset < scale then
-                term.write("\x88")
-            elseif delta >= range then  -- out of range, show arrow at edge
-                if i == half_width - 1 then
-                    term.write("\x10")
-                end
-            elseif offset >= scale and offset < scale + step then
-                term.write("\x88\x84")  -- spills into next segment
-            end
-        else
-            offset = (-delta) - (i * scale)
-            term.setCursorPos(x - i - 1, y)
-            if offset >= step and offset < step * 2 then
-                term.write("\x88")
-            elseif offset >= step * 2 and offset < step * 3 then
-                term.write("\x07")
-            elseif offset >= step * 3 and offset < scale then
-                term.write("\x84")
-            elseif (-delta) >= range then  -- out of range, show arrow at edge
-                if i == half_width - 1 then
-                    term.write("\x11")
-                end
-            elseif offset >= scale and offset < scale + step then
-                term.setCursorPos(x - i - 2, y)
-                term.write("\x88\x84")
-            end
+    local function LPT_inlet(name, pos)
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        local str = name
+        for i = 1, #str do
+            term.setCursorPos(4+pos, 15 + i - 1)
+            term.write(str:sub(i, i))
         end
+        term.setTextColor(colours.lightGrey)
+        term.setBackgroundColor(colours.black)
+        displays_lib.verticalGauge(5+pos, 15, crossover_pipe_pressure, 0, 2500, 0, 2100, 2100, 8) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
     end
 
-    term.setBackgroundColor(colours.black)
+    LPT_inlet(" LPT 1  ", 2)
+    LPT_inlet(" LPT 2  ", 4)
+    LPT_inlet(" LPT 3  ", 6)
+    --synchroscope border
+    --displays_lib.thickBox(3, 15, 9, 7, colours.orange)
 end
 
 function pump_switch(x, y, name, status, flashoff)
@@ -681,14 +644,12 @@ function synchroscope()
     end
 end
 
-vertical_pos = 1
 function printLoop() -- Main print/update loop
     while true do
         term.redirect(mon1)
-        printDiagram()
+        --printDiagram()
         printAnnunciators()
-        horizontalGauge(56, 15, rpm, 3000, 3, 16)
-        calculateVibration()
+        displays_lib.horizontalGauge(56, 15, rpm, 3000, 3, 16)
         printDisplays()
         sleep(0.5)
     end
@@ -768,6 +729,8 @@ function readUpdates()
             rpm = state.rpm or 0
             generator_power = state.generator_power or 0
             trip = state.input_turbine_trip
+            msl_pressure = state.msl_pressure
+            crossover_pipe_pressure = state.crossover_pipe_pressure
         end
     end
 end

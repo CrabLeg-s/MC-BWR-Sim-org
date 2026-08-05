@@ -37,7 +37,6 @@ mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
 
 mon1.setPaletteColor(colours.brown, 0x3D1C1C) --7seg off
---mon1.setPaletteColor(colours.blue, 0x0A6B0A) -- I don't even know why I changed this tbh
 mon1.setPaletteColor(colours.yellow, 0x1C1C3D) 
 mon1.setPaletteColor(colours.green, 0x021702) 
 mon1.setPaletteColor(colours.orange, 0x2E2927)
