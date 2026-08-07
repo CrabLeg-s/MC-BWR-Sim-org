@@ -1,3 +1,10 @@
+[3:29] cbp_pump_2 true -> false
+[3:29] cp_pump_2 true -> false
+[3:29] fwp_pump_2 true -> false
+[20:19] cbp_pump_2 false -> true
+[17:56] cp_pump_2 false -> true
+[15:59] cbp_pump_2 true -> false
+[15:59] cp_pump_2 true -> false
 [12:52] cbp_pump_2 false -> true
 [12:51] cp_pump_2 false -> true
 [12:51] fwp_pump_2 false -> true
@@ -95,10 +102,3 @@
 [22:19] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[22:08] TURBINE TRIP 
-----------------------------
-[22:08] RPM_SET 2000 -> 0
-[21:40] fwp_pump_2 false -> true
-[21:39] cbp_pump_2 false -> true
-[21:39] cp_pump_2 false -> true

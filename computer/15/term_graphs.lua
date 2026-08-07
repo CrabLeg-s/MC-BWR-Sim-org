@@ -55,11 +55,18 @@ loadGraphSettings()
 
 function topBar()
     local w, h = term.getSize()
-    -- OS level bar (windows)
 
+    -- OS level bar
     term.setCursorPos(1, 1)
-    term.setTextColor(colours.lightGrey)
-    term.write(" \xAE | LOGS | GRPH")
+	paintutils.drawFilledBox(1, 1, w, 1, colours.grey)
+    term.setTextColor(colours.white)
+	term.setBackgroundColor(colours.lightGrey)
+	term.setCursorPos(2, 1)
+	term.write("->")
+	term.setCursorPos(5, 1)
+	term.write(" LOGS ")
+	term.setCursorPos(12, 1)
+	term.write(" GRPH ")
 
 
     -- Program level bar

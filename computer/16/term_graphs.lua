@@ -1,6 +1,6 @@
 selected = false
 
-local speaker = peripheral.wrap("speaker_15")
+local speaker = peripheral.find("speaker")
 local mon1 = peripheral.wrap("top")
 pc_term = term.redirect(mon1)
 
@@ -16,20 +16,57 @@ pause = false
 vertical_offset = 0
 horizontal_offset = 0
 
-local graphTitles = {
-    {17, 1, colours.red, "CND P [100kPa]"},
-    {17, 2, colours.green, "N/A"},
-    {34, 1, colours.blue, "N/A"},
-    {34, 2, colours.cyan, "MAIN PRS [10kPa]"},
-}
+popupActive = false
+waiting_for_input = false
+state = {}
+scroll = 0
+variable_clicked = nil
+entry_name_new = nil
+entry_key_new = nil
+
+local drive = peripheral.wrap("drive_0") 
+local mount = drive.getMountPath()
+local path = mount .. "/variable_names.txt"
+local var_names_file = fs.open(path, "r")
+var_names = textutils.unserialise(var_names_file.readAll()) or {}
+var_names_file.close()
+
+local var_lookup = {}
+
+for _, var in ipairs(var_names) do
+    var_lookup[var.key] = var.name
+end
+
+local graph_titles = {}
+
+function saveGraphSettings()
+    local file = fs.open("graph_titles.txt", "w")
+    file.write(textutils.serialise(graph_titles))
+    file.close()
+end
+
+function loadGraphSettings()
+    local file = fs.open("graph_titles.txt", "r")
+    graph_titles = textutils.unserialise(file.readAll()) or {}
+    file.close()
+end
+
+loadGraphSettings()
 
 function topBar()
     local w, h = term.getSize()
-    -- OS level bar (windows)
 
+    -- OS level bar
     term.setCursorPos(1, 1)
-    term.setTextColor(colours.lightGrey)
-    term.write(" \xAE | LOGS | GRPH")
+	paintutils.drawFilledBox(1, 1, w, 1, colours.grey)
+    term.setTextColor(colours.white)
+	term.setBackgroundColor(colours.lightGrey)
+	term.setCursorPos(2, 1)
+	term.write("->")
+	term.setCursorPos(5, 1)
+	term.write(" LOGS ")
+	term.setCursorPos(12, 1)
+	term.write(" GRPH ")
 
 
     -- Program level bar
@@ -40,14 +77,14 @@ function topBar()
     term.setCursorPos(1, 3)
     term.write(" CRABOS 4.0")
     term.setBackgroundColor(colours.black)
-    for i = 1, #graphTitles do
-        term.setCursorPos(graphTitles[i][1], graphTitles[i][2] + 1)
-        term.setTextColor(graphTitles[i][3])
+    for i = 1, #graph_titles do
+        term.setCursorPos(graph_titles[i][1], graph_titles[i][2] + 1)
+        term.setTextColor(graph_titles[i][3])
         term.setBackgroundColor(colours.lightBlue)
         term.write("\x8F")
         term.setBackgroundColor(colours.lightBlue)
         term.setTextColor(colours.white)
-        term.write(" "..graphTitles[i][4])
+        term.write(" "..graph_titles[i][4])
     end
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
@@ -298,7 +335,7 @@ function printGraphs()
         for i = 1, #translated do
             
             term.setBackgroundColor(colours.black)
-            term.setTextColor(graphTitles[j][3])
+            term.setTextColor(graph_titles[j][3])
             term.setCursorPos(translated[i][1], translated[i][2] + 4)
             local function flipColours()
                 term.setBackgroundColor(term.getTextColor())
@@ -333,7 +370,6 @@ modem.open(2)
 
 function updateValues()
     while true do
-        local state = {}
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
         if channel == 2 then
@@ -343,13 +379,100 @@ function updateValues()
                     state[key] = tonumber(value) or value
                 end
             end
-            condenser_pressure = state.condenser_pressure /10 or 0
-            addHistory(1, condenser_pressure)
-            steam_pressure = state.msl_pressure / 10 or 0
-            addHistory(4, steam_pressure)
+            
+
+            for i = 1, 4 do
+                local key = graph_titles[i][5]
+                local value = state[key] or 0
+                addHistory(i, value)
+            end
             sleep(1)
         end
     end
+end
+
+local function modifyEntryPopup()
+    local w, h = term.getSize(pc_term)
+    paintutils.drawFilledBox(10,6,w - 10,h - 1, colours.lightGrey)
+
+    local entry_name = graph_titles[modifiedValue][4]
+    local entry_key = tostring(graph_titles[modifiedValue][5])
+
+    if not entry_name_new then
+        entry_name_new = entry_name
+        entry_key_new = entry_key
+    end
+
+    term.setTextColor(colours.white)
+
+    if not waiting_for_input then
+        paintutils.drawFilledBox(11, 7, w - 11, 8, colours.grey)
+        term.setCursorPos(w/2 - #entry_name_new/2, 7)
+        term.write(entry_name_new)
+        term.setCursorPos(w/2 - #entry_key_new/2, 8)
+        term.write(entry_key_new)
+    elseif variable_clicked then
+        -- Build a sorted list of entries
+        local entries = {}
+
+        for key in pairs(state) do
+            if string.sub(key, 1, 6) ~= "input_" then
+                table.insert(entries, {
+                    key = key,
+                    name = var_lookup[key] or key
+                })
+            end
+        end
+
+        table.sort(entries, function(a, b)
+            return string.lower(a.name) < string.lower(b.name)
+        end)
+
+        local selected = entries[variable_clicked]
+
+        if selected then
+            entry_name_new = selected.name
+            entry_key_new = selected.key
+        end
+
+        waiting_for_input = false
+        variable_clicked = nil
+    else
+        -- Build a sorted list of entries
+        local entries = {}
+
+        for key in pairs(state) do
+            if string.sub(key, 1, 6) ~= "input_" then
+                table.insert(entries, {
+                    key = key,
+                    name = var_lookup[key] or key
+                })
+            end
+        end
+
+        table.sort(entries, function(a, b)
+            return string.lower(a.name) < string.lower(b.name)
+        end)
+
+        -- Draw visible entries
+        local visible = math.min(10, #entries - scroll)
+
+        for i = 1, visible do
+            local entry = entries[i + scroll]
+
+            term.setCursorPos(11, i + 6)
+            term.write(entry.name)
+        end
+    end
+
+
+    term.setBackgroundColor(colours.red)
+    term.setCursorPos(16, h - 2)
+    term.write("[CANCEL]")
+    term.setBackgroundColor(colours.green)
+    term.setCursorPos(w - 20, h - 2)
+    term.write("[OK]")
+    term.setBackgroundColor(colours.black)
 end
 
 function main() 
@@ -357,13 +480,19 @@ function main()
         time = os.time()
 
         if _G.selected == "graphs" then
-            term.redirect(pc_term)
-            term.clear()
-            topBar()
-            timeBar()
-            sideBar()
-            printGraphs()
-            sleep(0.2)
+            if popupActive then
+                term.redirect(pc_term)-- popup stuff
+                modifyEntryPopup()
+                sleep(0.2)
+            else 
+                term.redirect(pc_term) -- not popup stuff
+                term.clear()
+                topBar()
+                timeBar()
+                sideBar()
+                printGraphs()
+                sleep(0.2)
+            end
         else
             sleep(0)
         end
@@ -374,68 +503,134 @@ function handleClick(x, y)
     term.redirect(pc_term)
     local w, h = term.getSize()
     
-    if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
-        buttonPress()
-        if pause then pause = false else pause = true end
-    elseif x > w - 6 and x < w - 3 then -- left
-        if y == 6 then -- scale
-            if resolution <= 1 then
-                local x = resolution * 50 + (horizontal_offset * resolution)
-                resolution = math.max(0.125, resolution / 2)
-                horizontal_offset = (x/resolution) - 50
-            else
-                local x = resolution * 50 + (horizontal_offset * resolution)
-                resolution = math.max(1, resolution - 1)
-                horizontal_offset = (x/resolution) - 50
+    if popupActive == false then
+        if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
+            buttonPress()
+            if pause then pause = false else pause = true end
+        elseif x > w - 6 and x < w - 3 then -- left
+            if y == 6 then -- scale
+                if resolution <= 1 then
+                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    resolution = math.max(0.125, resolution / 2)
+                    horizontal_offset = (x/resolution) - 50
+                else
+                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    resolution = math.max(1, resolution - 1)
+                    horizontal_offset = (x/resolution) - 50
+                end
+                buttonPress()
+
+            elseif y == 10 then -- speed
+                time_multiplier = math.max(1, time_multiplier - 1)
+                buttonPress()
             end
-            buttonPress()
-
-        elseif y == 10 then -- speed
-            time_multiplier = math.max(1, time_multiplier - 1)
-            buttonPress()
-        end
-    elseif x > w - 3 and x < w then -- right
-        if y == 6 then -- scale
-            if resolution < 1 then
-                local x = resolution * 50 + (horizontal_offset * resolution)
-                resolution = resolution * 2
-                horizontal_offset = (x/resolution) - 50
-            else
-                local x = resolution * 50 + (horizontal_offset * resolution)
-                resolution = math.min(40, resolution + 1)
-                horizontal_offset = (x/resolution) - 50
+        elseif x > w - 3 and x < w then -- right
+            if y == 6 then -- scale
+                if resolution < 1 then
+                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    resolution = resolution * 2
+                    horizontal_offset = (x/resolution) - 50
+                else
+                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    resolution = math.min(40, resolution + 1)
+                    horizontal_offset = (x/resolution) - 50
+                end
+                buttonPress()
+            elseif y == 10 then -- speed
+                time_multiplier = math.min(100, time_multiplier + 1)
+                buttonPress()
             end
+        end
+
+        if x >= w - 5 and x <= w - 1 then
+            if y == 12 then -- up
+                vertical_offset = math.max(0, vertical_offset - 5)
+                buttonPress()
+            elseif y == 14 then -- down
+                vertical_offset = math.min(400, vertical_offset + 5)
+                buttonPress()
+            end
+        end
+        if x >= w - 5 and x <= w - 4 and y == 13 then -- left
+            horizontal_offset = horizontal_offset - 5
             buttonPress()
-        elseif y == 10 then -- speed
-            time_multiplier = math.min(100, time_multiplier + 1)
+        end
+        if x >= w - 2 and x <= w - 1 and y == 13 then -- right
+            horizontal_offset = horizontal_offset + 5
             buttonPress()
+        end
+
+        if y == 1 then
+            if x > 16 and x < 33 then
+                popupActive = true
+                scroll = 0
+                modifiedValue = 1
+                -- top left
+                modifyEntryPopup()
+                buttonPress()
+            elseif x > 33 then
+                popupActive = true
+                scroll = 0
+                modifiedValue = 3
+                -- top right
+                modifyEntryPopup()
+                buttonPress()
+            end
+        elseif y == 2 then
+            if x > 16 and x < 33 then
+                popupActive = true
+                scroll = 0
+                modifiedValue = 2
+                -- bottom left
+                modifyEntryPopup()
+                buttonPress()
+            elseif x > 33 then
+                popupActive = true
+                scroll = 0
+                modifiedValue = 4
+                -- bottom right
+                modifyEntryPopup()
+                buttonPress()
+            end
+        end
+    else -- popup active
+        if y == 6 and not waiting_for_input then
+            waiting_for_input = true
+            buttonPress()
+        elseif y == h - 3 and x > 15 and x < 24 then -- cancel
+            popupActive = false
+            waiting_for_input = false
+            variable_clicked = nil
+            entry_name_new = nil
+            buttonPress()
+        elseif y == h - 3 and x < w - 16 and x > w - 21 then -- ok
+            popupActive = false
+            waiting_for_input = false
+
+            graph_titles[modifiedValue][4] = entry_name_new
+            graph_titles[modifiedValue][5] = entry_key_new
+
+            saveGraphSettings()
+
+            entry_key_new = nil
+            entry_name_new = nil
+
+            buttonPress()
+        elseif waiting_for_input and y > 5 and y < h - 3 then
+            variable_clicked = y - 5 + scroll
+            buttonPress()
+            --sleep(0.1)
         end
     end
 
-    if x >= w - 5 and x <= w - 1 then
-        if y == 12 then -- up
-            vertical_offset = math.max(0, vertical_offset - 5)
-            buttonPress()
-        elseif y == 14 then -- down
-            vertical_offset = math.min(400, vertical_offset + 5)
-            buttonPress()
-        end
+    if popupActive == false then
+        term.redirect(pc_term)
+        term.clear()
+        topBar()
+        timeBar()
+        sideBar()
+        printGraphs()
     end
-    if x >= w - 5 and x <= w - 4 and y == 13 then -- left
-        horizontal_offset = horizontal_offset - 5
-        buttonPress()
-    end
-    if x >= w - 2 and x <= w - 1 and y == 13 then -- right
-        horizontal_offset = horizontal_offset + 5
-        buttonPress()
-    end
-
-    term.redirect(pc_term)
-    term.clear()
-    topBar()
-    timeBar()
-    sideBar()
-    printGraphs()
 end
 
 function clickHandle()
@@ -445,7 +640,7 @@ function clickHandle()
     local timerId = nil
 
     local function isAutoclickRegion(x, y, w, h)
-        return x > w - 6 and y > 3 and y < h - 4
+        return x > w - 6 and y > 3 and y < h - 3
     end
 
     while true do
@@ -467,7 +662,6 @@ function clickHandle()
 
         elseif event == "mouse_up" then
             held = false
-
         elseif event == "timer" and p1 == timerId then
             if held then
                 handleClick(heldX, heldY - 1)
@@ -478,4 +672,32 @@ function clickHandle()
     end
 end
 
-parallel.waitForAny(main, clickHandle, updateValues)
+function scrollHandle()
+    while true do
+        local maxScroll = -10
+
+
+        for key, value in pairs(state) do
+            if string.sub(key, 1, 6) == "input_" then
+                -- do nothing i guess
+            else
+                maxScroll = maxScroll + 1
+            end
+        end
+
+        local event, dir = os.pullEvent("mouse_scroll")
+
+        if dir == 1 then
+            scroll = math.max(0, (math.min(scroll + 1, maxScroll)))
+        else
+            scroll = math.max(scroll - 1, 0)
+        end
+
+        if popupActive then
+            term.redirect(pc_term)
+            modifyEntryPopup()
+        end
+    end
+end
+
+parallel.waitForAny(main, clickHandle, updateValues, scrollHandle)
