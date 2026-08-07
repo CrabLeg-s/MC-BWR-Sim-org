@@ -1,0 +1,226 @@
+{
+  {
+    key = "TTD",
+    name = "TTD",
+  },
+  {
+    key = "angular_velocity",
+    name = "ANGULAR VELOCITY",
+  },
+  {
+    key = "bypass_flow",
+    name = "BYPASS FLOW",
+  },
+  {
+    key = "car_mass_flow",
+    name = "CAR MASS FLOW",
+  },
+  {
+    key = "cbp_1_current",
+    name = "CBP 1 CURRENT",
+  },
+  {
+    key = "cbp_1_efficiency",
+    name = "CBP 1 EFFICIENCY",
+  },
+  {
+    key = "cbp_1_flow",
+    name = "CBP 1 FLOW",
+  },
+  {
+    key = "cbp_1_rpm",
+    name = "CBP 1 RPM",
+  },
+  {
+    key = "cbp_1_torque",
+    name = "CBP 1 TORQUE",
+  },
+  {
+    key = "cbp_2_current",
+    name = "CBP 2 CURRENT",
+  },
+  {
+    key = "cbp_2_flow",
+    name = "CBP 2 FLOW",
+  },
+  {
+    key = "cbp_2_rpm",
+    name = "CBP 2 RPM",
+  },
+  {
+    key = "cbp_discharge",
+    name = "CBP DISCHARGE",
+  },
+  {
+    key = "condenser_pressure",
+    name = "CONDENSER PRESSURE",
+  },
+  {
+    key = "condenser_steam_mass",
+    name = "CONDENSER STEAM MASS",
+  },
+  {
+    key = "condenser_steam_temperature",
+    name = "CONDENSER STEAM TEMPERATURE",
+  },
+  {
+    key = "condenser_tube_ID_temp",
+    name = "CONDENSER TUBE ID TEMP",
+  },
+  {
+    key = "condenser_tube_OD_temp",
+    name = "CONDENSER TUBE OD TEMP",
+  },
+  {
+    key = "cooling_water_temp_inflow",
+    name = "COOLING WATER TEMP INFLOW",
+  },
+  {
+    key = "cooling_water_temp_outflow",
+    name = "COOLING WATER TEMP OUTFLOW",
+  },
+  {
+    key = "cp_1_current",
+    name = "CP 1 CURRENT",
+  },
+  {
+    key = "cp_1_flow",
+    name = "CP 1 FLOW",
+  },
+  {
+    key = "cp_1_rpm",
+    name = "CP 1 RPM",
+  },
+  {
+    key = "cp_2_current",
+    name = "CP 2 CURRENT",
+  },
+  {
+    key = "cp_2_flow",
+    name = "CP 2 FLOW",
+  },
+  {
+    key = "cp_2_rpm",
+    name = "CP 2 RPM",
+  },
+  {
+    key = "cp_discharge",
+    name = "CP DISCHARGE",
+  },
+  {
+    key = "crossover_pipe_mass",
+    name = "CROSSOVER PIPE MASS",
+  },
+  {
+    key = "crossover_pipe_outflow",
+    name = "CROSSOVER PIPE OUTFLOW",
+  },
+  {
+    key = "crossover_pipe_pressure",
+    name = "CROSSOVER PIPE PRESSURE",
+  },
+  {
+    key = "fwp1_hp_flow_setpoint",
+    name = "FWP1 HP FLOW SETPOINT",
+  },
+  {
+    key = "fwp1_lp_flow_setpoint",
+    name = "FWP1 LP FLOW SETPOINT",
+  },
+  {
+    key = "fwp2_hp_flow_setpoint",
+    name = "FWP2 HP FLOW SETPOINT",
+  },
+  {
+    key = "fwp2_lp_flow_setpoint",
+    name = "FWP2 LP FLOW SETPOINT",
+  },
+  {
+    key = "fwp_1_flow",
+    name = "FWP 1 FLOW",
+  },
+  {
+    key = "fwp_1_rpm",
+    name = "FWP 1 RPM",
+  },
+  {
+    key = "fwp_2_flow",
+    name = "FWP 2 FLOW",
+  },
+  {
+    key = "fwp_2_rpm",
+    name = "FWP 2 RPM",
+  },
+  {
+    key = "fwp_discharge",
+    name = "FWP DISCHARGE",
+  },
+  {
+    key = "fwp_pump_1_hp_status",
+    name = "FWP PUMP 1 HP STATUS",
+  },
+  {
+    key = "fwp_pump_1_lp_status",
+    name = "FWP PUMP 1 LP STATUS",
+  },
+  {
+    key = "fwp_pump_2_hp_status",
+    name = "FWP PUMP 2 HP STATUS",
+  },
+  {
+    key = "fwp_pump_2_lp_status",
+    name = "FWP PUMP 2 LP STATUS",
+  },
+  {
+    key = "generator_power",
+    name = "GENERATOR POWER",
+  },
+  {
+    key = "hotwell_water_mass",
+    name = "HOTWELL WATER MASS",
+  },
+  {
+    key = "hp_casing_temp",
+    name = "HP CASING TEMP",
+  },
+  {
+    key = "icnd_pressure",
+    name = "ICND PRESSURE",
+  },
+  {
+    key = "msl_pressure",
+    name = "MSL PRESSURE",
+  },
+  {
+    key = "msl_steam_mass",
+    name = "MSL STEAM MASS",
+  },
+  {
+    key = "ncg_mass",
+    name = "NCG MASS",
+  },
+  {
+    key = "rpm",
+    name = "RPM",
+  },
+  {
+    key = "sjaeA_mass_flow",
+    name = "SJAEA MASS FLOW",
+  },
+  {
+    key = "sjae_mass_flow",
+    name = "SJAE MASS FLOW",
+  },
+  {
+    key = "steam_condensation_rate",
+    name = "STEAM CONDENSATION RATE",
+  },
+  {
+    key = "steam_satP",
+    name = "STEAM SATP",
+  },
+  {
+    key = "turbine_steam_inflow",
+    name = "TURBINE STEAM INFLOW",
+  },
+}

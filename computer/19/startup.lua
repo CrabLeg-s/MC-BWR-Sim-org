@@ -10,6 +10,26 @@ local state = {}
 -- syntax for trip inputs:  key["input_trip_turbine_manual"]:value[true/false]
 -- syntax for trip output:  key["input_turbine_trip"]:value["Manual trip"]  OR  key["input_turbine_trip"]:value["0"] for no trip
 
+function temp()
+    local output = {}
+
+    for key, value in pairs(state) do
+        if string.sub(key, 1, 6) ~= "input_" then
+            table.insert(output, {
+                key = key,
+                name = string.upper(string.gsub(key, "_", " "))
+            })
+        end
+    end
+
+    table.sort(output, function(a, b)
+        return a.key < b.key
+    end)
+
+    local file = fs.open("variable_names.txt", "w")
+    file.write(textutils.serialise(output))
+    file.close()
+end
 
 local function listener()
     while true do
@@ -31,6 +51,7 @@ local function listener()
                 print(k, v)
             end
         end
+        -- temp() -- USE THIS TO BUILD variable_names.txt
     end
 end
 

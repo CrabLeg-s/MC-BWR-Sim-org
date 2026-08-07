@@ -19,6 +19,9 @@ fwp_pump_1_hp_status = 0
 fwp_pump_2_lp_status = 0
 fwp_pump_2_hp_status = 0
 
+fwp_1_demand = 500
+fwp_2_demand = 500
+
 cp_pump_1 = true
 cp_pump_2 = false
 
@@ -34,7 +37,7 @@ mon2.setPaletteColor(colours.cyan, 0x0A6B0A) -- mode selector light
 mon2.setPaletteColor(colours.green, 0x021702) -- indicator off
 mon2.setPaletteColor(colours.yellow, 0x1C1C3D) 
 
-function pump_switch(x, y, name, status, flashoff, flashon)
+function pump_switch(x, y, name, status, flashoff, flashon, color_override)
 
     local trip
     local start
@@ -48,6 +51,10 @@ function pump_switch(x, y, name, status, flashoff, flashon)
     elseif flashon then -- ON indicator flashing
         trip = colours.brown 
         start = flash_state and colours.green or colours.cyan
+    end
+
+    if color_override then
+        start = status and colours.blue or colours.yellow
     end
 
     -- write pump name
@@ -145,6 +152,56 @@ function setpointInteract(xpos, ypos, clickx, clicky, value, digits)
     return math.max(0, math.min(maxValue, newvalue))
 end
 
+function selector_button_3(x, y, name, status)
+    local select1 = colours.green
+    local select2 = colours.green
+    local select3 = colours.green
+    if status == 1 then
+        select1 = colours.cyan
+    elseif status == 2 then
+        select2 = colours.cyan
+    elseif status == 3 then
+        select3 = colours.cyan
+    end
+    
+
+    term.setCursorPos(x, y)
+    term.setTextColor(colours.white)
+    term.setBackgroundColor(colours.grey)
+    term.write(name)
+
+    --button A
+    term.setCursorPos(x, y + 1)
+    term.setBackgroundColor(select1)
+    term.setTextColor(colours.black)
+    term.write("\x83\x83")
+    term.setCursorPos(x, y + 2)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(select1)
+    term.write("\x8F\x8F")
+
+    --button B
+    term.setCursorPos(x + 2, y + 1)
+    term.setBackgroundColor(select2)
+    term.setTextColor(colours.black)
+    term.write("\x97\x83")
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(select2)
+    term.write("\x94")
+    term.setCursorPos(x + 2, y + 2)
+    term.write("\x8A\x8F\x85")
+
+    --button C
+    term.setCursorPos(x + 5, y + 1)
+    term.setBackgroundColor(select3)
+    term.setTextColor(colours.black)
+    term.write("\x83\x83")
+    term.setCursorPos(x + 5, y + 2)
+    term.setBackgroundColor(colours.black)
+    term.setTextColor(select3)
+    term.write("\x8F\x8F")
+end
+
 function CP(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
@@ -168,14 +225,42 @@ function FWP(xpos, ypos)
     term.setCursorPos(xpos+1, ypos)
     term.write("FEED PUMPS")
 
-    pump_switch(xpos + 1, ypos + 1, "FWP1", fwp_pump_1)
-    pump_switch(xpos + 6, ypos + 1, "FWP2", fwp_pump_2)
+    pump_switch(xpos + 1, ypos + 1, "FWP1", fwp_pump_1, false, false, true)
+    pump_switch(xpos + 6, ypos + 1, "FWP2", fwp_pump_2, false, false, true)
+
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos+12, ypos)
+    term.write("FWP1 - SPEED DEMAND - FWP2")
+
+    pump_switch(xpos + 12, ypos + 1, "AUTO", fwp_pump_1)
+    setpointDraw(xpos + 17, ypos + 1, fwp_1_demand, 4)   -- xpos, ypos, value, digits
+    term.setCursorPos(xpos + 22, ypos + 2)
+    term.setBackgroundColor(colours.yellow)
+    term.setTextColor(colours.white)
+    term.write("SET")
+
+    pump_switch(xpos + 26, ypos + 1, "AUTO", fwp_pump_1)
+    setpointDraw(xpos + 31, ypos + 1, fwp_2_demand, 4)   -- xpos, ypos, value, digits
+    term.setCursorPos(xpos + 36, ypos + 2)
+    term.setBackgroundColor(colours.yellow)
+    term.setTextColor(colours.white)
+    term.write("SET")
+    term.setBackgroundColor(colours.black)
+
+
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos+40, ypos)
+    term.write("FWP1 LUBR. FWP2")
+
+    selector_button_3(xpos + 40, ypos + 1, "0  1 EM", 1)
+    selector_button_3(xpos + 48, ypos + 1, "0  1 EM", 1)
+
 end
 
 function FWP_SUPPLY(xpos, ypos)
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+1, ypos)
-    term.write("FWPT STEAM SUPPLY VLV")
+    term.write("FWPT STEAM SUPPLY V.")
 
     local fwp1lpOPEN = false
     local fwp2lpOPEN = false
@@ -202,8 +287,8 @@ function FWP_SUPPLY(xpos, ypos)
 
     pump_switch(xpos + 1, ypos + 1, "LP-1", fwp_pump_1_lp, fwp1lpCLOSE, fwp1lpOPEN)
     pump_switch(xpos + 6, ypos + 1, "HP-1", fwp_pump_1_hp, fwp1hpCLOSE, fwp1hpOPEN)
-    pump_switch(xpos + 12, ypos + 1, "LP-2", fwp_pump_2_lp, fwp2lpCLOSE, fwp2lpOPEN)
-    pump_switch(xpos + 17, ypos + 1, "HP-2", fwp_pump_2_hp, fwp2hpCLOSE, fwp2hpOPEN)
+    pump_switch(xpos + 11, ypos + 1, "LP-2", fwp_pump_2_lp, fwp2lpCLOSE, fwp2lpOPEN)
+    pump_switch(xpos + 16, ypos + 1, "HP-2", fwp_pump_2_hp, fwp2hpCLOSE, fwp2hpOPEN)
 end
 
 function calculateValues()
@@ -243,7 +328,7 @@ function draw()
     CP(2, 3)
     CBP(14, 3)
     FWP(2, 7)
-    FWP_SUPPLY(56, 7)
+    FWP_SUPPLY(57, 7)
 end
 
 function interact() -- Button interactions
@@ -294,13 +379,13 @@ function interact() -- Button interactions
                 fwp_pump_2 = true
             end
 
-            if checkTouched(57, 9, 58, 10, x, y) then
+            if checkTouched(58, 9, 59, 10, x, y) then
                 fwp_pump_1_lp = false
-            elseif checkTouched(59, 9, 61, 10, x, y) then
+            elseif checkTouched(60, 9, 62, 10, x, y) then
                 fwp_pump_1_lp = true
-            elseif checkTouched(62, 9, 63, 10, x, y) then
+            elseif checkTouched(63, 9, 64, 10, x, y) then
                 fwp_pump_1_hp = false
-            elseif checkTouched(64, 9, 66, 10, x, y) then
+            elseif checkTouched(65, 9, 67, 10, x, y) then
                 fwp_pump_1_hp = true
             end
 

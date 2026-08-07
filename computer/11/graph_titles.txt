@@ -1,0 +1,30 @@
+{
+  {
+    17,
+    1,
+    16384,
+    "RPM",
+    "rpm",
+  },
+  {
+    17,
+    2,
+    8192,
+    "TURBINE STEAM INFLOW",
+    "turbine_steam_inflow",
+  },
+  {
+    34,
+    1,
+    2048,
+    "BYPASS FLOW",
+    "bypass_flow",
+  },
+  {
+    34,
+    2,
+    512,
+    "MSL PRESSURE",
+    "msl_pressure",
+  },
+}
