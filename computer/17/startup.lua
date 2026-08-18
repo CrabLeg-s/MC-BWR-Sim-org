@@ -11,45 +11,21 @@ alarm_sounds = true
 local NUM_WORKERS = 5
 
 local queue = {}
+local activeAlarms = {} -- alarm conditions that are active
+local playingAlarms = {} -- alarms that are actually playing (highest priority on each panel)
 
 local source_map = {
     device_turbine = "0 -60 -17",
     device_cbp_1 = "-17 -58 -2",
     device_cp_1 = "-17 -58 -10",
+
+    -- CR panels
     condenser = "7.5 -59 -7",
     turbine   = "5 -59 -9.5",
     ambient = "0 -50 0",
     powergrid = "7 -59 13",
     feedwater = "-8.5 -59 -6.5"
 }
-
-local cr_lights = {
-    "5 -54 -8",
-    "-1 -54 -8",
-    "-7 -54 -8",
-
-    "5 -54 -2",
-    "-1 -54 -2",
-    "-7 -54 -2",
-
-    "5 -54 4",
-    "-1 -54 4",
-    "-7 -54 4",
-
-    "5 -54 10",
-    "-1 -54 10",
-    "-7 -54 10",
-
-    "5 -54 16",
-    "-1 -54 16",
-    "-7 -54 16",
-}
-
-local function lights_toggle(block)
-    for i = 1, #cr_lights do
-        commands.exec("/setblock "..cr_lights[i].." "..block)
-    end
-end
 
 local function customPlaySound(source, sound, pitch, volume)
     local volume = volume or 1.5
@@ -63,14 +39,6 @@ local function customPlaySound(source, sound, pitch, volume)
     if source == "ambient" then volume = 10 end
 
     commands.exec("/playsound " .. sound .. " ambient @a " .. position .. " " .. volume .. " " .. pitch)
-
-
-    
-    --if sound == "custom:lightoff" then
-    --    lights_toggle("minecraft:stone")
-    --elseif sound == "custom:lighton" then
-    --    lights_toggle("minecraft:sea_lantern")
-    --end
 end
 
 local rpm = 0
@@ -82,8 +50,22 @@ local function listener()
 
         if channel == 1 then
             -- Validate message format
-            if type(message) == "table" and message[1] and message[2] then
-                table.insert(queue, message)
+            if type(message) == "table" and message[1] and message[2] and message[3] and type(message[4]) == "boolean" then
+
+
+                if string.sub(message[1], 1, 6) == "alarm_" then
+                    local cleanMessage = message[1]:gsub("^alarm_", "")
+                    local alarm = message[2]
+                    local priority = message[3]
+                    local status = message[4]
+
+                    if not activeAlarms[cleanMessage] then activeAlarms[cleanMessage] = {} end
+
+                    activeAlarms[cleanMessage][alarm] = { priority, status }
+                    --print(cleanMessage.." "..alarm.." "..priority.." "..tostring(status))
+                end
+
+
             else
                 print("Invalid message received")
             end
@@ -111,6 +93,86 @@ local function listener()
     end
 end
 
+local alarmDelays = {
+    [1] = 3, -- 1.0 seconds
+    [2] = 20,  -- 0.5 seconds
+    [3] = 18   -- 0.2 seconds
+}
+
+local alarmTimers = {}
+local previousPriorities = {}
+
+
+local function alarmSoundScheduler()
+    local function saveActiveAlarms()
+        local file = fs.open("activeAlarms.json", "w")
+        file.write(textutils.serialise(activeAlarms))
+        file.close()
+    end 
+
+    while true do
+        -- saveActiveAlarms()  -- debug
+        for source, alarms in pairs(activeAlarms) do
+            local maxPriority = 0
+            for alarm, entry in pairs(alarms) do
+                local priority = tonumber(entry[1])
+                local status = entry[2]
+                print(source.." "..alarm.." "..tostring(status)) -- debug
+                if status and priority > maxPriority then
+                    maxPriority = priority
+                end
+            end
+            playingAlarms[source] = maxPriority
+            print(source.." "..maxPriority) -- debug
+        end
+
+
+        for source, priority in pairs(playingAlarms) do
+            local sound
+            if priority == 1 then -- low
+                sound = "custom:smallalarm1"
+                pitch = 1
+            elseif priority == 2 then -- medium
+                sound = "custom:smallalarm14"
+                pitch = 1
+            elseif priority == 3 then -- high
+                sound = "custom:smallalarm14"
+                pitch = 1.1
+            end
+
+
+            
+            -- Reset timer when priority changes
+            if priority ~= previousPriorities[source] then
+                alarmTimers[source] = 0
+                previousPriorities[source] = priority
+            end
+
+            if sound then
+                local delay = alarmDelays[priority]
+
+                alarmTimers[source] = alarmTimers[source] or 0
+
+                -- Play immediately at timer 0
+                if alarmTimers[source] == 0 then
+                    table.insert(queue, {source, sound, pitch})
+                end
+
+                alarmTimers[source] = alarmTimers[source] + 1
+
+                -- Reset after the required number of 0.1 s ticks
+                if alarmTimers[source] >= delay then
+                    alarmTimers[source] = 0
+                end
+            else
+                alarmTimers[source] = 0
+            end
+        end
+        sleep(0.1)
+    end
+end 
+
+
 -- Worker thread (process queue)
 local function worker(id)
     while true do
@@ -130,11 +192,46 @@ end
 local threads = {}
 
 table.insert(threads, listener)
+table.insert(threads, alarmSoundScheduler)
 
 for i = 1, NUM_WORKERS do
     table.insert(threads, function()
         worker(i)
     end)
+end
+
+
+
+
+
+
+
+local cr_lights = {
+    "5 -54 -8",
+    "-1 -54 -8",
+    "-7 -54 -8",
+
+    "5 -54 -2",
+    "-1 -54 -2",
+    "-7 -54 -2",
+
+    "5 -54 4",
+    "-1 -54 4",
+    "-7 -54 4",
+
+    "5 -54 10",
+    "-1 -54 10",
+    "-7 -54 10",
+
+    "5 -54 16",
+    "-1 -54 16",
+    "-7 -54 16",
+}
+
+local function lights_toggle(block)
+    for i = 1, #cr_lights do
+        commands.exec("/setblock "..cr_lights[i].." "..block)
+    end
 end
 
 function turbineAudio()

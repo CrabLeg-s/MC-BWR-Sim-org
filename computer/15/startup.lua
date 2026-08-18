@@ -84,11 +84,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm15",
-        pitch = 1.22,
-        speaker = speaker1,
-        delay = 1
+        priority = "3"
     },
     fwp_1_trip = {
         condition = function()
@@ -97,11 +93,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "",
-        pitch = 1.22,
-        speaker = speaker1,
-        delay = 1
+        priority = "3"
     },
     fwp_2_trip = {
         condition = function()
@@ -110,11 +102,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "",
-        pitch = 1.22,
-        speaker = speaker1,
-        delay = 1
+        priority = "3"
     },
     high_backpressure = {
         condition = function()
@@ -123,11 +111,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm14",
-        pitch = 1.26,
-        speaker = speaker1,
-        delay = 1.6
+        priority = "2"
     },
     supply_pressure = {
         condition = function()
@@ -136,11 +120,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm13",
-        pitch = 1,
-        speaker = speaker1,
-        delay = 0.8
+        priority = "1"
     },
     low_hp_pressure = {
         condition = function()
@@ -149,11 +129,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "",
-        pitch = 1.22,
-        speaker = speaker1,
-        delay = 1
+        priority = "1"
     },
     low_lp_pressure = {
         condition = function()
@@ -162,11 +138,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "",
-        pitch = 1,
-        speaker = speaker1,
-        delay = 0.8
+        priority = "1"
     },
     low_fwp_suction = {
         condition = function()
@@ -175,11 +147,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm14",
-        pitch = 1.26,
-        speaker = speaker1,
-        delay = 1.6
+        priority = "3"
     },
     low_cbp_suction = {
         condition = function()
@@ -188,11 +156,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm14",
-        pitch = 1.26,
-        speaker = speaker1,
-        delay = 1.6
+        priority = "3"
     },
     cbp_1_overcurrent = {
         condition = function()
@@ -201,10 +165,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm11",
-        pitch = 1,
-        delay = 0.6
+        priority = "3"
     },
     cbp_2_overcurrent = {
         condition = function()
@@ -213,10 +174,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm11",
-        pitch = 1,
-        delay = 0.6
+        priority = "3"
     },
     cp_1_overcurrent = {
         condition = function()
@@ -225,10 +183,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm11",
-        pitch = 1,
-        delay = 0.6
+        priority = "3"
     },
     cp_2_overcurrent = {
         condition = function()
@@ -237,10 +192,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm11",
-        pitch = 1,
-        delay = 0.6
+        priority = "3"
     },
 }
 
@@ -463,7 +415,7 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
 
     annunciator(10, 6,  "CP 1 TRIP", false, 1)
     annunciator(31, 6,  "CP 2 TRIP", false, 1)
-    annunciator(52, 6,  "HIGH BACKPRESSURE", alarms.high_backpressure.output, 1)
+    annunciator(52, 6,  "HIGH BACKPRESSURE", alarms.high_backpressure.output, 2)
     annunciator(73, 6,  "LOW CP SUCTION", false, 1)
 
     annunciator(10, 8,  "CBP 1 OVERCURRENT", alarms.cbp_1_overcurrent.output, 1)
@@ -486,11 +438,11 @@ function annunciatorHandler()
 
     while true do
         clock = clock + 1
-        if clock == 4 then
+        if clock == 8 then
             clock = 0
         end
-        flash_state = clock == 1 or clock == 3
-        slow_flash_state = clock == 2 or clock == 1
+        flash_state = math.floor(clock / 2)== clock / 2
+        slow_flash_state = clock >= 1 and clock <= 4
 
         local any_changed = false
 
@@ -552,7 +504,7 @@ function annunciatorHandler()
         end
 
         printAnnunciators()
-        sleep(0.5)
+        sleep(0.25)
     end
 end
 
@@ -561,23 +513,13 @@ local alarm_time = {}
 function alarmSoundHandler()
     while true do
         for name, alarm in pairs(alarms) do
-            if alarm.active and alarm.acknowledged == false then
-                -- initialize counter if needed
-                alarm_time[name] = (alarm_time[name] or 0) + 0.1
-
-                if alarm_time[name] >= alarm.delay then
-                    -- play sound
-                    -- play sound: alarm.sound
-                    sound_manager.playSound(alarm.sound, alarm.pitch)
-                    -- reset counter
-                    alarm_time[name] = 0
-                end
+            if alarm.active and alarm.acknowledged == false and alarm.cleared == false then
+                    -- send alarm status
+                sound_manager.sendAlarmStatus(name, alarm.priority, true)
             else
-                -- reset counter when alarm clears
-                alarm_time[name] = 0
+                sound_manager.sendAlarmStatus(name, alarm.priority, false)
             end
         end
-
         sleep(0.1)
     end
 end

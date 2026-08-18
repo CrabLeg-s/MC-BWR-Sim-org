@@ -1,0 +1,56 @@
+{
+  feedwater = {
+    cbp_2_overcurrent = {
+      "3",
+      false,
+    },
+    low_lp_pressure = {
+      "3",
+      false,
+    },
+    supply_pressure = {
+      "3",
+      false,
+    },
+    low_cbp_suction = {
+      "3",
+      false,
+    },
+    high_backpressure = {
+      "3",
+      false,
+    },
+    cp_1_overcurrent = {
+      "3",
+      false,
+    },
+    cp_2_overcurrent = {
+      "3",
+      false,
+    },
+    fwp_1_trip = {
+      "3",
+      false,
+    },
+    low_fwp_suction = {
+      "3",
+      false,
+    },
+    fwp_2_trip = {
+      "3",
+      false,
+    },
+    low_hp_pressure = {
+      "3",
+      false,
+    },
+    cbp_1_overcurrent = {
+      "3",
+      false,
+    },
+    fwp_trip = {
+      "3",
+      false,
+    },
+  },
+}

@@ -10,6 +10,48 @@ local state = {}
 -- syntax for trip inputs:  key["input_trip_turbine_manual"]:value[true/false]
 -- syntax for trip output:  key["input_turbine_trip"]:value["Manual trip"]  OR  key["input_turbine_trip"]:value["0"] for no trip
 
+function saveGraphSettings()
+    local keys = {}
+
+    for key in pairs(state) do
+        table.insert(keys, key)
+    end
+
+    table.sort(keys, function(a, b)
+        return tostring(a) < tostring(b)
+    end)
+
+    local file = fs.open("SAVE_1.txt", "w")
+
+    file.write("{\n")
+
+    for i, key in ipairs(keys) do
+        local value = textutils.serialize(state[key])
+
+        file.write("    [" .. textutils.serialize(key) .. "] = " .. value)
+
+        if i < #keys then
+            file.write(",")
+        end
+
+        file.write("\n")
+    end
+
+    file.write("}")
+
+    file.close()
+end
+
+function loadGraphSettings()
+    local file = fs.open("SAVE_1.txt", "r")
+    state = textutils.unserialise(file.readAll()) or {}
+    file.close()
+end
+
+loadGraphSettings()
+
+
+
 function temp()
     local output = {}
 
@@ -45,7 +87,6 @@ local function listener()
             end
         end
 
-
         if os.clock() % 1 < 0.08 then
             for k, v in pairs(state) do
                 print(k, v)
@@ -74,4 +115,11 @@ local function sender()
     end
 end
 
-parallel.waitForAny(listener, sender)
+function autosave()
+    while true do
+        saveGraphSettings()
+        sleep(60)
+    end
+end 
+
+parallel.waitForAny(listener, sender, autosave)
