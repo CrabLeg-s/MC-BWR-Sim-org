@@ -18,6 +18,7 @@ local source_map = {
     device_turbine = "0 -60 -17",
     device_cbp_1 = "-17 -58 -2",
     device_cp_1 = "-17 -58 -10",
+    device_cw_1 = "20 -60 -6",
 
     -- CR panels
     condenser = "7.5 -59 -7",
@@ -89,6 +90,23 @@ local function listener()
             cbp_pump_2 = state.input_cbp_pump_2 or "true"
             cp_pump_1 = state.input_cp_pump_1 or "true"
             cp_pump_2 = state.input_cp_pump_2 or "true"
+
+            cw_1_rpm = state.cw_1_rpm
+            cw_1_current = state.cw_1_current
+
+            cw_2_rpm = state.cw_2_rpm
+            cw_2_current = state.cw_2_current
+
+            cw_3_rpm = state.cw_3_rpm
+            cw_3_current = state.cw_3_current
+
+            cw_4_rpm = state.cw_4_rpm
+            cw_4_current = state.cw_4_current
+
+            cw_pump_1 = state.input_cw_pump_1
+            cw_pump_2 = state.input_cw_pump_2
+            cw_pump_3 = state.input_cw_pump_3
+            cw_pump_4 = state.input_cw_pump_4
         end
     end
 end
@@ -312,12 +330,57 @@ function cpAudio()
     end
 end
 
+
+cw_pump_1_previous = "false"
+cw_pump_2_previous = "false"
+cw_pump_3_previous = "false"
+cw_pump_4_previous = "false"
+function cwAudio(status, status_previous, pump_rpm, current)
+    local pitch
+    if pump_rpm ~= nil and ambience_sounds == true then
+        local main_pitch = pump_rpm / 3000 + 0.5
+        local hum_volume = (current / 1600) * 3
+        local main_volume = (pump_rpm / 3000) * 2
+        local sync_rpm = 3000
+        local slip = (sync_rpm - pump_rpm) / sync_rpm
+
+        local rotor_growl_volume = slip * 3
+        local rotor_growl_pitch = 0.8 + (1 - slip) * 0.2
+
+        if status == "true" then
+            customPlaySound("device_cw_1", "custom:electrical_hum", rotor_growl_pitch, rotor_growl_volume)
+            customPlaySound("device_cw_1", "custom:motor_growl", 1, hum_volume)
+        end
+        if pump_rpm > 0 then
+            customPlaySound("device_cw_1", "custom:motor_ambient", main_pitch, main_volume)
+        end
+
+        if status ~= status_previous then
+            status_previous = status
+            customPlaySound("device_cw_1", "custom:lightoff", 1, 0.5)
+        end
+        return status_previous
+    end
+end
+
+function cwAudioHandle()
+    while true do
+        cw_pump_1_previous = cwAudio(cw_pump_1, cw_pump_1_previous, cw_1_rpm, cw_1_current)
+        cw_pump_2_previous = cwAudio(cw_pump_2, cw_pump_2_previous, cw_2_rpm, cw_2_current)
+        cw_pump_3_previous = cwAudio(cw_pump_3, cw_pump_3_previous, cw_3_rpm, cw_3_current)
+        cw_pump_4_previous = cwAudio(cw_pump_4, cw_pump_4_previous, cw_4_rpm, cw_4_current)
+
+        sleep(0.125)
+    end
+end
+
+
 function alarmSounds()
     parallel.waitForAll(table.unpack(threads))
 end
 
 function hardwareSounds()
-    parallel.waitForAny(turbineAudio, cpAudio, cbpAudio)
+    parallel.waitForAny(turbineAudio, cpAudio, cbpAudio, cwAudioHandle)
 end
 
 parallel.waitForAny(hardwareSounds, alarmSounds)

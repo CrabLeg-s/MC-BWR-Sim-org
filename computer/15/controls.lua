@@ -230,7 +230,7 @@ function FWP(xpos, ypos)
 
     term.setTextColor(colours.grey)
     term.setCursorPos(xpos+12, ypos)
-    term.write("FWP1 - SPEED DEMAND - FWP2")
+    term.write(" FWP1 - FLOW DEMAND - FWP2")
 
     pump_switch(xpos + 12, ypos + 1, "AUTO", fwp_pump_1)
     setpointDraw(xpos + 17, ypos + 1, fwp_1_demand, 4)   -- xpos, ypos, value, digits

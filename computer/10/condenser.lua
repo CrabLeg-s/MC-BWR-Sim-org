@@ -30,7 +30,7 @@ condenser_tube_ID_area = math.pi * condenser_tube_ID * condenser_tube_length * n
 condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n_condenser_tubes
 
 -- variable in the future
-cooling_water_temp_inflow = 25 -- °C
+cooling_water_temp_inflow = 16 -- °C
 TTD = 0
 hotwell_outflow_temp = 25 -- °C
 
@@ -50,9 +50,39 @@ wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * conden
 
 --initial values
 circ_water_pump1 = true
-circ_water_pump2 = false
+circ_water_pump2 = true
 circ_water_pump3 = false
 circ_water_pump4 = false
+
+cw_1_angular_velocity = 0
+cw_1_rpm = 0
+cw_1_pump_torque = 0
+cw_1_motor_torque = 0
+cw_1_mass_flow = 0
+cw_1_current = 0
+
+cw_2_angular_velocity = 0
+cw_2_rpm = 0
+cw_2_pump_torque = 0
+cw_2_motor_torque = 0
+cw_2_mass_flow = 0
+cw_2_current = 0
+
+cw_3_angular_velocity = 0
+cw_3_rpm = 0
+cw_3_pump_torque = 0
+cw_3_motor_torque = 0
+cw_3_mass_flow = 0
+cw_3_current = 0
+
+cw_4_angular_velocity = 0
+cw_4_rpm = 0
+cw_4_pump_torque = 0
+cw_4_motor_torque = 0
+cw_4_mass_flow = 0
+cw_4_current = 0
+
+cw_outlet_pressure = 0
 
 vacuum_breaker = 0
 
@@ -60,7 +90,7 @@ sjae_count = 0
 
 car_count = 0
 
-cooling_water_temp_outflow = 30
+cooling_water_temp_outflow = 25
 
 turbine_trip_signal = false
 
@@ -112,6 +142,37 @@ local function sendValues()
         { "input_trip_turbine_lowvacuum",   turbine_trip_signal },
         { "sjaeA_mass_flow",                sjaeA_mass_flow },
         { "icnd_pressure",                  intercondenser_pressure },
+
+        { "cw_1_angular_velocity",  cw_1_angular_velocity },
+        { "cw_1_rpm",               cw_1_rpm },
+        { "cw_1_pump_torque",       cw_1_pump_torque },
+        { "cw_1_motor_torque",      cw_1_motor_torque },
+        { "cw_1_mass_flow",         cw_1_mass_flow },
+        { "cw_1_current",           cw_1_current },
+
+        { "cw_2_angular_velocity",  cw_2_angular_velocity },
+        { "cw_2_rpm",               cw_2_rpm },
+        { "cw_2_pump_torque",       cw_2_pump_torque },
+        { "cw_2_motor_torque",      cw_2_motor_torque },
+        { "cw_2_mass_flow",         cw_2_mass_flow },
+        { "cw_2_current",           cw_2_current },
+
+        { "cw_3_angular_velocity",  cw_3_angular_velocity },
+        { "cw_3_rpm",               cw_3_rpm },
+        { "cw_3_pump_torque",       cw_3_pump_torque },
+        { "cw_3_motor_torque",      cw_3_motor_torque },
+        { "cw_3_mass_flow",         cw_3_mass_flow },
+        { "cw_3_current",           cw_3_current },
+
+        { "cw_4_angular_velocity",  cw_4_angular_velocity },
+        { "cw_4_rpm",               cw_4_rpm },
+        { "cw_4_pump_torque",       cw_4_pump_torque },
+        { "cw_4_motor_torque",      cw_4_motor_torque },
+        { "cw_4_mass_flow",         cw_4_mass_flow },
+        { "cw_4_current",           cw_4_current },
+
+        { "cw_discharge_pressure",  cw_outlet_pressure },
+        { "condenser_water_flow",   condenser_water_flow }
     }
 
     local parts = {}
@@ -169,21 +230,241 @@ function readUpdates()
     end
 end
 
+function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P)
+    local pump_angular_velocity = (rpm * (2*math.pi)) / 60
+    local n = rpm/rated_rpm
+    local A = math.pi*1.5^2 -- pipe area, could be made variable
+    local rho = steam_properties.getWaterProperties(discharge_T, "density")
+    local height = 4 --m, could be made variable
+    local g = 9.81 --m/s/s
+    local K = 18 -- could be made variable
+    local K_dimensional = K / (2 * g * A^2)
+
+    local H_static = height + (discharge_P - suction_P) / (rho * g)
+    
+    local P_sat = steam_properties.antoineP(discharge_T)
+    local cavitation_intensity = math.max(0, math.min(1, (P_sat - suction_P/1000) / P_sat))
+
+
+    local shutoff_head_eff = shutoff_head * (1-cavitation_intensity)
+
+    local excess_head = shutoff_head_eff*n^2 - H_static
+
+    if excess_head <= 0 then
+        pump_flow = 0
+    else
+        pump_flow =
+        math.sqrt(excess_head /
+        (K_dimensional + flow_coefficient))
+    end
+
+    local H_pump = (shutoff_head_eff*n^2)-(flow_coefficient*pump_flow^2)
+
+    local H_sys = K_dimensional*pump_flow^2 + H_static
+    local pump_mass_flow = pump_flow * rho -- kg/s
+    local pump_hydr_power = rho * g * pump_flow * H_pump
+
+    local efficiency_peak_coeff = 0.9 -- could be made variable
+    local flow_BEP = math.max(0.00001, (650 * n)) -- could be made variable - 650kg/s currently, scales with pump RPM
+    local k = 0.2 -- efficiency coefficient, could be made variable
+    local efficiency = efficiency_peak_coeff * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2)
+
+    local rpm_coeff = 1000*(rpm/rated_rpm)
+    local base_power = (0.02*rpm_coeff) + (0.001*rpm_coeff^2)
+
+    local pump_power = math.max(0, (base_power + (pump_hydr_power/1000) / efficiency)) -- kW
+    local pump_torque = (pump_power*1000)/(math.max(50, pump_angular_velocity))
+
+    local efficiency_power = math.max(0.0001, pump_power) -- prevent division by zero
+    local pump_efficiency = (pump_hydr_power/1000/efficiency_power)*100
+    return pump_mass_flow, pump_torque, pump_efficiency, cavitation_intensity
+end
+
+function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, torque_old, V_ll, f)
+    -- vibe coded section start --
+    -- motor / grid constants (6kV, 50Hz, 2-pole)
+    local poles = 2
+    local V_ph = V_ll / math.sqrt(3)
+    local omega_sync = 2 * math.pi * f  -- 3000 rpm synchronous speed
+    local omega_r = angular_velocity
+
+    -- equivalent circuit parameters (referred)
+    local R1 = motorSpecs["R1"]
+    local X1 = motorSpecs["X1"]
+    local Xm = motorSpecs["Xm"]
+    local X2 = motorSpecs["X2"]
+    local R2_run = motorSpecs["R2_run"]
+    local R2_start = motorSpecs["R2_start"]
+
+    local function effective_R2(slip)
+        local slip = (omega_sync - omega_r) / omega_sync
+        -- linear blend between deep-bar and running values
+        local t = math.min(1, slip / 0.2)
+        return R2_run + t * (R2_start - R2_run)
+    end
+    local R2 = effective_R2(slip)
+
+    local function thevenin()
+        local denom = (R1^2 + (X1 + Xm)^2)
+
+        local Vth = V_ph * (Xm / math.sqrt(denom))
+        local Rth = R1 * (Xm^2 / denom)
+        local Xth = Xm * (X1*(X1 + Xm) + R1^2) / denom
+
+        return Vth, Rth, Xth
+    end
+    local Vth, Rth, Xth = thevenin()
+
+    local function torque_elec(omega_r)
+        local slip = (omega_sync - omega_r) / omega_sync
+        if slip < 1e-10 then slip = 1e-10 end
+        local R2s = R2 / slip
+        local denom = (Rth + R2s)^2 + (Xth + X2)^2
+        local Te = (3 * Vth^2 * R2s) / (omega_sync * denom)
+        return Te
+    end
+
+    local function motor_current(omega_r)
+        local slip = (omega_sync - omega_r) / omega_sync
+        if slip < 1e-10 then slip = 1e-10 end
+
+        local Zth_r = Rth
+        local Xth_r = Xth
+
+        local Zr_real = R2 / slip
+        local Zr_imag = X2
+
+        -- complex magnitude approximation:
+        local Z_total_real = Zth_r + Zr_real
+        local Z_total_imag = Xth_r + Zr_imag
+        local Z_mag = math.sqrt(Z_total_real^2 + Z_total_imag^2)
+
+        local I2 = Vth / Z_mag
+        local Im = V_ph / Xm
+        local I = math.sqrt(I2^2 + Im^2)
+        return I
+    end
+    -- vibe coded section end --
+
+
+    function pumpMotor(Te_old)
+        local Te_raw = torque_elec(angular_velocity)
+
+        local alpha = 0.05
+        local Te = math.min(Te_raw, (Te_old + alpha * (Te_raw - Te_old))) -- smoothed torque to avoid rpm jumps even at low load
+
+        local friction_torque = angular_velocity^2 * 0.004 + 300 -- general purpose friction i guess
+        local angular_accel = (Te - external_torque - friction_torque) / inertia
+        local electrical_current = motor_current(angular_velocity)
+        local angular_velocity_new = math.max(0, (angular_velocity + angular_accel * dT))
+        return angular_velocity_new, electrical_current, Te
+    end
+    local angular_velocity_raw, electrical_current, torque = pumpMotor(torque_old)
+
+    local alpha = 1
+    if angular_velocity > 300 then -- near synchronous speed
+        alpha = 0.1
+    end
+    local angular_velocity = angular_velocity + alpha * (math.min(omega_sync, (angular_velocity_raw)) - angular_velocity) -- smoothed angular velocity, only at near synchronous speed to avoid oscillation of doom
+    local rpm = angular_velocity * (60/(2*math.pi)) -- convert to rpm
+    return rpm, electrical_current, torque
+end
+
+condenser_water_flow = 0
+
 function simLoop()
     while true do
-        -- =====================
-        -- == CIRCWATER PUMPS ==
-        -- =====================
-        
-        --input values (pumps)
-        count = 0
-        if circ_water_pump1 == "true" then count = count + 1 end
-        if circ_water_pump2 == "true" then count = count + 1 end
-        if circ_water_pump3 == "true" then count = count + 1 end
-        if circ_water_pump4 == "true" then count = count + 1 end
-        circ_water_setpoint = count * 9000 + 1
-        
-        
+        -----------------------
+        -- CW PUMP SIM START --
+        -----------------------
+        cw_motor_specs = {
+            R1 = 0.045,
+            X1 = 0.45,
+            Xm = 15,
+            X2 = 0.40,
+            R2_run = 0.035,
+            R2_start = 0.12
+        }
+
+
+        -- CW 1
+        cw_1_angular_velocity = (cw_1_rpm * (2*math.pi))/60
+
+        -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
+        if circ_water_pump1 == "true" then cw_1_voltage = 6000 else cw_1_voltage = 0 end
+        cw_1_rpm, cw_1_current, cw_1_motor_torque = inductionMotor(cw_motor_specs, 350, cw_1_angular_velocity, cw_1_pump_torque, cw_1_motor_torque, cw_1_voltage, 50)
+
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        cw_1_mass_flow_new, cw_1_pump_torque, cw_1_pump_eff = pumpFlow(270, 20, cw_1_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+
+        local alpha = 0.1
+        cw_1_mass_flow = cw_1_mass_flow + alpha * (cw_1_mass_flow_new - cw_1_mass_flow)
+
+
+        -- CW 2
+        cw_2_angular_velocity = (cw_2_rpm * (2*math.pi))/60
+        -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
+
+        if circ_water_pump2 == "true" then cw_2_voltage = 6000 else cw_2_voltage = 0 end
+        cw_2_rpm, cw_2_current, cw_2_motor_torque = inductionMotor(cw_motor_specs, 350, cw_2_angular_velocity, cw_2_pump_torque, cw_2_motor_torque, cw_2_voltage, 50)
+
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        cw_2_mass_flow_new, cw_2_pump_torque, cw_2_pump_eff = pumpFlow(270, 20, cw_2_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+
+        local alpha = 0.1
+        cw_2_mass_flow = cw_2_mass_flow + alpha * (cw_2_mass_flow_new - cw_2_mass_flow)
+
+
+        -- CW 3
+        cw_3_angular_velocity = (cw_3_rpm * (2*math.pi))/60
+
+        -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
+        if circ_water_pump3 == "true" then cw_3_voltage = 6000 else cw_3_voltage = 0 end
+        cw_3_rpm, cw_3_current, cw_3_motor_torque = inductionMotor(cw_motor_specs, 350, cw_3_angular_velocity, cw_3_pump_torque, cw_3_motor_torque, cw_3_voltage, 50)
+
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        cw_3_mass_flow_new, cw_3_pump_torque, cw_3_pump_eff = pumpFlow(270, 20, cw_3_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+
+        local alpha = 0.1
+        cw_3_mass_flow = cw_3_mass_flow + alpha * (cw_3_mass_flow_new - cw_3_mass_flow)
+
+
+        -- CW 4
+        cw_4_angular_velocity = (cw_4_rpm * (2*math.pi))/60
+
+        -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
+        if circ_water_pump4 == "true" then cw_4_voltage = 6000 else cw_4_voltage = 0 end
+        cw_4_rpm, cw_4_current, cw_4_motor_torque = inductionMotor(cw_motor_specs, 350, cw_4_angular_velocity, cw_4_pump_torque, cw_4_motor_torque, cw_4_voltage, 50)
+
+        -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
+        cw_4_mass_flow_new, cw_4_pump_torque, cw_4_pump_eff = pumpFlow(270, 20, cw_4_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+
+        local alpha = 0.1
+        cw_4_mass_flow = cw_4_mass_flow + alpha * (cw_4_mass_flow_new - cw_4_mass_flow)
+
+
+        -- DISCHARGE PRESSURE UPDATE
+        local compliance = 0.5
+        cw_outlet_pressure = math.max(0, (cw_outlet_pressure + compliance * ((cw_1_mass_flow+cw_2_mass_flow+cw_3_mass_flow+cw_4_mass_flow) - (condenser_water_flow)) * dT))
+        ---------------------
+        -- CW PUMP SIM END --
+        ---------------------
+
+
+        -------------------------
+        -- CW PIPING SIM START --
+        -------------------------
+        local discharge_coeff = 0.7
+        local area = 1.5 -- combined "outlet" area
+        local discharge_T = cooling_water_temp_inflow -- °C
+        local rho = steam_properties.getWaterProperties(discharge_T, "density")
+        local condenser_water_flow_raw = discharge_coeff * area * math.sqrt((2*(math.max(0,(cw_outlet_pressure - 101)*1000)))/rho) -- rho from fwp sim /!\
+
+        local alpha = 0.07
+        condenser_water_flow = math.max(1, (condenser_water_flow + alpha * (condenser_water_flow_raw * rho - condenser_water_flow)))
+        -----------------------
+        -- CW PIPING SIM END --
+        -----------------------
         
         
         
@@ -253,8 +534,8 @@ function simLoop()
         
         
         
-        -- Tube side heat transfer, replace circ_water_setpoint with actual mass flow
-        cooling_water_flow_velocity = circ_water_setpoint / (cooling_water_density * condenser_tube_crosssection)
+        -- Tube side heat transfer
+        cooling_water_flow_velocity = condenser_water_flow / (cooling_water_density * condenser_tube_crosssection)
         
         Reynold = (cooling_water_density * cooling_water_flow_velocity * condenser_tube_ID) / cooling_water_dynamic_viscosity
         Prandtl = (cooling_water_specific_heat * cooling_water_dynamic_viscosity) / cooling_water_thermal_conductivity
@@ -337,7 +618,7 @@ function simLoop()
         condenser_tube_ID_temp = cooling_water_temp_average + Q_water * Rtube
         
         local alpha = 0.3 -- damping factor
-        cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (Q_water / (circ_water_setpoint * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
+        cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (Q_water / (condenser_water_flow * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
         cooling_water_temp_outflow = math.min(condenser_tube_ID_temp, cooling_water_temp_outflow)
         
         
@@ -432,7 +713,7 @@ function simLoop()
             print("steam cond rate: "..steam_condensation_rate)
             print("cond steam mass: "..condenser_steam_mass)
             print("cond pressure: "..condenser_pressure/1000 .." kPa")
-            print("circ water flow: "..circ_water_setpoint)
+            print("circ water flow: "..condenser_water_flow)
             print("flow velocity "..cooling_water_flow_velocity.." m/s")
             print(Reynold.."   "..Prandtl.."   "..Nusselt)
             print("Heat transfer coeff water: "..cw_heat_transfer_coeff)

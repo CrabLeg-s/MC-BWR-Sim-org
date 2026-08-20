@@ -42,6 +42,36 @@ hotwell_temp = 0
 car_outflow = 0
 vacuum_breaker = 0
 
+cw_1_angular_velocity = 0
+cw_1_rpm = 0
+cw_1_pump_torque = 0
+cw_1_motor_torque = 0
+cw_1_mass_flow = 0
+cw_1_current = 0
+
+cw_2_angular_velocity = 0
+cw_2_rpm = 0
+cw_2_pump_torque = 0
+cw_2_motor_torque = 0
+cw_2_mass_flow = 0
+cw_2_current = 0
+
+cw_3_angular_velocity = 0
+cw_3_rpm = 0
+cw_3_pump_torque = 0
+cw_3_motor_torque = 0
+cw_3_mass_flow = 0
+cw_3_current = 0
+
+cw_4_angular_velocity = 0
+cw_4_rpm = 0
+cw_4_pump_torque = 0
+cw_4_motor_torque = 0
+cw_4_mass_flow = 0
+cw_4_current = 0
+
+cw_discharge_pressure = 0
+
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
 mon3.setPaletteColor(colours.green, 0x3D3D1C)
 mon3.setPaletteColor(colours.lightBlue, 0x1C1C3D)
@@ -63,11 +93,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm1",
-        pitch = 1.3,
-        speaker = speaker1,
-        delay = 0.3
+        priority = "1"
     },
 
     low_vacuum = {
@@ -77,10 +103,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm5",
-        pitch = 1,
-        delay = 0.4
+        priority = "2"
     },
 
     no_vacuum = {
@@ -90,10 +113,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm9",
-        pitch = 1,
-        delay = 1
+        priority = "3"
     },
     
     car_use = {
@@ -103,10 +123,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "",
-        pitch = 0,
-        delay = 1
+        priority = "0"
     },
 
     vacuum_breaker = {
@@ -116,49 +133,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm6",
-        pitch = 1,
-        delay = 2
-    },
-
-    cp_trip = {
-        condition = function()
-            return cp_1 == "false" or cp_2 == "false"
-        end,
-        active = false,
-        acknowledged = false,
-        output = false,
-
-        sound = "custom:smallalarm8",
-        pitch = 0.8,
-        delay = 0.2
-    },
-
-    cp1_trip = {
-        condition = function()
-            return cp_1 == "false"
-        end,
-        active = false,
-        acknowledged = false,
-        output = false,
-
-        sound = "",
-        pitch = 0,
-        delay = 1
-    },
-
-    cp2_trip = {
-        condition = function()
-            return cp_2 == "false"
-        end,
-        active = false,
-        acknowledged = false,
-        output = false,
-
-        sound = "",
-        pitch = 0,
-        delay = 1
+        priority = "1"
     }
 }
 
@@ -332,8 +307,8 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
     annunciator(31, 2,  "NO VACUUM", alarms.no_vacuum.output, 1)
     annunciator(52, 2,  "VACUUM BREAKER", alarms.vacuum_breaker.output, 1)
 
-    annunciator(10, 4,  "CP 1 TRIP", alarms.cp1_trip.output, 1)
-    annunciator(31, 4,  "CP 2 TRIP", alarms.cp2_trip.output, 1)
+    annunciator(10, 4,  "", false, 1)
+    annunciator(31, 4,  "", false, 1)
     annunciator(52, 4,  "", false, 3)
 
     annunciator(10, 6,  "HOTWELL LEVEL LOW", false, 1)
@@ -433,23 +408,13 @@ local alarm_time = {}
 function alarmSoundHandler()
     while true do
         for name, alarm in pairs(alarms) do
-            if alarm.active and alarm.acknowledged == false then
-                -- initialize counter if needed
-                alarm_time[name] = (alarm_time[name] or 0) + 0.1
-
-                if alarm_time[name] >= alarm.delay then
-                    -- play sound
-                    -- play sound: alarm.sound
-                    sound_manager.playSound(alarm.sound, alarm.pitch)
-                    -- reset counter
-                    alarm_time[name] = 0
-                end
+            if alarm.active and alarm.acknowledged == false and alarm.cleared == false then
+                    -- send alarm status
+                sound_manager.sendAlarmStatus(name, alarm.priority, true)
             else
-                -- reset counter when alarm clears
-                alarm_time[name] = 0
+                sound_manager.sendAlarmStatus(name, alarm.priority, false)
             end
         end
-
         sleep(0.1)
     end
 end
@@ -462,13 +427,11 @@ function printDisplays()
     -- PRESSURE
     term.setTextColor(colours.white)
     term.setBackgroundColor(colours.grey)
-    term.setCursorPos(39, 3)
+    term.setCursorPos(4, 3)
     term.write("     PRESSURE    ")
     term.setBackgroundColor(colours.black)
-    sevenSeg(condenser_pressure / 1000, 5, 41, 4)
-    displays_lib.thickBox(38, 3, 19, 6, colours.orange)
-
-    displays_lib.thickBox(38, 9, 19, 3, colours.orange)
+    sevenSeg(condenser_pressure / 1000, 5, 5, 4)
+    displays_lib.thickBox(3, 3, 19, 8, colours.orange)
 
     local pressure_roc = 0
     local roc_interval = 5  -- measure rate of change over this many timesteps
@@ -479,7 +442,7 @@ function printDisplays()
         pressure_roc = (condenser_pressure) - pressure_history[1]
     end
 
-    displays_lib.horizontalGauge(47, 9, pressure_roc*10, 0, 8, 3)
+    displays_lib.horizontalGauge(12, 8, pressure_roc*10, 0, 8, 3)
 
 
     -- HOTWELL
@@ -499,6 +462,94 @@ function printDisplays()
 
     term.setCursorPos(60, 15)
     term.write("TTD   \x1A")
+
+    local function cw1stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 18, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("  CW - 1   ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(cw_1_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(cw_1_current).." A")
+
+        term.setCursorPos(4+x, 21+y)
+        term.write(" FLOW: "..math.floor(math.min(9999,cw_1_mass_flow)).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write(" BYP: N/A %")
+    end
+
+    local function cw2stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 18, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("  CW - 2   ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(cw_2_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(cw_2_current).." A")
+
+        term.setCursorPos(4+x, 21+y)
+        term.write(" FLOW: "..math.floor(math.min(9999,cw_2_mass_flow)).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write(" BYP: N/A %")
+    end
+
+    local function cw3stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 18, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("  CW - 3   ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(cw_3_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(cw_3_current).." A")
+
+        term.setCursorPos(4+x, 21+y)
+        term.write(" FLOW: "..math.floor(math.min(9999,cw_3_mass_flow)).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write(" BYP: N/A %")
+    end
+
+    local function cw4stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 18, 7, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" \xF8TTK")
+        term.write("  CW - 4   ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(cw_4_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(cw_4_current).." A")
+
+        term.setCursorPos(4+x, 21+y)
+        term.write(" FLOW: "..math.floor(math.min(9999,cw_4_mass_flow)).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write(" BYP: N/A %")
+    end
+
+    cw1stats(0, -7)
+    cw2stats(19, -7)
+    cw3stats(0, 0)
+    cw4stats(19, 0)
+
+
+
 
 
     term.setBackgroundColor(colours.black)
@@ -592,6 +643,37 @@ function readUpdates()
             cp_1 = state.input_cp_1
             cp_2 = state.input_cp_2
             vacuum_breaker = state.input_vacuum_breaker
+
+            cw_1_angular_velocity = state.cw_1_angular_velocity
+            cw_1_rpm = state.cw_1_rpm
+            cw_1_pump_torque = state.cw_1_pump_torque
+            cw_1_motor_torque = state.cw_1_motor_torque
+            cw_1_mass_flow = state.cw_1_mass_flow
+            cw_1_current = state.cw_1_current
+
+            cw_2_angular_velocity = state.cw_2_angular_velocity
+            cw_2_rpm = state.cw_2_rpm
+            cw_2_pump_torque = state.cw_2_pump_torque
+            cw_2_motor_torque = state.cw_2_motor_torque
+            cw_2_mass_flow = state.cw_2_mass_flow
+            cw_2_current = state.cw_2_current
+
+            cw_3_angular_velocity = state.cw_3_angular_velocity
+            cw_3_rpm = state.cw_3_rpm
+            cw_3_pump_torque = state.cw_3_pump_torque
+            cw_3_motor_torque = state.cw_3_motor_torque
+            cw_3_mass_flow = state.cw_3_mass_flow
+            cw_3_current = state.cw_3_current
+
+            cw_4_angular_velocity = state.cw_4_angular_velocity
+            cw_4_rpm = state.cw_4_rpm
+            cw_4_pump_torque = state.cw_4_pump_torque
+            cw_4_motor_torque = state.cw_4_motor_torque
+            cw_4_mass_flow = state.cw_4_mass_flow
+            cw_4_current = state.cw_4_current
+
+            cw_discharge_pressure = state.cw_discharge_pressure
+
         end
     end
 end

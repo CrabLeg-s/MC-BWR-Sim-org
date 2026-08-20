@@ -65,10 +65,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm10",
-        pitch = 1,
-        delay = 0.6
+        priority = "3"
     },
     rev_power = {
         condition = function()
@@ -78,10 +75,7 @@ alarms = {
         active = false,
         acknowledged = false,
         output = false,
-
-        sound = "custom:smallalarm11",
-        pitch = 1,
-        delay = 0.6
+        priority = "1"
     }
 }
 
@@ -416,27 +410,16 @@ local alarm_time = {}
 function alarmSoundHandler()
     while true do
         for name, alarm in pairs(alarms) do
-            if alarm.active and alarm.acknowledged == false then
-                -- initialize counter if needed
-                alarm_time[name] = (alarm_time[name] or 0) + 0.1
-
-                if alarm_time[name] >= alarm.delay then
-                    -- play sound
-                    -- play sound: alarm.sound
-                    sound_manager.playSound(alarm.sound, alarm.pitch)
-                    -- reset counter
-                    alarm_time[name] = 0
-                end
+            if alarm.active and alarm.acknowledged == false and alarm.cleared == false then
+                    -- send alarm status
+                sound_manager.sendAlarmStatus(name, alarm.priority, true)
             else
-                -- reset counter when alarm clears
-                alarm_time[name] = 0
+                sound_manager.sendAlarmStatus(name, alarm.priority, false)
             end
         end
-
         sleep(0.1)
     end
 end
-
 
 
 
