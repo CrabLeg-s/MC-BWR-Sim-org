@@ -24,7 +24,7 @@
     34,
     2,
     512,
-    "cw_4_mass_flow",
-    "cw_4_mass_flow",
+    "cw_4_rpm",
+    "cw_4_rpm",
   },
 }

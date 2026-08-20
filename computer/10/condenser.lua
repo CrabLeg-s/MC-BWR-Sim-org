@@ -362,8 +362,8 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     local angular_velocity_raw, electrical_current, torque = pumpMotor(torque_old)
 
     local alpha = 1
-    if angular_velocity > 300 then -- near synchronous speed
-        alpha = 0.1
+    if angular_velocity > 310 then -- near synchronous speed
+        alpha = 0.2
     end
     local angular_velocity = angular_velocity + alpha * (math.min(omega_sync, (angular_velocity_raw)) - angular_velocity) -- smoothed angular velocity, only at near synchronous speed to avoid oscillation of doom
     local rpm = angular_velocity * (60/(2*math.pi)) -- convert to rpm
@@ -444,7 +444,7 @@ function simLoop()
 
 
         -- DISCHARGE PRESSURE UPDATE
-        local compliance = 0.5
+        local compliance = 0.2
         cw_outlet_pressure = math.max(0, (cw_outlet_pressure + compliance * ((cw_1_mass_flow+cw_2_mass_flow+cw_3_mass_flow+cw_4_mass_flow) - (condenser_water_flow)) * dT))
         ---------------------
         -- CW PUMP SIM END --
@@ -454,13 +454,13 @@ function simLoop()
         -------------------------
         -- CW PIPING SIM START --
         -------------------------
-        local discharge_coeff = 0.7
+        local discharge_coeff = 0.4
         local area = 1.5 -- combined "outlet" area
         local discharge_T = cooling_water_temp_inflow -- °C
         local rho = steam_properties.getWaterProperties(discharge_T, "density")
         local condenser_water_flow_raw = discharge_coeff * area * math.sqrt((2*(math.max(0,(cw_outlet_pressure - 101)*1000)))/rho) -- rho from fwp sim /!\
 
-        local alpha = 0.07
+        local alpha = 0.05
         condenser_water_flow = math.max(1, (condenser_water_flow + alpha * (condenser_water_flow_raw * rho - condenser_water_flow)))
         -----------------------
         -- CW PIPING SIM END --

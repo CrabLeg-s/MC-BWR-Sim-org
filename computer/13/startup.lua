@@ -548,7 +548,20 @@ function printDisplays()
     cw3stats(0, 0)
     cw4stats(19, 0)
 
-
+    local function dischargegauge(x,y)
+        displays_lib.thickBox(4+x, 5+y, 4, 14, colours.orange, colours.black)
+        term.setTextColor(colours.black)
+        term.setBackgroundColor(colours.lightGrey)
+        local str = "  CW DISCH  "
+        for i = 1, #str do
+            term.setCursorPos(5+x, 5 + i - 1+y)
+            term.write(str:sub(i, i))
+        end
+        term.setTextColor(colours.lightGrey)
+        term.setBackgroundColor(colours.black)
+        displays_lib.verticalGauge(6+x, 5+y, cw_discharge_pressure, 0, 500, 101, 400, 0, 12) --x, y, value, range_bottom, range_top, minimum, maximum, target, size
+    end
+    dischargegauge(37,6)
 
 
 
