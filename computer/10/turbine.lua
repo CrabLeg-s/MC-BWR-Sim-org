@@ -36,6 +36,10 @@ synchronized = "false"
 turbine_trip = "false"
 speed_setpoint = 0
 trb_steam_inflow = 0
+crossover_extraction = 0
+fwp_1_lp_trb_steam_inflow = 0
+fwp_2_lp_trb_steam_inflow = 0
+
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
@@ -109,6 +113,9 @@ function readUpdates()
             speed_setpoint_raw = state.input_speed_setpoint
             ramp_rate_raw = state.input_ramp_rate
             pressure_setpoint = state.input_pressure_setpoint
+
+            fwp_1_lp_trb_steam_inflow = state.fwp_1_lp_trb_steam_inflow
+            fwp_2_lp_trb_steam_inflow = state.fwp_2_lp_trb_steam_inflow
         end
     end
 end
@@ -296,7 +303,8 @@ function simLoop()
         local sat_T = steam_properties.antoineT(msl_pressure) + 273.15
         msl_pressure = ((msl_steam_mass * steam_R * sat_T) / steam_line_volume) /1000 -- convert to kpa
         
-        
+        -- EXTRACTION STEAM FLOWS
+        crossover_extraction = fwp_1_lp_trb_steam_inflow + fwp_2_lp_trb_steam_inflow
         
         
         hp_trb_inlet_pressure = msl_pressure -- inlet pressure, kpa
@@ -381,7 +389,7 @@ function simLoop()
         crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T)
         
         
-        crossover_pipe_mass = math.max(1, (crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow) * dT))
+        crossover_pipe_mass = math.max(1, (crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow - crossover_extraction) * dT))
         
         
         

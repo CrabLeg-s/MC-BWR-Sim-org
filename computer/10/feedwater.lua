@@ -67,6 +67,10 @@ fwp_pump_1_hp = false
 fwp_pump_2_lp = false
 fwp_pump_2_hp = false
 
+
+fwp_1_lp_trb_steam_inflow = 0
+fwp_2_lp_trb_steam_inflow = 0
+
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
 
@@ -109,6 +113,9 @@ local function sendValues()
         { "fwp1_lp_flow_setpoint", fwp_1_lp_flow_setpoint },
         { "fwp2_hp_flow_setpoint", fwp_2_hp_flow_setpoint },
         { "fwp2_lp_flow_setpoint", fwp_2_lp_flow_setpoint },
+
+        { "fwp_1_lp_trb_steam_inflow", fwp_1_lp_trb_steam_inflow },
+        { "fwp_2_lp_trb_steam_inflow", fwp_2_lp_trb_steam_inflow },
     }
 
     local parts = {}

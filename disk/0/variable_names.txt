@@ -72,6 +72,10 @@
     name = "CONDENSER TUBE OD TEMP",
   },
   {
+    key = "condenser_water_flow",
+    name = "CONDENSER WATER FLOW",
+  },
+  {
     key = "cooling_water_temp_inflow",
     name = "COOLING WATER TEMP INFLOW",
   },
@@ -118,6 +122,110 @@
   {
     key = "crossover_pipe_pressure",
     name = "CROSSOVER PIPE PRESSURE",
+  },
+  {
+    key = "cw_1_angular_velocity",
+    name = "CW 1 ANGULAR VELOCITY",
+  },
+  {
+    key = "cw_1_current",
+    name = "CW 1 CURRENT",
+  },
+  {
+    key = "cw_1_eff",
+    name = "CW 1 EFF",
+  },
+  {
+    key = "cw_1_mass_flow",
+    name = "CW 1 MASS FLOW",
+  },
+  {
+    key = "cw_1_motor_torque",
+    name = "CW 1 MOTOR TORQUE",
+  },
+  {
+    key = "cw_1_pump_torque",
+    name = "CW 1 PUMP TORQUE",
+  },
+  {
+    key = "cw_1_rpm",
+    name = "CW 1 RPM",
+  },
+  {
+    key = "cw_2_angular_velocity",
+    name = "CW 2 ANGULAR VELOCITY",
+  },
+  {
+    key = "cw_2_current",
+    name = "CW 2 CURRENT",
+  },
+  {
+    key = "cw_2_mass_flow",
+    name = "CW 2 MASS FLOW",
+  },
+  {
+    key = "cw_2_motor_torque",
+    name = "CW 2 MOTOR TORQUE",
+  },
+  {
+    key = "cw_2_pump_torque",
+    name = "CW 2 PUMP TORQUE",
+  },
+  {
+    key = "cw_2_rpm",
+    name = "CW 2 RPM",
+  },
+  {
+    key = "cw_3_angular_velocity",
+    name = "CW 3 ANGULAR VELOCITY",
+  },
+  {
+    key = "cw_3_current",
+    name = "CW 3 CURRENT",
+  },
+  {
+    key = "cw_3_mass_flow",
+    name = "CW 3 MASS FLOW",
+  },
+  {
+    key = "cw_3_motor_torque",
+    name = "CW 3 MOTOR TORQUE",
+  },
+  {
+    key = "cw_3_pump_torque",
+    name = "CW 3 PUMP TORQUE",
+  },
+  {
+    key = "cw_3_rpm",
+    name = "CW 3 RPM",
+  },
+  {
+    key = "cw_4_angular_velocity",
+    name = "CW 4 ANGULAR VELOCITY",
+  },
+  {
+    key = "cw_4_current",
+    name = "CW 4 CURRENT",
+  },
+  {
+    key = "cw_4_mass_flow",
+    name = "CW 4 MASS FLOW",
+  },
+  {
+    key = "cw_4_motor_torque",
+    name = "CW 4 MOTOR TORQUE",
+  },
+  {
+    key = "cw_4_pump_torque",
+    name = "CW 4 PUMP TORQUE",
+  },
+  {
+    key = "cw_4_rpm",
+    name = "CW 4 RPM",
+  },
+  {
+    key = "cw_discharge_pressure",
+    name = "CW DISCHARGE PRESSURE",
   },
   {
     key = "fwp1_hp_flow_setpoint",

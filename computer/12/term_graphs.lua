@@ -522,21 +522,26 @@ end
 function handleClick(x, y)
     local w, h = term.getSize()
     
-    if popupActive == false then
+if popupActive == false then
         if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
             buttonPress()
             if pause then pause = false else pause = true end
         elseif x > w - 6 and x < w - 3 then -- left
             if y == 6 then -- scale
                 if resolution <= 1 then
-                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    local x = (50 + horizontal_offset) * resolution
                     resolution = math.max(0.125, resolution / 2)
                     horizontal_offset = (x/resolution) - 50
                 else
-                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    local x = (50 + horizontal_offset) * resolution
                     resolution = math.max(1, resolution - 1)
                     horizontal_offset = (x/resolution) - 50
                 end
+
+                if math.abs(horizontal_offset) < 1e-5 then
+                    horizontal_offset = 0
+                end
+
                 buttonPress()
 
             elseif y == 10 then -- speed
@@ -546,14 +551,19 @@ function handleClick(x, y)
         elseif x > w - 3 and x < w then -- right
             if y == 6 then -- scale
                 if resolution < 1 then
-                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    local x = (50 + horizontal_offset) * resolution
                     resolution = resolution * 2
                     horizontal_offset = (x/resolution) - 50
                 else
-                    local x = resolution * 50 + (horizontal_offset * resolution)
+                    local x = (50 + horizontal_offset) * resolution
                     resolution = math.min(40, resolution + 1)
                     horizontal_offset = (x/resolution) - 50
                 end
+
+                if math.abs(horizontal_offset) < 1e-5 then
+                    horizontal_offset = 0
+                end
+
                 buttonPress()
             elseif y == 10 then -- speed
                 time_multiplier = math.min(100, time_multiplier + 1)
