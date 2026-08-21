@@ -82,6 +82,7 @@ cw_4_motor_torque = 0
 cw_4_mass_flow = 0
 cw_4_current = 0
 
+condenser_water_flow = 0
 cw_outlet_pressure = 0
 
 vacuum_breaker = 0
@@ -149,6 +150,8 @@ local function sendValues()
         { "cw_1_motor_torque",      cw_1_motor_torque },
         { "cw_1_mass_flow",         cw_1_mass_flow },
         { "cw_1_current",           cw_1_current },
+
+        { "cw_1_eff",               cw_1_pump_eff }, -- pump performance diagnosis
 
         { "cw_2_angular_velocity",  cw_2_angular_velocity },
         { "cw_2_rpm",               cw_2_rpm },
@@ -264,16 +267,17 @@ function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, dis
     local pump_mass_flow = pump_flow * rho -- kg/s
     local pump_hydr_power = rho * g * pump_flow * H_pump
 
-    local efficiency_peak_coeff = 0.9 -- could be made variable
-    local flow_BEP = math.max(0.00001, (650 * n)) -- could be made variable - 650kg/s currently, scales with pump RPM
-    local k = 0.2 -- efficiency coefficient, could be made variable
-    local efficiency = efficiency_peak_coeff * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2)
+    local efficiency_peak_coeff = 0.85 -- could be made variable
+    local flow_BEP = math.max(0.00001, (3500 * n)) -- could be made variable - 650kg/s currently, scales with pump RPM
+    local k = 0.3 -- efficiency coefficient, could be made variable
+    local efficiency = math.max(0.01, (efficiency_peak_coeff * (1-k*((pump_mass_flow - flow_BEP)/flow_BEP)^2)))
 
     local rpm_coeff = 1000*(rpm/rated_rpm)
-    local base_power = (0.02*rpm_coeff) + (0.001*rpm_coeff^2)
+    local flow_coeff = math.max(0, (1-(pump_mass_flow/flow_BEP)))
+    local base_power = ((0.02*rpm_coeff) + (0.001*rpm_coeff^2)) * flow_coeff
 
     local pump_power = math.max(0, (base_power + (pump_hydr_power/1000) / efficiency)) -- kW
-    local pump_torque = (pump_power*1000)/(math.max(50, pump_angular_velocity))
+    local pump_torque = (pump_power*1000)/(math.max(1, pump_angular_velocity))
 
     local efficiency_power = math.max(0.0001, pump_power) -- prevent division by zero
     local pump_efficiency = (pump_hydr_power/1000/efficiency_power)*100
@@ -370,7 +374,7 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
-condenser_water_flow = 0
+pump_flow_alpha = 0.1
 
 function simLoop()
     while true do
@@ -378,12 +382,12 @@ function simLoop()
         -- CW PUMP SIM START --
         -----------------------
         cw_motor_specs = {
-            R1 = 0.045,
+            R1 = 0.070,   
             X1 = 0.45,
             Xm = 15,
             X2 = 0.40,
-            R2_run = 0.035,
-            R2_start = 0.12
+            R2_run = 0.060,
+            R2_start = 0.18
         }
 
 
@@ -395,9 +399,9 @@ function simLoop()
         cw_1_rpm, cw_1_current, cw_1_motor_torque = inductionMotor(cw_motor_specs, 350, cw_1_angular_velocity, cw_1_pump_torque, cw_1_motor_torque, cw_1_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cw_1_mass_flow_new, cw_1_pump_torque, cw_1_pump_eff = pumpFlow(270, 20, cw_1_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+        cw_1_mass_flow_new, cw_1_pump_torque, cw_1_pump_eff = pumpFlow(100, 5, cw_1_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
 
-        local alpha = 0.1
+        local alpha = pump_flow_alpha
         cw_1_mass_flow = cw_1_mass_flow + alpha * (cw_1_mass_flow_new - cw_1_mass_flow)
 
 
@@ -409,9 +413,9 @@ function simLoop()
         cw_2_rpm, cw_2_current, cw_2_motor_torque = inductionMotor(cw_motor_specs, 350, cw_2_angular_velocity, cw_2_pump_torque, cw_2_motor_torque, cw_2_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cw_2_mass_flow_new, cw_2_pump_torque, cw_2_pump_eff = pumpFlow(270, 20, cw_2_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+        cw_2_mass_flow_new, cw_2_pump_torque, cw_2_pump_eff = pumpFlow(100, 5, cw_2_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
 
-        local alpha = 0.1
+        local alpha = pump_flow_alpha
         cw_2_mass_flow = cw_2_mass_flow + alpha * (cw_2_mass_flow_new - cw_2_mass_flow)
 
 
@@ -423,9 +427,9 @@ function simLoop()
         cw_3_rpm, cw_3_current, cw_3_motor_torque = inductionMotor(cw_motor_specs, 350, cw_3_angular_velocity, cw_3_pump_torque, cw_3_motor_torque, cw_3_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cw_3_mass_flow_new, cw_3_pump_torque, cw_3_pump_eff = pumpFlow(270, 20, cw_3_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+        cw_3_mass_flow_new, cw_3_pump_torque, cw_3_pump_eff = pumpFlow(100, 5, cw_3_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
 
-        local alpha = 0.1
+        local alpha = pump_flow_alpha
         cw_3_mass_flow = cw_3_mass_flow + alpha * (cw_3_mass_flow_new - cw_3_mass_flow)
 
 
@@ -437,9 +441,9 @@ function simLoop()
         cw_4_rpm, cw_4_current, cw_4_motor_torque = inductionMotor(cw_motor_specs, 350, cw_4_angular_velocity, cw_4_pump_torque, cw_4_motor_torque, cw_4_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
-        cw_4_mass_flow_new, cw_4_pump_torque, cw_4_pump_eff = pumpFlow(270, 20, cw_4_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
+        cw_4_mass_flow_new, cw_4_pump_torque, cw_4_pump_eff = pumpFlow(100, 5, cw_4_rpm, 3000, 4*1000, cooling_water_temp_inflow, cw_outlet_pressure*1000)
 
-        local alpha = 0.1
+        local alpha = pump_flow_alpha
         cw_4_mass_flow = cw_4_mass_flow + alpha * (cw_4_mass_flow_new - cw_4_mass_flow)
 
 
