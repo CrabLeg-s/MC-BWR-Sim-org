@@ -5,7 +5,7 @@ local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(1)
 modem.open(2)
 
-ambience_sounds = false
+ambience_sounds = true
 alarm_sounds = true
 
 local NUM_WORKERS = 5
@@ -340,7 +340,7 @@ function cwAudio(status, status_previous, pump_rpm, current)
     if pump_rpm ~= nil and ambience_sounds == true then
         local main_pitch = pump_rpm / 3000 + 0.5
         local hum_volume = (current / 1600) * 3
-        local main_volume = (pump_rpm / 3000) * 2
+        local main_volume = ((pump_rpm / 3000) * 1.3)^2
         local sync_rpm = 3000
         local slip = (sync_rpm - pump_rpm) / sync_rpm
 

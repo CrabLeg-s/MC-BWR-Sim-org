@@ -391,11 +391,65 @@ function simLoop()
         }
 
 
+        function circ_water_pump_softstart(pump_on, t, dt)
+            local hold_voltage = 2200
+
+            local hold_time = 35
+            local ramp1_time = 2
+            local ramp2_time = 35
+
+            local total_time = ramp1_time + hold_time + ramp2_time
+
+            if pump_on == "true" then
+                t = t + dt
+
+                if t < ramp1_time then
+                    -- Ramp from 0 to hold voltage
+                    local x = t / ramp1_time
+
+                    U = hold_voltage * x
+
+                elseif t < ramp1_time + hold_time then
+                    -- Hold voltage
+                    U = hold_voltage
+
+                elseif t < total_time then
+                    -- Ramp from hold voltage to 6 kV
+                    local x = (t - ramp1_time - hold_time) / ramp2_time
+
+                    U = hold_voltage
+                        + (6000 - hold_voltage)
+                        * (1 - math.exp(-3 * x))
+                        / (1 - math.exp(-3))
+
+                else
+                    U = 6000
+                end
+            else
+                t = 0
+                U = 0
+            end
+
+            return t, U
+        end
+
+        circ_water_pump1_softstart_t, circ_water_pump1_U =
+            circ_water_pump_softstart(circ_water_pump1, circ_water_pump1_softstart_t, 0.08)
+
+        circ_water_pump2_softstart_t, circ_water_pump2_U =
+            circ_water_pump_softstart(circ_water_pump2, circ_water_pump2_softstart_t, 0.08)
+
+        circ_water_pump3_softstart_t, circ_water_pump3_U =
+            circ_water_pump_softstart(circ_water_pump3, circ_water_pump3_softstart_t, 0.08)
+
+        circ_water_pump4_softstart_t, circ_water_pump4_U =
+            circ_water_pump_softstart(circ_water_pump4, circ_water_pump4_softstart_t, 0.08)
+
         -- CW 1
         cw_1_angular_velocity = (cw_1_rpm * (2*math.pi))/60
 
         -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
-        if circ_water_pump1 == "true" then cw_1_voltage = 6000 else cw_1_voltage = 0 end
+        if circ_water_pump1 == "true" then cw_1_voltage = circ_water_pump1_U else cw_1_voltage = 0 end
         cw_1_rpm, cw_1_current, cw_1_motor_torque = inductionMotor(cw_motor_specs, 350, cw_1_angular_velocity, cw_1_pump_torque, cw_1_motor_torque, cw_1_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
@@ -409,7 +463,7 @@ function simLoop()
         cw_2_angular_velocity = (cw_2_rpm * (2*math.pi))/60
         -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
 
-        if circ_water_pump2 == "true" then cw_2_voltage = 6000 else cw_2_voltage = 0 end
+        if circ_water_pump2 == "true" then cw_2_voltage = circ_water_pump2_U else cw_2_voltage = 0 end
         cw_2_rpm, cw_2_current, cw_2_motor_torque = inductionMotor(cw_motor_specs, 350, cw_2_angular_velocity, cw_2_pump_torque, cw_2_motor_torque, cw_2_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
@@ -423,7 +477,7 @@ function simLoop()
         cw_3_angular_velocity = (cw_3_rpm * (2*math.pi))/60
 
         -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
-        if circ_water_pump3 == "true" then cw_3_voltage = 6000 else cw_3_voltage = 0 end
+        if circ_water_pump3 == "true" then cw_3_voltage = circ_water_pump3_U else cw_3_voltage = 0 end
         cw_3_rpm, cw_3_current, cw_3_motor_torque = inductionMotor(cw_motor_specs, 350, cw_3_angular_velocity, cw_3_pump_torque, cw_3_motor_torque, cw_3_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
@@ -437,7 +491,7 @@ function simLoop()
         cw_4_angular_velocity = (cw_4_rpm * (2*math.pi))/60
 
         -- motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
-        if circ_water_pump4 == "true" then cw_4_voltage = 6000 else cw_4_voltage = 0 end
+        if circ_water_pump4 == "true" then cw_4_voltage = circ_water_pump4_U else cw_4_voltage = 0 end
         cw_4_rpm, cw_4_current, cw_4_motor_torque = inductionMotor(cw_motor_specs, 350, cw_4_angular_velocity, cw_4_pump_torque, cw_4_motor_torque, cw_4_voltage, 50)
 
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P

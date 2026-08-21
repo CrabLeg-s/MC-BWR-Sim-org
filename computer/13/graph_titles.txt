@@ -3,8 +3,8 @@
     17,
     1,
     16384,
-    "CONDENSER PRESSURE",
-    "condenser_pressure",
+    "CW 1 RPM",
+    "cw_1_rpm",
   },
   {
     17,
@@ -17,8 +17,8 @@
     34,
     1,
     2048,
-    "CONDENSER STEAM TEMPERATURE",
-    "condenser_steam_temperature",
+    "CONDENSER WATER FLOW",
+    "condenser_water_flow",
   },
   {
     34,
