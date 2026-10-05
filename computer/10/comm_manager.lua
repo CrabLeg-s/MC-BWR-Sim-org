@@ -18,7 +18,7 @@ function sendOutput(name, line, value)
 
    --rewrite all lines
 
-   local w = fs.open(path, "w")
+   local w = fs.open(path, "w") -- TODO : testing test test
    for _, l in ipairs(lines) do
       w.writeLine(l)
    end

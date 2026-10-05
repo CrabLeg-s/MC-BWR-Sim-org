@@ -82,6 +82,7 @@ local function sendValues()
         { "fwp_2_flow", fwp_2_mass_flow },
         { "fwp_discharge", fwp_outlet_pressure },
 
+        { "feedwater_sparger_flow", sparger_mass_outflow},
 
         { "cp_1_rpm", cp_1_rpm },
         { "cp_2_rpm", cp_2_rpm },
@@ -542,7 +543,7 @@ function simLoop()
         sparger_mass_outflow = sparger_mass_outflow + alpha * (sparger_outflow * rho - sparger_mass_outflow)
 
         local compliance = 2
-        fwp_outlet_pressure = fwp_outlet_pressure + compliance * (fwp_1_mass_flow + fwp_1_mass_flow - sparger_mass_outflow) * dT
+        fwp_outlet_pressure = fwp_outlet_pressure + compliance * (fwp_1_mass_flow + fwp_2_mass_flow - sparger_mass_outflow) * dT
         ------------------------
         -- FWP PIPING SIM END --
         ------------------------

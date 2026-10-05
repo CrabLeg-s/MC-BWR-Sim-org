@@ -24,7 +24,7 @@
     34,
     2,
     512,
-    "MSL PRESSURE",
-    "msl_pressure",
+    "CONDENSER PRESSURE",
+    "condenser_pressure",
   },
 }

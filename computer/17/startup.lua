@@ -340,7 +340,7 @@ function cwAudio(status, status_previous, pump_rpm, current)
     if pump_rpm ~= nil and ambience_sounds == true then
         local main_pitch = pump_rpm / 3000 + 0.5
         local hum_volume = (current / 1600) * 3
-        local main_volume = ((pump_rpm / 3000) * 1.3)^2
+        local main_volume = (pump_rpm / 3000) * 2
         local sync_rpm = 3000
         local slip = (sync_rpm - pump_rpm) / sync_rpm
 
@@ -363,12 +363,13 @@ function cwAudio(status, status_previous, pump_rpm, current)
     end
 end
 
+
 function cwAudioHandle()
     while true do
         cw_pump_1_previous = cwAudio(cw_pump_1, cw_pump_1_previous, cw_1_rpm, cw_1_current)
-        cw_pump_2_previous = cwAudio(cw_pump_2, cw_pump_2_previous, cw_2_rpm, cw_2_current)
-        cw_pump_3_previous = cwAudio(cw_pump_3, cw_pump_3_previous, cw_3_rpm, cw_3_current)
-        cw_pump_4_previous = cwAudio(cw_pump_4, cw_pump_4_previous, cw_4_rpm, cw_4_current)
+        --cw_pump_2_previous = cwAudio(cw_pump_2, cw_pump_2_previous, cw_2_rpm, cw_2_current)
+        --cw_pump_3_previous = cwAudio(cw_pump_3, cw_pump_3_previous, cw_3_rpm, cw_3_current)
+        --cw_pump_4_previous = cwAudio(cw_pump_4, cw_pump_4_previous, cw_4_rpm, cw_4_current)
 
         sleep(0.125)
     end
