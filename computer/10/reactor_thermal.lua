@@ -74,7 +74,7 @@ function readUpdates()
                 end
             end
             -- assign variables
-            --feedwater_sparger_inflow = state.feedwater_sparger_flow
+            feedwater_sparger_inflow = state.feedwater_sparger_flow
 
         end
     end
@@ -121,10 +121,6 @@ function simLoop()
         core_fill = core_water_mass / core_water_mass_capacity
         core_max_immediate_inflow = core_water_mass_capacity - core_water_mass
         core_overflow = math.max(0, (annulus_overflow - core_max_immediate_inflow))
-
-
-
-
 
 
 

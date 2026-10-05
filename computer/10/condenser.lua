@@ -54,29 +54,29 @@ circ_water_pump2 = true
 circ_water_pump3 = false
 circ_water_pump4 = false
 
-cw_1_angular_velocity = 0
-cw_1_rpm = 0
+cw_1_angular_velocity = 300
+cw_1_rpm = 3000
 cw_1_pump_torque = 0
 cw_1_motor_torque = 0
 cw_1_mass_flow = 0
 cw_1_current = 0
 
-cw_2_angular_velocity = 0
-cw_2_rpm = 0
+cw_2_angular_velocity = 300
+cw_2_rpm = 3000
 cw_2_pump_torque = 0
 cw_2_motor_torque = 0
 cw_2_mass_flow = 0
 cw_2_current = 0
 
-cw_3_angular_velocity = 0
-cw_3_rpm = 0
+cw_3_angular_velocity = 300
+cw_3_rpm = 3000
 cw_3_pump_torque = 0
 cw_3_motor_torque = 0
 cw_3_mass_flow = 0
 cw_3_current = 0
 
-cw_4_angular_velocity = 0
-cw_4_rpm = 0
+cw_4_angular_velocity = 300
+cw_4_rpm = 3000
 cw_4_pump_torque = 0
 cw_4_motor_torque = 0
 cw_4_mass_flow = 0

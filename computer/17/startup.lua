@@ -5,7 +5,7 @@ local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(1)
 modem.open(2)
 
-ambience_sounds = true
+ambience_sounds = false
 alarm_sounds = true
 
 local NUM_WORKERS = 5
