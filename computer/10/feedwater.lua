@@ -353,15 +353,53 @@ function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, K
     return output, integral
 end
 
+fwp_flow_gains = {
+    Kp1 = 0.045,
+    Ki1 = 0,
+    Kd1 = 0,
+    Kp2 = 0.045,
+    Ki2 = 0,
+    Kd2 = 0,
+}
+
+fwp_rpm_gains = {
+    Kp1min = 0.0005,
+    Kp1max = 0.002,
+    Ki1 = 0,
+    Kd1 = 0.001,
+    Kp2min = 0.0005,
+    Kp2max = 0.002,
+    Ki2 = 0,
+    Kd2 = 0.001,
+}
+
+
 function autoControlLoop()
 
     fwp_1_flow_setpoint = comm_manager.getInput("fwp/setpoints.txt", 1)
     fwp_2_flow_setpoint = comm_manager.getInput("fwp/setpoints.txt", 2)
 
+    -- variably change gains based on pump load
+    local gain_modifier1 = fwp_1_shaft_torque / 6000
+    local gain_modifier2 = fwp_2_shaft_torque / 6000
+
+    fwp_rpm_gains.Kp1 = fwp_rpm_gains.Kp1min + (fwp_rpm_gains.Kp1max - fwp_rpm_gains.Kp1min) * gain_modifier1
+    fwp_rpm_gains.Kp2 = fwp_rpm_gains.Kp2min + (fwp_rpm_gains.Kp2max - fwp_rpm_gains.Kp2min) * gain_modifier2
+
+    if fwp_pump_1 == "false" then
+        fwp_1_flow_setpoint = 0
+    end
+    if fwp_pump_2 == "false" then
+        fwp_2_flow_setpoint = 0
+    end
+
+
+    -- === RPM SETPOINT === --
+
     if fwp_1_flow_setpoint == 0 then
         fwp_1_rpm_setpoint = 0
     else
-        fwp_1_rpm_setpoint_adjustment, fwp_1_flow_integral = pid(fwp_1_flow_setpoint, fwp_1_mass_flow, fwp_1_flow_integral, fwp_1_mass_flow_old, 0.025, 0, 0.0000005, 0)
+        fwp_1_rpm_setpoint_adjustment, fwp_1_flow_integral = pid(fwp_1_flow_setpoint, fwp_1_mass_flow, fwp_1_flow_integral, fwp_1_mass_flow_old, fwp_flow_gains.Kp1, fwp_flow_gains.Ki1, fwp_flow_gains.Kd1, 0)
 
         fwp_1_rpm_setpoint = math.max(0, math.min(5500, fwp_1_rpm_setpoint + fwp_1_rpm_setpoint_adjustment))
 
@@ -373,7 +411,7 @@ function autoControlLoop()
     if fwp_2_flow_setpoint == 0 then
         fwp_2_rpm_setpoint = 0
     else
-        fwp_2_rpm_setpoint_adjustment, fwp_2_flow_integral = pid(fwp_2_flow_setpoint, fwp_2_mass_flow, fwp_2_flow_integral, fwp_2_mass_flow_old, 0.025, 0, 0.0000005, 0)
+        fwp_2_rpm_setpoint_adjustment, fwp_2_flow_integral = pid(fwp_2_flow_setpoint, fwp_2_mass_flow, fwp_2_flow_integral, fwp_2_mass_flow_old, fwp_flow_gains.Kp2, fwp_flow_gains.Ki2, fwp_flow_gains.Kd2, 0)
 
         fwp_2_rpm_setpoint = math.max(0, math.min(5500, fwp_2_rpm_setpoint + fwp_2_rpm_setpoint_adjustment))
 
@@ -387,6 +425,7 @@ function autoControlLoop()
 
 
 
+    -- === FLOW (VALVE) SETPOINT === --
 
     -- LP and HP supply valve closing/opening
     if fwp_pump_1_lp == "true" then fwp_pump_1_lp_status = math.min(1, fwp_pump_1_lp_status + 0.01) else fwp_pump_1_lp_status = math.max(0, fwp_pump_1_lp_status - 0.01) end
@@ -394,13 +433,11 @@ function autoControlLoop()
     if fwp_pump_2_lp == "true" then fwp_pump_2_lp_status = math.min(1, fwp_pump_2_lp_status + 0.01) else fwp_pump_2_lp_status = math.max(0, fwp_pump_2_lp_status - 0.01) end
     if fwp_pump_2_hp == "true" then fwp_pump_2_hp_status = math.min(1, fwp_pump_2_hp_status + 0.01) else fwp_pump_2_hp_status = math.max(0, fwp_pump_2_hp_status - 0.01) end
 
-
-
     if fwp_1_rpm_setpoint == 0 then 
         fwp_1_hp_flow_setpoint = 0 -- zero flow at zero rpm
         fwp_1_lp_flow_setpoint = 0
     else
-        fwp_1_trb_flow_setpoint_adjustment, fwp_1_rpm_integral = pid(fwp_1_rpm_setpoint, fwp_1_rpm, fwp_1_rpm_integral, fwp_1_rpm_old, 0.001, 0, 0.0001, 0)
+        fwp_1_trb_flow_setpoint_adjustment, fwp_1_rpm_integral = pid(fwp_1_rpm_setpoint, fwp_1_rpm, fwp_1_rpm_integral, fwp_1_rpm_old, fwp_rpm_gains.Kp1, fwp_rpm_gains.Ki1, fwp_rpm_gains.Kd1, 0)
 
         fwp_1_trb_flow_setpoint = math.max(0, math.min(10, fwp_1_trb_flow_setpoint + fwp_1_trb_flow_setpoint_adjustment))
 
@@ -417,7 +454,7 @@ function autoControlLoop()
         fwp_2_hp_flow_setpoint = 0 -- zero flow at zero rpm
         fwp_2_lp_flow_setpoint = 0
     else
-        fwp_2_trb_flow_setpoint_adjustment, fwp_2_rpm_integral = pid(fwp_2_rpm_setpoint, fwp_2_rpm, fwp_2_rpm_integral, fwp_2_rpm_old, 0.001, 0, 0.0001, 0)
+        fwp_2_trb_flow_setpoint_adjustment, fwp_2_rpm_integral = pid(fwp_2_rpm_setpoint, fwp_2_rpm, fwp_2_rpm_integral, fwp_2_rpm_old, fwp_rpm_gains.Kp2, fwp_rpm_gains.Ki2, fwp_rpm_gains.Kd2, 0)
 
         fwp_2_trb_flow_setpoint = math.max(0, math.min(10, fwp_2_trb_flow_setpoint + fwp_2_trb_flow_setpoint_adjustment))
 
@@ -725,6 +762,8 @@ function simLoop()
             print("====")
             print("FWP1 Error: "..fwp_1_rpm_setpoint.." -- "..fwp_1_rpm)
             print("FWP2 Error: "..fwp_2_rpm_setpoint.." -- "..fwp_2_rpm)
+            print("Kp1: "..fwp_rpm_gains.Kp1)
+            print("Kp2: "..fwp_rpm_gains.Kp2)
         end
 
         sendValues()
