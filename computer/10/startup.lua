@@ -2,8 +2,8 @@
 
 trbdata = 0
 cnddata = 0
-fwpdata = 1
-rctdata = 0
+fwpdata = 0
+rctdata = 1
 neutronsdata = 1
 
 os.loadAPI("comm_manager.lua")
@@ -57,20 +57,24 @@ function rctNeutronsSimLoop()
     end
 end
 
-required_discharge = 100000 -- Pa
+local const = {
+    rho = 750;
+    Kp = 0.05; -- primary flow loss coeff
+    Ks = 0.10; -- secondary flow loss coeff
+    Km = 0.15; -- mixing flow loss coeff
+    Kd = 0.20; -- diffuser loss coeff
+    Pp0 = 100000; -- Pa; primary flow stagnation overpressure above suction pressure
+    Ps0 = 0; --Pa; suction flow stagnation - baseline 0
+    -- all pressures are relative to Ps0
+}
+
+required_discharge = 1000 -- Pa
 function experimental()
     while true do
+        --required_discharge = required_discharge - 1000
+        const.Pp0 = const.Pp0 - 100
         local function calculateDischarge(vp)
-            local const = {
-                rho = 750;
-                Kp = 0.05; -- primary flow loss coeff
-                Ks = 0.10; -- secondary flow loss coeff
-                Km = 0.15; -- mixing flow loss coeff
-                Kd = 0.20; -- diffuser loss coeff
-                Pp0 = 1000000; -- Pa; primary flow stagnation overpressure above suction pressure
-                Ps0 = 0; --Pa; suction flow stagnation - baseline 0
-                -- all pressures are relative to Ps0
-            }
+
 
             -- areas
             const.AdAt = 4.0; -- diffuser area / throat area

@@ -1,104 +1,104 @@
-[14:59] cbp_pump_2 false -> true
-[14:58] cp_pump_2 false -> true
-[14:58] fwp_pump_2 false -> true
-[11:43] GEN_SYNC false -> true
-[11:41] RPM_SET 2970 -> 3005
-[11:01] RPM_SET 2990 -> 2970
-[10:59] RPM_SET 3000 -> 2990
-[5:45] ramp_rate 1 -> 3
-[5:44] RPM_SET 0 -> 3000
+[13:21] ramp_rate 1 -> 3
+[13:20] RPM_SET 0 -> 3000
 ----------------------------
-[5:44] TURBINE TRIP CLEARED
-----------------------------
-[5:41] HWMU true -> false
-[5:41] sjae_B true -> false
-[5:40] cw_pump_3 false -> true
-[5:40] cw_pump_2 false -> true
-----------------------------
-[REASON:] Low vacuum
-[5:19] TURBINE TRIP 
-----------------------------
-[5:19] RPM_SET 2000 -> 0
-[3:58] fwp_pump_1 false -> true
-[2:27] fwp_pump_1 true -> false
-[23:43] RPM_SET 3001 -> 3000
-[23:43] RPM_SET 3005 -> 3001
-[23:36] GEN_SYNC false -> true
-[22:39] RPM_SET 3000 -> 3005
-[17:17] ramp_rate 2 -> 3
-[17:17] ramp_rate 1 -> 2
-[17:17] RPM_SET 0 -> 3000
-----------------------------
-[17:14] TURBINE TRIP CLEARED
+[13:19] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[17:06] TURBINE TRIP 
-----------------------------
-[17:06] ramp_rate 3 -> 1
-[17:06] RPM_SET 3000 -> 0
-[14:22] ramp_rate 1 -> 3
-[14:21] RPM_SET 0 -> 3000
-----------------------------
-[14:20] TURBINE TRIP CLEARED
+[REASON:] Manual trip
+[12:51] TURBINE TRIP 
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[14:13] TURBINE TRIP 
-----------------------------
-[14:13] ramp_rate 3 -> 1
-[14:13] RPM_SET 3000 -> 0
-[10:57] ramp_rate 1 -> 3
-[10:57] RPM_SET 0 -> 3000
-----------------------------
-[10:55] TURBINE TRIP CLEARED
+[12:51] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[10:50] TURBINE TRIP 
-----------------------------
-[10:50] ramp_rate 3 -> 1
-[10:50] RPM_SET 3000 -> 0
-[8:18] fwp_pump_2 false -> true
-[8:15] fwp_pump_2 true -> false
-[7:52] ramp_rate 2 -> 3
-[7:52] ramp_rate 1 -> 2
-[7:51] RPM_SET 0 -> 3000
-----------------------------
-[7:49] TURBINE TRIP CLEARED
+[REASON:] Manual trip
+[12:28] TURBINE TRIP 
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[7:41] TURBINE TRIP 
-----------------------------
-[7:41] ramp_rate 3 -> 1
-[7:41] RPM_SET 3000 -> 0
-[6:12] fwp_pump_2 false -> true
-[6:10] fwp_pump_2 true -> false
-[4:51] ramp_rate 2 -> 3
-[4:51] ramp_rate 1 -> 2
-[4:50] RPM_SET 0 -> 3000
-----------------------------
-[4:49] TURBINE TRIP CLEARED
+[12:28] TURBINE TRIP CLEARED
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[4:39] TURBINE TRIP 
-----------------------------
-[4:39] ramp_rate 3 -> 1
-[4:39] RPM_SET 3000 -> 0
-[2:31] fwp_pump_1_lp true -> false
-[2:30] fwp_pump_2_lp true -> false
-[23:10] fwp_pump_2 false -> true
-[21:48] fwp_pump_1 false -> true
-[19:53] fwp_pump_2 true -> false
-[19:52] fwp_pump_1 true -> false
-[19:45] ramp_rate 1 -> 3
-[19:45] RPM_SET 0 -> 3000
-----------------------------
-[19:44] TURBINE TRIP CLEARED
+[REASON:] Manual trip
+[12:04] TURBINE TRIP 
 ----------------------------
 ----------------------------
-[REASON:] Low vacuum
-[19:34] TURBINE TRIP 
+[12:04] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[4:56] TURBINE TRIP 
+----------------------------
+----------------------------
+[4:56] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[4:05] TURBINE TRIP 
+----------------------------
+----------------------------
+[4:05] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[3:00] TURBINE TRIP 
+----------------------------
+----------------------------
+[3:00] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[2:41] TURBINE TRIP 
+----------------------------
+----------------------------
+[2:41] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[2:10] TURBINE TRIP 
+----------------------------
+----------------------------
+[2:10] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[1:28] TURBINE TRIP 
+----------------------------
+----------------------------
+[1:28] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[1:15] TURBINE TRIP 
+----------------------------
+----------------------------
+[1:15] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[1:06] TURBINE TRIP 
+----------------------------
+----------------------------
+[1:06] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[1:00] TURBINE TRIP 
+----------------------------
+----------------------------
+[1:00] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[0:42] TURBINE TRIP 
+----------------------------
+----------------------------
+[0:42] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[22:58] TURBINE TRIP 
+----------------------------
+----------------------------
+[22:58] TURBINE TRIP CLEARED
+----------------------------
 ----------------------------
