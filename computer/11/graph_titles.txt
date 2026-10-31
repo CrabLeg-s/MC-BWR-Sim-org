@@ -24,7 +24,7 @@
     34,
     2,
     512,
-    "CONDENSER PRESSURE",
-    "condenser_pressure",
+    "CW DISCHARGE PRESSURE",
+    "cw_discharge_pressure",
   },
 }

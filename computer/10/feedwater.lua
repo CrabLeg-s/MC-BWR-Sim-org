@@ -465,6 +465,9 @@ function autoControlLoop()
     fwp_2_rpm_old = fwp_2_rpm
 end
 
+------------------------
+-- PHYSICS SIMULATION --
+------------------------
 function simLoop()
     while true do
         autoControlLoop()

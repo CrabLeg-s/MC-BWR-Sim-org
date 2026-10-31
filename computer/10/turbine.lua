@@ -218,9 +218,9 @@ function autoControlLoop()
     -- speed control, flow setpoint
     if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
 
-    if ramp_rate_raw == 1 then ramp_rate = 0.25 end
-    if ramp_rate_raw == 2 then ramp_rate = 0.5 end
-    if ramp_rate_raw == 3 then ramp_rate = 1 end
+    if ramp_rate_raw == 1 then ramp_rate = 0.5 end -- rpm/dt
+    if ramp_rate_raw == 2 then ramp_rate = 2 end  -- rpm/dt
+    if ramp_rate_raw == 3 then ramp_rate = 3.5 end    -- rpm/dt
 
     speed_setpointP = comm_manager.getInput("trb/setpoints.txt", 2)
     speed_setpointI = comm_manager.getInput("trb/setpoints.txt", 3)

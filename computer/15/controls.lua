@@ -439,7 +439,6 @@ end
 function updateValues()
     while true do
         sendValues()
-
         sleep(0.08)
     end
 end

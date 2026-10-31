@@ -1,5 +1,5 @@
 -- shift monitor
-
+-- will be used to calibrate timesteps later? or maybe that's not necessary i don't really know
 
 local mon = peripheral.find("monitor")
 
@@ -9,13 +9,11 @@ mon.setPaletteColor(colours.brown, 0x3D1C1C)
 mon.setPaletteColor(colours.cyan, 0x0A6B0A)
 mon.setPaletteColor(colours.green, 0x021702) 
 
-pc_term = term.redirect(mon)
-
-term.setCursorPos(7, 1)
-term.write("LOCAL SERVER TIME")
-
-
+term.clear()
+term.setCursorPos(1, 1)
+-- ================================================================= --
 -- 7 SEGMENT DISPLAY CODE
+-- ================================================================= --
 
 local sevenSeg = {}
 
@@ -82,8 +80,13 @@ function removeDecimal(num)
     return newNumber, decimalPosition
 end
 
+-- ================================================================= --
 -- 7 SEGMENT DISPLAY CODE
 -- Should probably make this a library or something
+-- ================================================================= --
+
+
+
 
 function formatTime(seconds)
     local hours = math.floor(seconds / 3600)
@@ -93,16 +96,39 @@ function formatTime(seconds)
     return string.format("%02d:%02d:%02d", hours, minutes, secs)
 end
 
-time_adjustment_factor = 1 -- seconds to move os.time("local") reading forward/backwards to match time to the second
-
 function resetTime()
-    realtime_init = math.floor(os.time("local") * 3600 + time_adjustment_factor)
+    realtime_init = (h*3600 + m*60 + s + ms/1000)
     adjustment = 0
 end
 
+local function timeOfDay(epoch)
+  local t = epoch % 86400000          -- ms since midnight
+  local ms = t % 1000
+  local s  = math.floor(t / 1000) % 60
+  local m  = math.floor(t / 60000) % 60
+  local h  = math.floor(t / 3600000)
+  return h, m, s, ms
+end
+
+h, m, s, ms = timeOfDay(os.epoch("utc") + 3600000)
+print(ms)
+sleep(1 - (ms/1000))
+print("Slept for "..1000 - ms.." ms")
+print("--- INIT COMPLETE ---")
+
 resetTime()
 increment = 1
-timer = 8
+timer = 1
+
+
+
+
+
+
+pc_term = term.redirect(mon)
+
+term.setCursorPos(7, 1)
+term.write("LOCAL SERVER TIME")
 
 while true do
     adjustment = adjustment + 1 -- 1 second increment
@@ -110,10 +136,10 @@ while true do
     
     local adjustedtime = realtime_init + adjustment
 
-    if timer == 10 then -- check error every 10 seconds
+    if timer == 5 then -- check error every x seconds
         timer = 0
-        local realtime = os.time("local") * 3600
-        local error = adjustedtime - realtime
+        h, m, s, ms = timeOfDay(os.epoch("utc") + 3600000)
+        local error = adjustedtime - (h*3600 + m*60 + s + ms/1000)
 
         if math.abs(error) > 500 then
             resetTime()
@@ -123,15 +149,21 @@ while true do
             print(error.." RESET INCREMENT: "..increment)
             term.redirect(mon)
         else
-            increment = 1 + error * 0.09
+            increment = 1 + error * 0.11
             term.redirect(pc_term)
             print(error.." NEW INCREMENT: "..increment)
-            print(os.time("local")*3600 .."   "..formatTime(os.time("local")*3600 + 0.5))
+            
+            print(string.format("%02d:%02d:%02d.%03d", h, m, s, ms))
+
+
             term.redirect(mon)
         end
     end
 
-    sevenSeg(formatTime(adjustedtime + 0.5 + time_adjustment_factor), 8, 3, 3)
+    sevenSeg(formatTime(adjustedtime + 0.5), 8, 3, 3)
 
-    sleep(increment)
+    sleep(increment) 
 end
+
+
+

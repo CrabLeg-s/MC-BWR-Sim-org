@@ -4,7 +4,11 @@ flash_state = true
 
 
 -- LOAD THESE FROM DISK
+rr_1_drive = false
+rr_2_drive = false
 
+rr_1_demand = 0000
+rr_2_demand = 0000
 
 --
 
@@ -123,6 +127,46 @@ function setpointInteract(xpos, ypos, clickx, clicky, value, digits)
     return math.max(0, math.min(maxValue, newvalue))
 end
 
+function DRIVE_MOTORS(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos+1, ypos)
+    term.write("RR DRIVE M")
+
+    pump_switch(xpos + 1, ypos + 1, "RR-1", rr_1_drive)
+    pump_switch(xpos + 6, ypos + 1, "RR-2", rr_2_drive)
+end
+
+function PUMP_MOTORS(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos+1, ypos)
+    term.write("RR PUMP M")
+
+    pump_switch(xpos + 1, ypos + 1, "RR-1", rr_1_drive)
+    pump_switch(xpos + 6, ypos + 1, "RR-2", rr_2_drive)
+end
+
+function flow_setpoint(xpos, ypos)
+    term.setTextColor(colours.grey)
+    term.setCursorPos(xpos+12, ypos)
+    term.write(" RR1 - SPEED DEMAND - RR2")
+
+    pump_switch(xpos + 12, ypos + 1, "AUTO", rr_1_drive)
+    setpointDraw(xpos + 17, ypos + 1, rr_1_demand, 4)   -- xpos, ypos, value, digits
+    term.setCursorPos(xpos + 22, ypos + 2)
+    term.setBackgroundColor(colours.yellow)
+    term.setTextColor(colours.white)
+    term.write("SET")
+
+    pump_switch(xpos + 26, ypos + 1, "AUTO", rr_2_drive)
+    setpointDraw(xpos + 31, ypos + 1, rr_2_demand, 4)   -- xpos, ypos, value, digits
+    term.setCursorPos(xpos + 36, ypos + 2)
+    term.setBackgroundColor(colours.yellow)
+    term.setTextColor(colours.white)
+    term.write("SET")
+    term.setBackgroundColor(colours.black)
+end
+
+
 function main()
     while true do
         term.redirect(mon2)
@@ -133,7 +177,7 @@ function main()
         term.write("TTK")
         term.setTextColor(colours.white)
         term.setCursorPos(2, 1)
-        term.write("REACTOR CIRCULATION PANEL")
+        term.write("REACTOR RECIRCULATION PANEL")
         term.setBackgroundColor(colours.black)
 
         sleep(0.1)
@@ -141,7 +185,9 @@ function main()
 end
 
 function draw()
-
+    flow_setpoint(-9, 7)
+    DRIVE_MOTORS(2, 3)
+    PUMP_MOTORS(13, 3)
 end
 
 function interact() -- Button interactions
@@ -161,6 +207,17 @@ function interact() -- Button interactions
             end
             term.redirect(mon2)
 
+            if checkTouched(3, 5, 4, 6, x, y) then
+                rr_1_drive = false
+            elseif checkTouched(5, 5, 7, 6, x, y) then
+                rr_1_drive = true
+            elseif checkTouched(8, 5, 9, 6, x, y) then
+                rr_2_drive = false
+            elseif checkTouched(10, 5, 12, 6, x, y) then
+                rr_2_drive = true
+            end
+
+
         end
     end
 end
@@ -174,7 +231,8 @@ local CHANNEL = 10
 
 local function sendValues()
     local fields = {
-        { "",  },
+        { "input_rr_1_drive", rr_1_drive },
+        { "input_rr_2_drive", rr_2_drive },
 
     }
 
@@ -192,9 +250,7 @@ end
 
 function updateValues()
     while true do
-
-        --sendValues()
-
+        sendValues()
         sleep(0.08)
     end
 end

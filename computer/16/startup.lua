@@ -29,6 +29,7 @@ mon3.clear()
 pc_term = term.redirect(mon1)
 
 os.loadAPI("comm_manager.lua")
+os.loadAPI("displays_lib.lua")
 os.loadAPI("sound_manager.lua")
 
 mon3.setPaletteColor(colours.brown, 0x3D1C1C)
@@ -42,7 +43,11 @@ mon1.setPaletteColor(colours.orange, 0x2E2927)
 mon1.setPaletteColor(colours.lightBlue, 0x78452A)
 mon1.setPaletteColor(colours.grey, 0x262626)
 
+rr_1_drive_rpm = 0
+rr_2_drive_rpm = 0
 
+rr_1_drive_current = 0
+rr_2_drive_current = 0
 
 alarms = {
     alarmname = {
@@ -227,16 +232,16 @@ function printAnnunciators() -- Prints and updates the annunciators on the top m
 
     -- annunciators:
 
-    annunciator(10, 2,  "A1", false, 1)
-    annunciator(31, 2,  "A2", false, 1)
+    annunciator(10, 2,  "RR1 TRIP", false, 1)
+    annunciator(31, 2,  "RR2 TRIP", false, 1)
 
-    annunciator(10, 4,  "B1", false, 1)
-    annunciator(31, 4,  "B2", false, 1)
+    annunciator(10, 4,  "RR1 RUNBACK", false, 1)
+    annunciator(31, 4,  "RR2 RUNBACK", false, 1)
 
-    annunciator(10, 6,  "C1", false, 1)
-    annunciator(31, 6,  "C2", false, 1)
+    annunciator(10, 6,  "RR1 DISCH NOT OPN", false, 2)
+    annunciator(31, 6,  "RR2 DISCH NOT OPN", false, 2)
 
-    annunciator(10, 8,  "D1", false, 1)
+    annunciator(10, 8,  "RR FLOW IMBALANCE", false, 1)
     annunciator(31, 8,  "D2", false, 1)
 
     annunciator(10, 10,  "E1", false, 1)
@@ -327,140 +332,83 @@ function alarmSoundHandler()
     end
 end
 
-function Box(x, y, w, h, colour, bgcolour)
-    if bgcolour then
-        paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)
-    end
-
-    bgcolour = bgcolour or colours.black
-
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-
-    --sides
-    for i = 0, h - 3 do
-        term.setCursorPos(x, y + i)
-        term.write("\x95")
-    end
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colour)
-    for i = 0, h - 3 do
-        term.setCursorPos(x + w - 1, y + i)
-        term.write("\x95")
-    end
-
-    --top/bottom
-    term.setCursorPos(x, y-1)
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-    term.write("\x9F")
-    for i = 1, w - 2 do
-        term.write("\x8F")
-    end
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colour)
-    term.write("\x90")
-    term.setCursorPos(x, y+h-2)
-    term.write("\x82")
-    for i = 1, w - 2 do
-        term.write("\x83")
-    end
-    term.write("\x81")
-    term.setBackgroundColor(bgcolour)
-end
-
-function thickBox(x, y, w, h, colour, bgcolour)
-    if bgcolour then
-        paintutils.drawFilledBox(x + 1, y, x + w - 2, y + h - 2, bgcolour)
-    end
-
-    bgcolour = bgcolour or colours.black
-
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-
-    --sides
-    for i = 0, h - 3 do
-        term.setCursorPos(x, y + i)
-        term.write(" ")
-    end
-    for i = 0, h - 3 do
-        term.setCursorPos(x + w - 1, y + i)
-        term.write(" ")
-    end
-
-    --top/bottom
-    term.setCursorPos(x, y-1)
-    term.setBackgroundColor(colour)
-    term.setTextColor(colours.black)
-    for i = 1, w do
-        term.write("\x83")
-    end
-    term.setBackgroundColor(colours.black)
-    term.setTextColor(colour)
-    term.setCursorPos(x, y+h-2)
-    for i = 1, w do
-        term.write("\x8F")
-    end
-    term.setBackgroundColor(bgcolour)
-end
-
-function horizontalGauge(x, y, value, target, half_width, scale)
-    local step = scale / 4  -- sub-character granularity (4 sub-steps per char)
-    local range = half_width * scale  -- total value range shown on one side
-
-    -- Draw background and center marker
-    term.setCursorPos(x - half_width, y)
-    term.setTextColor(colours.red)
-    term.setBackgroundColor(colours.brown)
-    term.write(string.rep(" ", half_width) .. "|" .. string.rep(" ", half_width))
-
-    local delta = value - target  -- positive = right of target, negative = left
-
-    for i = 0, half_width - 1 do
-        local offset
-        if delta >= 0 then
-            offset = delta - (i * scale)
-            term.setCursorPos(x + i + 1, y)
-            if offset >= step and offset < step * 2 then
-                term.write("\x84")
-            elseif offset >= step * 2 and offset < step * 3 then
-                term.write("\x07")
-            elseif offset >= step * 3 and offset < scale then
-                term.write("\x88")
-            elseif delta >= range then  -- out of range, show arrow at edge
-                if i == half_width - 1 then
-                    term.write("\x10")
-                end
-            elseif offset >= scale and offset < scale + step then
-                term.write("\x88\x84")  -- spills into next segment
-            end
-        else
-            offset = (-delta) - (i * scale)
-            term.setCursorPos(x - i - 1, y)
-            if offset >= step and offset < step * 2 then
-                term.write("\x88")
-            elseif offset >= step * 2 and offset < step * 3 then
-                term.write("\x07")
-            elseif offset >= step * 3 and offset < scale then
-                term.write("\x84")
-            elseif (-delta) >= range then  -- out of range, show arrow at edge
-                if i == half_width - 1 then
-                    term.write("\x11")
-                end
-            elseif offset >= scale and offset < scale + step then
-                term.setCursorPos(x - i - 2, y)
-                term.write("\x88\x84")
-            end
-        end
-    end
-
-    term.setBackgroundColor(colours.black)
-end
-
-
 function printDisplays()
     term.redirect(mon1)
+
+    local function rr1stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 17, 5, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write("   DRIVE - 1   ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write(" RPM: "..math.floor(rr_1_drive_rpm))
+        term.setCursorPos(4+x, 20+y)
+        term.write(" AMPS: "..math.floor(rr_1_drive_current).." A")
+    end
+
+    local function rr2stats(x,y)
+        displays_lib.thickBox(23+x, 18+y, 17, 5, colours.orange, colours.lightGrey)
+        term.setCursorPos(24+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write("   DRIVE - 2   ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(25+x, 19+y)
+        term.write(" RPM: "..math.floor(rr_2_drive_rpm))
+        term.setCursorPos(24+x, 20+y)
+        term.write(" AMPS: "..math.floor(rr_2_drive_current).." A")
+    end
+
+    rr2stats(-2,2)
+    rr1stats(0,2)
+
+    local function jetpump1stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 17, 8, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" JET PUMPS - 1 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write("No1: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 20+y)
+        term.write("No2: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 21+y)
+        term.write("No3: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write("No4: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 23+y)
+        term.write("No5: "..math.floor(rr_1_drive_rpm).." kg/s")
+    end
+
+    local function jetpump2stats(x,y)
+        displays_lib.thickBox(3+x, 18+y, 17, 8, colours.orange, colours.lightGrey)
+        term.setCursorPos(4+x, 18+y)
+        term.setBackgroundColor(colours.lightBlue)
+        term.setTextColor(colours.black)
+        term.write(" JET PUMPS - 1 ")
+
+        term.setBackgroundColor(colours.lightGrey)
+        term.setCursorPos(5+x, 19+y)
+        term.write("No1: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 20+y)
+        term.write("No2: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 21+y)
+        term.write("No3: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 22+y)
+        term.write("No4: "..math.floor(rr_1_drive_rpm).." kg/s")
+        term.setCursorPos(5+x, 23+y)
+        term.write("No5: "..math.floor(rr_1_drive_rpm).." kg/s")
+    end
+
+    jetpump1stats(0, -15)
+    jetpump1stats(18, -15)
+
 
     term.setBackgroundColor(colours.black)
     term.setTextColor(colours.white)
@@ -470,7 +418,7 @@ end
 function printLoop() -- Main print/update loop
     while true do
         term.redirect(mon1)
-        printDiagram()
+        --printDiagram()
         printDisplays()
         sleep(0.5)
     end

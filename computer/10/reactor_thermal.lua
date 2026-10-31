@@ -19,9 +19,7 @@ data = tonumber(arguments[2])
 local annulus_r1 = 2.275
 local annulus_r2 = 3.000
 local annulus_h = 5.875
-local annulus_jet_pump_suction_h = 4.075
--- suction port height for RR is zero
--- =>
+local annulus_jet_pump_suction_h = 4.075 -- unused for now
 annulus_volume = (((annulus_r2^2 * math.pi) - (annulus_r1^2 * math.pi)) * annulus_h) * 1.8 -- multiply to account for extra RR piping
 
 -- == CORE BOTTOM ==
@@ -42,7 +40,7 @@ core_top_volume = core_volume * 2-- :3
 
 -- INIT
 power = 0
-feedwater_sparger_inflow = 1200
+feedwater_sparger_inflow = 0
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10
@@ -75,6 +73,9 @@ function readUpdates()
             end
             -- assign variables
             feedwater_sparger_inflow = state.feedwater_sparger_flow
+
+            rr_1_drive = tostring(state.input_rr_1_drive)
+            rr_2_drive = state.input_rr_2_drive
 
         end
     end
@@ -314,17 +315,16 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
 end
 
 core_water_mass = 0
-core_top_water_mass = 0
+core_top_water_mass = 200000
 annulus_water_mass = 0
 core_bottom_water_mass = 0
 
 
-rr_pump_1_drive = "true"
-rr_pump_2_drive = "true"
+rr_1_drive = "true"
+rr_2_drive = "true"
 rr_1_drive_rpm = 0
 rr_1_drive_motor_torque = 0
 rr_1_angular_velocity = 0
-rr_1_rpm = 0
 
 rr_1_pump_torque = 0
 rr_1_pump_mass_flow = 0
@@ -332,51 +332,204 @@ rr_1_outlet_pressure = 7100
 
 rr_1_jet_pump_mass_flow = 0
 
-coupler_torque = 0
+coupler_1_torque = 0
+rr_1_oil_temp = 30
+
+temperature = 283
+
+core_top_to_core = 0
+core_to_core_bottom = 0
+core_top_to_annulus = 0
+
+-- fluid coupler
+coupler_K = 0.2       -- coupler design coefficient 
+pump_inertia = 300
+oil_heat_cap = 5e5   -- J/K, oil + housing
+cooler_W_per_K = 3000
+
+---------------------
+-- PID CONTROLLERS --
+---------------------
+
+function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
+    local pid_error = setpoint - processVariable
+    local integral = integral_old + pid_error * dT
+    local derivative = -(processVariable - processVariable_old) / dT
+    if feedforward ==  nil then
+        feedforward = 0
+    end
+    local output = (Kp * pid_error + Ki * integral + Kd * derivative) + feedforward
+    return output, integral
+end
+
+rr_1_rpm = 0
+rr_1_scoop_setpoint = 0.1
+rr_1_scoop_integral = 0
+rr_1_rpm_old = 0
+
+rr_1_rate_old = 0
+
+rr_rpm_gains = {
+    Kp1 = 0.00065,
+    Ki1 = 0,
+    Kd1 = 0,
+    Kp2 = 0.00065,
+    Ki2 = 0,
+    Kd2 = 0,
+}
+
+
+
+function autoControlLoop()
+    rr_1_speed_setpoint = comm_manager.getInput("rr/setpoints.txt", 1)
+
+
+
+    -- === RPM RATE SETPOINT === --
+    -- let the PID control RPM rate instead of RPM directly
+    -- results in much smoother control without overshooting even if not tuned well
+    local rr_1_error = rr_1_speed_setpoint - rr_1_rpm
+
+    rr_1_rate = (rr_1_rpm - rr_1_rpm_old) / dT                          -- rpm/sec actual
+    rr_1_rate_setpoint = math.min(100, (math.abs(rr_1_error/1.5)^1))    -- rpm/sec target
+    -- math.min(100,... => ramp rate is clamped to 100 except when it's close to the setpoint
+
+    if rr_1_error < 0 then rr_1_rate_setpoint = rr_1_rate_setpoint * -1 end -- handle negative rate target
+
+
+
+    -- === SCOOP TUBE CONTROLLER PID === --
+    -- control scoop tube position to match desired ramp rate
+    if rr_1_speed_setpoint == 0 or rr_1_drive_rpm < 2900 then
+        rr_1_scoop_setpoint = 0.1
+    else
+        rr_1_scoop_setpoint_adjustment, rr_1_scoop_integral = pid(rr_1_rate_setpoint, rr_1_rate, rr_1_scoop_integral, rr_1_rate_old, rr_rpm_gains.Kp1, rr_rpm_gains.Ki1, rr_rpm_gains.Kd1, 0)
+
+        rr_1_scoop_setpoint = math.max(0.1, math.min(1, rr_1_scoop_setpoint + rr_1_scoop_setpoint_adjustment))
+    end
+
+    -- remember old values
+    rr_1_rate_old = rr_1_rate
+    rr_1_rpm_old = rr_1_rpm
+    -- duplicate for RR2
+end
+
 ------------------------
 -- PHYSICS SIMULATION --
 ------------------------
 function simLoop()
     while true do
 
-        local temperature = 283 -- temporary annulus temperature
-        local recirc_flow = 100 -- kg/s -- temporary value - isolated flow from annulus to core bottom
+        autoControlLoop()
 
-        annulus_water_density = steam_properties.getWaterProperties(temperature, "density") -- POSSIBLE ISSUE DURING DENSITY DROPS (excessive water mass)
-        annulus_water_mass_capacity = annulus_water_density * annulus_volume
-        annulus_max_immediate_inflow = annulus_water_mass_capacity - annulus_water_mass
-        annulus_overflow = math.max(0, (feedwater_sparger_inflow - recirc_flow - annulus_max_immediate_inflow))
+        local recirc_flow = 1000 -- kg/s, temporary
+        local steam_rate = 0 -- feedwater_sparger_inflow -------------
+        temperature = temperature --- 0.1 -------------------
 
-        annulus_water_mass = math.min(annulus_water_mass_capacity, (annulus_water_mass + (feedwater_sparger_inflow - recirc_flow) * dT))
-        annulus_fill = annulus_water_mass / annulus_water_mass_capacity
+        local rho = steam_properties.getWaterProperties(temperature, "density")
+
+        local annulus_capacity = rho * annulus_volume
+        local bottom_capacity = rho * core_bottom_volume
+        local core_capacity = rho * core_volume
+        local top_capacity = rho * core_top_volume
+
+        local a = annulus_water_mass
+        local b = core_bottom_water_mass
+        local c = core_water_mass
+        local t = core_top_water_mass
+
+        -- ========================
+        -- == RPV INPUT & OUTPUT ==
+        -- ========================
+        -- Feedwater enters the annulus
+        a = a + feedwater_sparger_inflow * dT
+
+        -- Steam leaves the core
+        c = c - math.min(c, steam_rate * dT)
+
+        -- recirc flow: out of annulus (to core bottom, which can also flow elsewhere if the bottom volume is full)
+        local recirc_mass = math.min(
+            annulus_water_mass,
+            math.max(0, recirc_flow * dT)
+        )
+
+        a = a - recirc_mass
+        b = b + recirc_mass
 
 
 
-        core_bottom_water_density = steam_properties.getWaterProperties(temperature, "density")
-        core_bottom_water_mass_capacity = core_bottom_water_density * core_bottom_volume
-
-        core_bottom_water_mass = math.min(core_bottom_water_mass_capacity, (core_bottom_water_mass + (annulus_overflow + recirc_flow) * dT))
-        core_bottom_fill = core_bottom_water_mass / core_bottom_water_mass_capacity
-        core_bottom_max_immediate_inflow = core_bottom_water_mass_capacity - core_bottom_water_mass
-        core_bottom_overflow = math.max(0, (annulus_overflow + recirc_flow - core_bottom_max_immediate_inflow))
 
 
+        -- =========================
+        -- == INVENTORY SHUFFLING ==
+        -- =========================
+        -- Core -> core bottom
+        local core_to_core_bottom = math.min(
+            c,
+            math.max(0, bottom_capacity - b)
+        )
 
-        core_water_density = steam_properties.getWaterProperties(temperature, "density")
-        core_water_mass_capacity = core_water_density * core_volume
+        c = c - core_to_core_bottom
+        b = b + core_to_core_bottom
 
-        core_water_mass = math.min(core_water_mass_capacity, (core_water_mass + core_bottom_overflow * dT))
-        core_fill = core_water_mass / core_water_mass_capacity
-        core_max_immediate_inflow = core_water_mass_capacity - core_water_mass
-        core_overflow = math.max(0, (annulus_overflow - core_max_immediate_inflow))
+        -- Any excess annulus water flows to the bottom (which can flow elsewhere if the bottom is full)
+        local annulus_overflow = math.max(
+            0, a - annulus_capacity
+        )
+
+        a = a - annulus_overflow
+        b = b + annulus_overflow
+
+        -- Any excess bottom water flows into the core
+        local bottom_overflow = math.max(
+            0, b - bottom_capacity
+        )
+
+        b = b - bottom_overflow
+        c = c + bottom_overflow
+
+        -- Any excess core water flows into the core top
+        local core_overflow = math.max(
+            0, c - core_capacity
+        )
+
+        c = c - core_overflow
+        t = t + core_overflow
+
+        -- Core top -> core
+        local core_top_to_core = math.min(
+            t,
+            math.max(0, core_capacity - c)
+        )
+
+        t = t - core_top_to_core
+        c = c + core_top_to_core
+
+        -- Core top -> annulus
+        local core_top_to_annulus = math.min(
+            t,
+            math.max(0, annulus_capacity - a)
+        )
+
+        t = t - core_top_to_annulus
+        a = a + core_top_to_annulus
 
 
+        local top_overflow = math.max(
+            0, t - top_capacity
+        )
 
-        core_top_water_density = steam_properties.getWaterProperties(temperature, "density")
-        core_top_water_mass_capacity = core_top_water_density * core_top_volume
+        t = t - top_overflow
 
-        core_top_water_mass = math.min(core_top_water_mass_capacity, (core_top_water_mass + core_overflow * dT))
-        core_top_fill = core_top_water_mass / core_top_water_mass_capacity
+        annulus_water_mass = a
+        core_bottom_water_mass = b
+        core_water_mass = c
+        core_top_water_mass = t
+
+        annulus_fill = a / annulus_capacity
+        core_bottom_fill = b / bottom_capacity
+        core_fill = c / core_capacity
+        core_top_fill = t / top_capacity
 
 
 
@@ -398,32 +551,24 @@ function simLoop()
         rr_1_drive_angular_velocity = (rr_1_drive_rpm * (2*math.pi))/60
 
         --motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
-        if rr_pump_1_drive == "true" then rr_1_drive_voltage = 6000 else rr_1_drive_voltage = 0 end
-        rr_1_drive_rpm, rr_1_drive_current, rr_1_drive_motor_torque = inductionMotor(rr_motor_specs, 150, rr_1_drive_angular_velocity, coupler_torque, rr_1_drive_motor_torque, rr_1_drive_voltage, 50)
+        if rr_1_drive == "true" then rr_1_drive_voltage = 6000 else rr_1_drive_voltage = 0 end
+        rr_1_drive_rpm, rr_1_drive_current, rr_1_drive_motor_torque = inductionMotor(rr_motor_specs, 300, rr_1_drive_angular_velocity, coupler_1_torque, rr_1_drive_motor_torque, rr_1_drive_voltage, 50)
         
 
 
 
 
-        -- fluid coupler
-        local coupler_K = 160000       -- coupler coefficient, design -> max torque at 1 slip and 1 scoop
-        local scoop = 1
-        local slip = 0
 
-        if rr_1_drive_angular_velocity > 0 then
-            slip = (rr_1_drive_angular_velocity - rr_1_angular_velocity) / rr_1_drive_angular_velocity
-        end
 
-        slip = math.max(0, math.min(1, slip))
-        local pump_inertia = 200
+        coupler_1_torque = coupler_K * rr_1_scoop_setpoint * (rr_1_drive_angular_velocity^2 - rr_1_angular_velocity^2)
+        heat_W = math.max(0, coupler_1_torque * (rr_1_drive_angular_velocity - rr_1_angular_velocity))
+        rr_1_oil_temp = rr_1_oil_temp + dT * (heat_W - cooler_W_per_K*(rr_1_oil_temp - 35)) / oil_heat_cap
 
-        coupler_torque = coupler_K * slip * scoop
-        
-        local acceleration = (coupler_torque-rr_1_pump_torque)/pump_inertia
-        local rr_1_angular_velocity_new = math.max(0, (rr_1_angular_velocity + acceleration * dT))
 
-        local alpha = 0.5
-        rr_1_angular_velocity = rr_1_angular_velocity + alpha * (rr_1_angular_velocity_new - rr_1_angular_velocity)
+
+        local delta_w = (coupler_1_torque-rr_1_pump_torque)/pump_inertia
+        rr_1_angular_velocity = math.max(0, (rr_1_angular_velocity + delta_w * dT))
+
         rr_1_rpm = rr_1_angular_velocity * 60 / (2 * math.pi)
         
 
@@ -443,7 +588,7 @@ function simLoop()
         rr_1_outlet_pressure = math.max(0, (rr_1_outlet_pressure + compliance * ((rr_1_pump_mass_flow) - (rr_1_jet_pump_mass_flow)) * dT))
 
         -- COMPARED TO SUCTION PRESSURE: Discharge, Primary, Water density
-        result, iterations = jetPumpBisection(10, math.max(0, (rr_1_outlet_pressure-7100)), 750)
+        result, iterations = jetPumpBisection(0, math.max(0, (rr_1_outlet_pressure-7100)), 750)
 
         rr_1_jet_pump_mass_flow = result.mp * 10
 
@@ -457,25 +602,25 @@ function simLoop()
             print()
             print()
             print()
-            print(power)
             print("FEED FLOW: "..feedwater_sparger_inflow)
-            print(annulus_volume.." "..annulus_water_mass_capacity.." "..annulus_water_density)
-            print(core_bottom_volume.." "..core_bottom_water_mass_capacity)
-            print(core_volume.." "..core_top_water_mass_capacity)
-            print("Annulus %: "..annulus_fill.."   Overflow: "..annulus_overflow)
+            print("STEAM FLOW: "..steam_rate)
+            print("Annulus %: "..annulus_fill)
             print("Bottom %: "..core_bottom_fill)
             print("Top %: "..core_top_fill)
             print("Core %: "..core_fill)
+            print("Total mass: "..core_water_mass + core_bottom_water_mass + annulus_water_mass + core_top_water_mass)
             print("======================================")
+            print("Drive boolean: "..rr_1_drive)
             print("RR1 Drive RPM: "..rr_1_drive_rpm)
-            print(rr_1_drive_motor_torque)
-            print(coupler_torque)
             print("RR1 Drive current: "..rr_1_drive_current)
-            print("RR1 RPM: "..rr_1_rpm.."   slip: "..slip)
+            print("RR1 RPM: "..rr_1_rpm)
             print("mdot: "..rr_1_pump_mass_flow)
-            print("discharge P: "..rr_1_outlet_pressure)
-            print(result.mp * 10 .."   "..result.mm*10)
-            print(result.ms/result.mp)
+            print("RR1 EFF: "..rr_1_efficiency)
+            print("RR1 Scoop: "..rr_1_scoop_setpoint)
+            print(rr_1_speed_setpoint)
+            print("Rate: "..rr_1_rate)
+            print("Rate TGT: "..rr_1_rate_setpoint)
+
         end
 
 
