@@ -1,3 +1,5 @@
+[13:58] rr_2_drive true -> false
+[13:57] rr_2_drive false -> true
 ----------------------------
 [REASON:] Manual trip
 [9:07] TURBINE TRIP 
@@ -100,5 +102,3 @@
 ----------------------------
 ----------------------------
 [REASON:] Manual trip
-[12:52] TURBINE TRIP 
-----------------------------

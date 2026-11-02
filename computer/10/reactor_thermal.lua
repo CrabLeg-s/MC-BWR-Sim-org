@@ -373,13 +373,11 @@ rr_rpm_gains = {
     Kp1 = 0.00065,
     Ki1 = 0,
     Kd1 = 0,
-    Kp2 = 0.00065,
-    Ki2 = 0,
-    Kd2 = 0,
 }
 
-
-
+local tau = 100 -- max acceleration (RPM/sec)
+local phi = 30 -- midpoint of deceleration curve
+rr_1_rpm_smoothed = 0
 function autoControlLoop()
     rr_1_speed_setpoint = comm_manager.getInput("rr/setpoints.txt", 1)
 
@@ -387,11 +385,14 @@ function autoControlLoop()
 
     -- === RPM RATE SETPOINT === --
     -- let the PID control RPM rate instead of RPM directly
-    -- results in much smoother control without overshooting even if not tuned well
-    local rr_1_error = rr_1_speed_setpoint - rr_1_rpm
+    -- results in much smoother control without overshooting even if not tuned well 
+    local alpha = 0.5
+    rr_1_rpm_smoothed = rr_1_rpm_smoothed + alpha * (rr_1_rpm - rr_1_rpm_smoothed)
+    local rr_1_error = rr_1_speed_setpoint - rr_1_rpm_smoothed
 
-    rr_1_rate = (rr_1_rpm - rr_1_rpm_old) / dT                          -- rpm/sec actual
-    rr_1_rate_setpoint = math.min(100, (math.abs(rr_1_error/1.5)^1))    -- rpm/sec target
+    rr_1_rate = (rr_1_rpm_smoothed - rr_1_rpm_old) / dT                 -- rpm/sec actual
+    rr_1_rate_setpoint = tau*math.tanh(rr_1_error/phi)^2                    -- rpm/sec target
+    --rr_1_rate_setpoint = math.min(100, (math.abs(rr_1_error/1.5)^1))    -- rpm/sec target
     -- math.min(100,... => ramp rate is clamped to 100 except when it's close to the setpoint
 
     if rr_1_error < 0 then rr_1_rate_setpoint = rr_1_rate_setpoint * -1 end -- handle negative rate target
@@ -410,7 +411,7 @@ function autoControlLoop()
 
     -- remember old values
     rr_1_rate_old = rr_1_rate
-    rr_1_rpm_old = rr_1_rpm
+    rr_1_rpm_old = rr_1_rpm_smoothed
     -- duplicate for RR2
 end
 
