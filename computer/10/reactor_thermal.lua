@@ -392,9 +392,6 @@ function autoControlLoop()
 
     rr_1_rate = (rr_1_rpm_smoothed - rr_1_rpm_old) / dT                 -- rpm/sec actual
     rr_1_rate_setpoint = tau*math.tanh(rr_1_error/phi)^2                    -- rpm/sec target
-    --rr_1_rate_setpoint = math.min(100, (math.abs(rr_1_error/1.5)^1))    -- rpm/sec target
-    -- math.min(100,... => ramp rate is clamped to 100 except when it's close to the setpoint
-
     if rr_1_error < 0 then rr_1_rate_setpoint = rr_1_rate_setpoint * -1 end -- handle negative rate target
 
 
