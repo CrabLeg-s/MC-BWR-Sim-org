@@ -366,7 +366,6 @@ rr_1_rpm = 0
 rr_1_scoop_setpoint = 0.1
 rr_1_scoop_integral = 0
 rr_1_rpm_old = 0
-
 rr_1_rate_old = 0
 
 rr_rpm_gains = {
@@ -376,7 +375,7 @@ rr_rpm_gains = {
 }
 
 local tau = 100 -- max acceleration (RPM/sec)
-local phi = 30 -- midpoint of deceleration curve
+local phi = 30 -- midpoint (RPM error) of deceleration curve
 rr_1_rpm_smoothed = 0
 function autoControlLoop()
     rr_1_speed_setpoint = comm_manager.getInput("rr/setpoints.txt", 1)
