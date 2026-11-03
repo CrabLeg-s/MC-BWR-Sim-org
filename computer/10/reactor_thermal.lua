@@ -320,8 +320,8 @@ annulus_water_mass = 0
 core_bottom_water_mass = 0
 
 
+-- === RR1 === --
 rr_1_drive = "true"
-rr_2_drive = "true"
 rr_1_drive_rpm = 0
 rr_1_drive_motor_torque = 0
 rr_1_angular_velocity = 0
@@ -334,6 +334,25 @@ rr_1_jet_pump_mass_flow = 0
 
 coupler_1_torque = 0
 rr_1_oil_temp = 30
+
+
+-- === RR2 === --
+rr_2_drive = "true"
+rr_2_drive_rpm = 0
+rr_2_drive_motor_torque = 0
+rr_2_angular_velocity = 0
+
+rr_2_pump_torque = 0
+rr_2_pump_mass_flow = 0
+rr_2_outlet_pressure = 7100
+
+rr_2_jet_pump_mass_flow = 0
+
+coupler_2_torque = 0
+rr_2_oil_temp = 30
+
+
+
 
 temperature = 283
 
@@ -362,36 +381,50 @@ function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, K
     return output, integral
 end
 
-rr_1_rpm = 0
-rr_1_scoop_setpoint = 0.1
-rr_1_scoop_integral = 0
-rr_1_rpm_old = 0
-rr_1_rate_old = 0
-
 rr_rpm_gains = {
     Kp1 = 0.00065,
     Ki1 = 0,
     Kd1 = 0,
 }
 
+rr_1_rpm = 0
+rr_1_scoop_setpoint = 0.1
+rr_1_scoop_integral = 0
+rr_1_rpm_old = 0
+rr_1_rate_old = 0
+
+rr_2_rpm = 0
+rr_2_scoop_setpoint = 0.1
+rr_2_scoop_integral = 0
+rr_2_rpm_old = 0
+rr_2_rate_old = 0
+
 local tau = 100 -- max acceleration (RPM/sec)
 local phi = 30 -- midpoint (RPM error) of deceleration curve
-rr_1_rpm_smoothed = 0
+local rr_1_rpm_smoothed = 0
+local rr_2_rpm_smoothed = 0
+
 function autoControlLoop()
     rr_1_speed_setpoint = comm_manager.getInput("rr/setpoints.txt", 1)
-
+    rr_2_speed_setpoint = comm_manager.getInput("rr/setpoints.txt", 2)
 
 
     -- === RPM RATE SETPOINT === --
     -- let the PID control RPM rate instead of RPM directly
     -- results in much smoother control without overshooting even if not tuned well 
     local alpha = 0.5
-    rr_1_rpm_smoothed = rr_1_rpm_smoothed + alpha * (rr_1_rpm - rr_1_rpm_smoothed)
+    rr_1_rpm_smoothed = rr_1_rpm_smoothed + alpha * (rr_1_rpm - rr_1_rpm_smoothed) -- RR1
     local rr_1_error = rr_1_speed_setpoint - rr_1_rpm_smoothed
+    rr_2_rpm_smoothed = rr_2_rpm_smoothed + alpha * (rr_2_rpm - rr_2_rpm_smoothed) -- RR2
+    local rr_2_error = rr_2_speed_setpoint - rr_2_rpm_smoothed
 
-    rr_1_rate = (rr_1_rpm_smoothed - rr_1_rpm_old) / dT                 -- rpm/sec actual
+    rr_1_rate = (rr_1_rpm_smoothed - rr_1_rpm_old) / dT                     -- rpm/sec actual RR1
     rr_1_rate_setpoint = tau*math.tanh(rr_1_error/phi)^2                    -- rpm/sec target
     if rr_1_error < 0 then rr_1_rate_setpoint = rr_1_rate_setpoint * -1 end -- handle negative rate target
+
+    rr_2_rate = (rr_2_rpm_smoothed - rr_2_rpm_old) / dT                     -- rpm/sec actual RR2
+    rr_2_rate_setpoint = tau*math.tanh(rr_2_error/phi)^2                    -- rpm/sec target
+    if rr_2_error < 0 then rr_2_rate_setpoint = rr_2_rate_setpoint * -1 end -- handle negative rate target
 
 
 
@@ -401,14 +434,22 @@ function autoControlLoop()
         rr_1_scoop_setpoint = 0.1
     else
         rr_1_scoop_setpoint_adjustment, rr_1_scoop_integral = pid(rr_1_rate_setpoint, rr_1_rate, rr_1_scoop_integral, rr_1_rate_old, rr_rpm_gains.Kp1, rr_rpm_gains.Ki1, rr_rpm_gains.Kd1, 0)
-
         rr_1_scoop_setpoint = math.max(0.1, math.min(1, rr_1_scoop_setpoint + rr_1_scoop_setpoint_adjustment))
+    end
+    
+    if rr_2_speed_setpoint == 0 or rr_2_drive_rpm < 2900 then
+        rr_2_scoop_setpoint = 0.1
+    else
+        rr_2_scoop_setpoint_adjustment, rr_2_scoop_integral = pid(rr_2_rate_setpoint, rr_2_rate, rr_2_scoop_integral, rr_2_rate_old, rr_rpm_gains.Kp1, rr_rpm_gains.Ki1, rr_rpm_gains.Kd1, 0)
+        rr_2_scoop_setpoint = math.max(0.1, math.min(1, rr_2_scoop_setpoint + rr_2_scoop_setpoint_adjustment))
     end
 
     -- remember old values
     rr_1_rate_old = rr_1_rate
     rr_1_rpm_old = rr_1_rpm_smoothed
     -- duplicate for RR2
+    rr_2_rate_old = rr_2_rate
+    rr_2_rpm_old = rr_2_rpm_smoothed
 end
 
 ------------------------
@@ -546,38 +587,49 @@ function simLoop()
 
         -- drive motor RR 1
         rr_1_drive_angular_velocity = (rr_1_drive_rpm * (2*math.pi))/60
+        rr_2_drive_angular_velocity = (rr_2_drive_rpm * (2*math.pi))/60
 
         --motor specs, inertia, angular_velocity, external_torque, torque_old, line-line voltage, grid frequency
         if rr_1_drive == "true" then rr_1_drive_voltage = 6000 else rr_1_drive_voltage = 0 end
         rr_1_drive_rpm, rr_1_drive_current, rr_1_drive_motor_torque = inductionMotor(rr_motor_specs, 300, rr_1_drive_angular_velocity, coupler_1_torque, rr_1_drive_motor_torque, rr_1_drive_voltage, 50)
         
-
-
-
+        if rr_2_drive == "true" then rr_2_drive_voltage = 6000 else rr_2_drive_voltage = 0 end
+        rr_2_drive_rpm, rr_2_drive_current, rr_2_drive_motor_torque = inductionMotor(rr_motor_specs, 300, rr_2_drive_angular_velocity, coupler_2_torque, rr_2_drive_motor_torque, rr_2_drive_voltage, 50)
 
 
 
         coupler_1_torque = coupler_K * rr_1_scoop_setpoint * (rr_1_drive_angular_velocity^2 - rr_1_angular_velocity^2)
-        heat_W = math.max(0, coupler_1_torque * (rr_1_drive_angular_velocity - rr_1_angular_velocity))
-        rr_1_oil_temp = rr_1_oil_temp + dT * (heat_W - cooler_W_per_K*(rr_1_oil_temp - 35)) / oil_heat_cap
+        heat_W_1 = math.max(0, coupler_1_torque * (rr_1_drive_angular_velocity - rr_1_angular_velocity))
+        rr_1_oil_temp = rr_1_oil_temp + dT * (heat_W_1 - cooler_W_per_K*(rr_1_oil_temp - 35)) / oil_heat_cap
+
+        -- RR2
+        coupler_2_torque = coupler_K * rr_2_scoop_setpoint * (rr_2_drive_angular_velocity^2 - rr_2_angular_velocity^2)
+        heat_W_2 = math.max(0, coupler_2_torque * (rr_2_drive_angular_velocity - rr_2_angular_velocity))
+        rr_2_oil_temp = rr_2_oil_temp + dT * (heat_W_2 - cooler_W_per_K*(rr_2_oil_temp - 35)) / oil_heat_cap
 
 
 
         local delta_w = (coupler_1_torque-rr_1_pump_torque)/pump_inertia
         rr_1_angular_velocity = math.max(0, (rr_1_angular_velocity + delta_w * dT))
-
         rr_1_rpm = rr_1_angular_velocity * 60 / (2 * math.pi)
         
+        -- RR2
+        local delta_w = (coupler_2_torque-rr_2_pump_torque)/pump_inertia
+        rr_2_angular_velocity = math.max(0, (rr_2_angular_velocity + delta_w * dT))
+        rr_2_rpm = rr_2_angular_velocity * 60 / (2 * math.pi)
 
 
         
         -- shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P
         rr_1_pump_mass_flow_new, rr_1_pump_torque, rr_1_efficiency = pumpFlow(220, 10, rr_1_rpm, 3000, 7100*1000, 280, rr_1_outlet_pressure*1000)
-
         local alpha = 0.1
         rr_1_pump_mass_flow = rr_1_pump_mass_flow + alpha * (rr_1_pump_mass_flow_new - rr_1_pump_mass_flow)
         
-
+        -- RR2
+        rr_2_pump_mass_flow_new, rr_2_pump_torque, rr_2_efficiency = pumpFlow(220, 10, rr_2_rpm, 3000, 7100*1000, 280, rr_2_outlet_pressure*1000)
+        local alpha = 0.1
+        rr_2_pump_mass_flow = rr_2_pump_mass_flow + alpha * (rr_2_pump_mass_flow_new - rr_2_pump_mass_flow)
+        
 
 
         -- === RR PUMP DISCHARGE / JET PUMP HEADER === --
@@ -586,8 +638,16 @@ function simLoop()
 
         -- COMPARED TO SUCTION PRESSURE: Discharge, Primary, Water density
         result, iterations = jetPumpBisection(0, math.max(0, (rr_1_outlet_pressure-7100)), 750)
+        rr_1_jet_pump_mass_flow = result.mp * 10 -- TEMPORARY For 10 same jet pumps (same discharge)
 
-        rr_1_jet_pump_mass_flow = result.mp * 10
+        -- RR2
+        local compliance = 0.5
+        rr_2_outlet_pressure = math.max(0, (rr_2_outlet_pressure + compliance * ((rr_2_pump_mass_flow) - (rr_2_jet_pump_mass_flow)) * dT))
+
+        -- COMPARED TO SUCTION PRESSURE: Discharge, Primary, Water density
+        result, iterations = jetPumpBisection(0, math.max(0, (rr_2_outlet_pressure-7100)), 750)
+        rr_2_jet_pump_mass_flow = result.mp * 10 -- TEMPORARY For 10 same jet pumps (same discharge)
+
 
 
 
@@ -607,16 +667,23 @@ function simLoop()
             print("Core %: "..core_fill)
             print("Total mass: "..core_water_mass + core_bottom_water_mass + annulus_water_mass + core_top_water_mass)
             print("======================================")
-            print("Drive boolean: "..rr_1_drive)
             print("RR1 Drive RPM: "..rr_1_drive_rpm)
-            print("RR1 Drive current: "..rr_1_drive_current)
             print("RR1 RPM: "..rr_1_rpm)
-            print("mdot: "..rr_1_pump_mass_flow)
+            print("RR1 Drive current: "..rr_1_drive_current)
             print("RR1 EFF: "..rr_1_efficiency)
             print("RR1 Scoop: "..rr_1_scoop_setpoint)
-            print(rr_1_speed_setpoint)
+            print("RR1 Speed setpoint: "..rr_1_speed_setpoint)
             print("Rate: "..rr_1_rate)
             print("Rate TGT: "..rr_1_rate_setpoint)
+
+            print("RR2 Drive RPM: "..rr_2_drive_rpm)
+            print("RR2 RPM: "..rr_2_rpm)
+            print("RR2 Drive current: "..rr_2_drive_current)
+            print("RR2 EFF: "..rr_2_efficiency)
+            print("RR2 Scoop: "..rr_2_scoop_setpoint)
+            print("RR2 Speed setpoint: "..rr_2_speed_setpoint)
+            print("Rate: "..rr_2_rate)
+            print("Rate TGT: "..rr_2_rate_setpoint)
 
         end
 
