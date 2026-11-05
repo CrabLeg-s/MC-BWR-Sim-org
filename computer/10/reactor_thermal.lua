@@ -48,6 +48,22 @@ local CHANNEL = 10
 local function sendValues()
     local fields = {
         { "power", power },
+        { "rr_1_rpm", rr_1_rpm },
+        { "rr_2_rpm", rr_2_rpm },
+        { "rr_1_drive_rpm", rr_1_drive_rpm },
+        { "rr_2_drive_rpm", rr_2_drive_rpm },
+        { "rr_1_drive_current", rr_1_drive_current },
+        { "rr_2_drive_current", rr_2_drive_current },
+        { "rr_1_efficiency", rr_1_efficiency },
+        { "rr_2_efficiency", rr_2_efficiency },
+        { "rr_1_scoop_setpoint", rr_1_scoop_setpoint },
+        { "rr_2_scoop_setpoint", rr_2_scoop_setpoint },
+        { "rr_1_speed_setpoint", rr_1_speed_setpoint },
+        { "rr_2_speed_setpoint", rr_2_speed_setpoint },
+        { "rr_1_rate", rr_1_rate },
+        { "rr_2_rate", rr_2_rate },
+        { "rr_1_rate_setpoint", rr_1_rate_setpoint },
+        { "rr_2_rate_setpoint", rr_2_rate_setpoint }
     }
 
     local parts = {}
@@ -74,7 +90,7 @@ function readUpdates()
             -- assign variables
             feedwater_sparger_inflow = state.feedwater_sparger_flow
 
-            rr_1_drive = tostring(state.input_rr_1_drive)
+            rr_1_drive = state.input_rr_1_drive
             rr_2_drive = state.input_rr_2_drive
 
         end
@@ -575,6 +591,9 @@ function simLoop()
 
 
         -- === RR PUMP SIM === --
+        -- Documentation:
+        -- https://www.nrc.gov/docs/ML0230/ML023040338.pdf
+
 
         rr_motor_specs = {
             R1 = 0.070,   
@@ -675,7 +694,7 @@ function simLoop()
             print("RR1 Speed setpoint: "..rr_1_speed_setpoint)
             print("Rate: "..rr_1_rate)
             print("Rate TGT: "..rr_1_rate_setpoint)
-
+            print("======================================")
             print("RR2 Drive RPM: "..rr_2_drive_rpm)
             print("RR2 RPM: "..rr_2_rpm)
             print("RR2 Drive current: "..rr_2_drive_current)
