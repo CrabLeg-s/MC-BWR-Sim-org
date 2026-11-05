@@ -651,6 +651,8 @@ function simLoop()
         
 
 
+
+
         -- === RR PUMP DISCHARGE / JET PUMP HEADER === --
         local compliance = 0.5
         rr_1_outlet_pressure = math.max(0, (rr_1_outlet_pressure + compliance * ((rr_1_pump_mass_flow) - (rr_1_jet_pump_mass_flow)) * dT))
@@ -668,6 +670,56 @@ function simLoop()
         rr_2_jet_pump_mass_flow = result.mp * 10 -- TEMPORARY For 10 same jet pumps (same discharge)
 
 
+
+
+        -- == JET PUMP HEADER PIPING == --
+
+        local jet_pump_header_1 = {
+                     -- upstream pressure, flow rate in, current pressure 
+            pump_M = { 0, 0, 0 },
+            pump_R1 = { 0, 0, 0 },
+            pump_R2 = { 0, 0, 0 },
+            pump_L1 = { 0, 0, 0 },
+            pump_L2 = { 0, 0, 0 },
+        }
+
+        -- RR pump discharge feeds into jet pump M,
+        -- jet pump M pressure feeds into L1 and R1, those feed into R2 and L2
+        
+        -- upstream pressure update
+        jet_pump_header_1.pump_M[1] = rr_1_outlet_pressure
+        jet_pump_header_1.pump_R1[1] = jet_pump_header_1.pump_M[3]
+        jet_pump_header_1.pump_L1[1] = jet_pump_header_1.pump_M[3]
+        jet_pump_header_1.pump_R2[1] = jet_pump_header_1.pump_R1[3]
+        jet_pump_header_1.pump_L2[1] = jet_pump_header_1.pump_L1[3]
+
+        local function calculateFlowRate(upstreamP, currentP, inflow, outflow, jet_pump_flow)
+            local deltaP = upstreamP - currentP
+
+            local discharge_coeff = 0.7
+            local area = 0.1 -- header area in m^2
+            local discharge_T = 200 -- °C
+            local rho = steam_properties.getWaterProperties(discharge_T, "density")
+            local flow_raw = discharge_coeff * area * math.sqrt((2*(math.max(0,(deltaP)*1000)))/rho)
+
+            local alpha = 0.07 -- apply smoothing to avoid oscillation of doom
+            local inflow_update = alpha * (flow_raw * rho - inflow) -- add jet pump flow
+
+            local compliance = 2
+            local pressure_update = compliance * (inflow - outflow - jet_pump_flow) * dT
+
+            return pressure_update, inflow_update
+
+            -- TODO: check if this works :3
+        end
+
+        for i = 1, #jet_pump_header_1 do
+            -- update pressure pressure based on flow rate and upstream pressure
+
+        end
+        
+        --local compliance = 0.5
+        --rr_1_outlet_pressure = math.max(0, (rr_1_outlet_pressure + compliance * ((rr_1_pump_mass_flow) - (rr_1_jet_pump_mass_flow)) * dT))
 
 
 
