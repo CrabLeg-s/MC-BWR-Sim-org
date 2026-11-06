@@ -189,6 +189,72 @@ function jetPumpBisection(targetPd, targetPp, rho)
     return result, iterations
 end
 
+local jetpump_header_1 = {
+    pump_M1 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_R1 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_R2 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_L1 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_L2 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    }
+}
+
+local jetpump_header_2 = {
+    pump_M1 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_R1 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_R2 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_L1 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    },
+    pump_L2 = {
+        upstreamP = 7100,
+        currentP = 7100,
+        flow_in = 0,
+        pump_flow = 0,
+    }
+}
+
 function pumpFlow(shutoff_head, flow_coefficient, rpm, rated_rpm, suction_P, discharge_T, discharge_P)
     local pump_angular_velocity = (rpm * (2*math.pi)) / 60
     local n = rpm/rated_rpm
@@ -655,12 +721,15 @@ function simLoop()
 
         -- === RR PUMP DISCHARGE / JET PUMP HEADER === --
         local compliance = 0.5
-        rr_1_outlet_pressure = math.max(0, (rr_1_outlet_pressure + compliance * ((rr_1_pump_mass_flow) - (rr_1_jet_pump_mass_flow)) * dT))
+        rr_1_outlet_pressure = math.max(0, (rr_1_outlet_pressure + compliance * ((rr_1_pump_mass_flow) - (jetpump_header_1.pump_M1.flow_in)) * dT))
 
-        -- COMPARED TO SUCTION PRESSURE: Discharge, Primary, Water density
-        result, iterations = jetPumpBisection(0, math.max(0, (rr_1_outlet_pressure-7100)), 750)
-        rr_1_jet_pump_mass_flow = result.mp * 10 -- TEMPORARY For 10 same jet pumps (same discharge)
 
+
+
+
+
+
+        -- delete this
         -- RR2
         local compliance = 0.5
         rr_2_outlet_pressure = math.max(0, (rr_2_outlet_pressure + compliance * ((rr_2_pump_mass_flow) - (rr_2_jet_pump_mass_flow)) * dT))
@@ -673,59 +742,55 @@ function simLoop()
 
 
         -- == JET PUMP HEADER PIPING == --
-
+        local discharge_T = 200 -- °C
         local jetpump_rho = steam_properties.getWaterProperties(discharge_T, "density")
 
-        local jet_pump_header_1 = {
-                     -- upstream pressure, flow rate in, current pressure 
-            pump_M = { 0, 0, 0 },
-            pump_R1 = { 0, 0, 0 },
-            pump_R2 = { 0, 0, 0 },
-            pump_L1 = { 0, 0, 0 },
-            pump_L2 = { 0, 0, 0 },
-        }
+        -- RR pump discharge feeds into jet pump M1,
+        -- jet pump M1 pressure feeds into L1 and R1, those feed into R2 and L2
 
-        -- RR pump discharge feeds into jet pump M,
-        -- jet pump M pressure feeds into L1 and R1, those feed into R2 and L2
+        -- table defined at jet pump sim function (jetPumpBisection)
+        -- for each pump:
+        --               currentP = current pressure in the header node (jet pump primary nozzle stagnation pressure)
+        --               upstreamP = simply the pressure upstream of the header that drives the flow into it
+        --               flow_in = the mass flow into the header node (from upstream pump or other header node)
+        --               pump_flow = the mass flow out of the header node to jet pump
 
+        local function calculateFlowRate(jetpump, outflow)
+            local result, iterations = jetPumpBisection(0, math.max(0, (jetpump.currentP-7100)), jetpump_rho)
 
-        local function calculateFlowRate(upstreamP, currentP, inflow, outflow)
-
-            local result, iterations = jetPumpBisection(0, math.max(0, (jet_pump_header_1.pump_M[1]-7100)), jetpump_rho)
+            local alpha = 0.1 -- apply smoothing to avoid oscillation of doom
             local jet_pump_flow = result.mp * 2 -- (same discharge)
+            jetpump.pump_flow = jetpump.pump_flow + alpha * (jet_pump_flow - jetpump.pump_flow)
 
-            local deltaP = upstreamP - currentP  -- kPa
+            local deltaP = jetpump.upstreamP - jetpump.currentP  -- kPa
 
             local discharge_coeff = 0.7
-            local area = 0.3 -- header area in m^2
-            local discharge_T = 200 -- °C
+            local area = 0.1 -- header area in m^2
             local flow_raw = discharge_coeff * area * math.sqrt((2*(math.max(0,(deltaP)*1000)))/jetpump_rho)
 
-            local alpha = 0.07 -- apply smoothing to avoid oscillation of doom
-            local inflow_update = alpha * (flow_raw * jetpump_rho - inflow) -- add jet pump flow
+            local alpha = 0.1 -- apply smoothing to avoid oscillation of doom
+            jetpump.flow_in = jetpump.flow_in + alpha * (flow_raw * jetpump_rho - jetpump.flow_in)
 
-            local compliance = 2
-            local pressure_update = compliance * (inflow - outflow - jet_pump_flow) * dT
-
-            return pressure_update, inflow_update, jet_pump_flow
-
+            local compliance = 0.5
+            jetpump.currentP = jetpump.currentP + compliance * (jetpump.flow_in - outflow - jet_pump_flow) * dT
             -- TODO: check if this works :3
+
+            return result
         end
 
         -- upstream pressure update
-        jet_pump_header_1.pump_M[1]  = rr_1_outlet_pressure
-        jet_pump_header_1.pump_R1[1] = jet_pump_header_1.pump_M[3]
-        jet_pump_header_1.pump_L1[1] = jet_pump_header_1.pump_M[3]
-        jet_pump_header_1.pump_R2[1] = jet_pump_header_1.pump_R1[3]
-        jet_pump_header_1.pump_L2[1] = jet_pump_header_1.pump_L1[3]
+        jetpump_header_1.pump_M1.upstreamP  = rr_1_outlet_pressure
+        jetpump_header_1.pump_R1.upstreamP = jetpump_header_1.pump_M1.currentP
+        jetpump_header_1.pump_L1.upstreamP = jetpump_header_1.pump_M1.currentP
+        jetpump_header_1.pump_R2.upstreamP = jetpump_header_1.pump_R1.currentP
+        jetpump_header_1.pump_L2.upstreamP = jetpump_header_1.pump_L1.currentP
 
         -- current pressure & flow rate update
-        jet_pump_header_1.pump_M[2],  jet_pump_header_1.pump_M[3],  rr_1_jet_pump_mass_flow = calculateFlowRate(jet_pump_header_1.pump_M[1],  jet_pump_header_1.pump_M[3],  jet_pump_header_1.pump_M[2],  (jet_pump_header_1.pump_L1[2] + jet_pump_header_1.pump_R1[2]))
-        jet_pump_header_1.pump_R1[2], jet_pump_header_1.pump_R1[3], rr_2_jet_pump_mass_flow = calculateFlowRate(jet_pump_header_1.pump_R1[1], jet_pump_header_1.pump_R1[3], jet_pump_header_1.pump_R1[2], jet_pump_header_1.pump_R2[2])
-        jet_pump_header_1.pump_L1[2], jet_pump_header_1.pump_L1[3], rr_2_jet_pump_mass_flow = calculateFlowRate(jet_pump_header_1.pump_L1[1], jet_pump_header_1.pump_L1[3], jet_pump_header_1.pump_L1[2], jet_pump_header_1.pump_L2[2])
-        jet_pump_header_1.pump_R2[2], jet_pump_header_1.pump_R2[3], rr_2_jet_pump_mass_flow = calculateFlowRate(jet_pump_header_1.pump_R2[1], jet_pump_header_1.pump_R2[3], jet_pump_header_1.pump_R2[2], 0)
-        jet_pump_header_1.pump_L2[2], jet_pump_header_1.pump_L2[3], rr_2_jet_pump_mass_flow = calculateFlowRate(jet_pump_header_1.pump_L2[1], jet_pump_header_1.pump_L2[3], jet_pump_header_1.pump_L2[2], 0)
-    
+        jetpump_M1_result = calculateFlowRate(jetpump_header_1.pump_M1, jetpump_header_1.pump_R1.flow_in + jetpump_header_1.pump_L1.flow_in)
+        jetpump_R1_result = calculateFlowRate(jetpump_header_1.pump_R1, jetpump_header_1.pump_R2.flow_in)
+        jetpump_L1_result = calculateFlowRate(jetpump_header_1.pump_L1, jetpump_header_1.pump_L2.flow_in)
+        jetpump_R2_result = calculateFlowRate(jetpump_header_1.pump_R2, 0)
+        jetpump_L2_result = calculateFlowRate(jetpump_header_1.pump_L2, 0)
 
         if data == 1 then
             print()
@@ -759,7 +824,21 @@ function simLoop()
             print("RR2 Speed setpoint: "..rr_2_speed_setpoint)
             print("Rate: "..rr_2_rate)
             print("Rate TGT: "..rr_2_rate_setpoint)
-
+            print("======================================")
+            print("RR1 Speed: "..rr_1_rpm)
+            print("RR1 Pump Flow: "..rr_1_pump_mass_flow)
+            print("RR1 Discharge: "..rr_1_outlet_pressure)
+            print("M1 node P: "..jetpump_header_1.pump_M1.currentP)
+            print("R1 node P: "..jetpump_header_1.pump_R1.currentP)
+            print("L1 node P: "..jetpump_header_1.pump_L1.currentP)
+            print("R2 node P: "..jetpump_header_1.pump_R2.currentP)
+            print("L2 node P: "..jetpump_header_1.pump_L2.currentP)
+            print("M1 jet pump flow: "..math.floor(jetpump_header_1.pump_M1.pump_flow).."  Total: "..math.floor(jetpump_M1_result.mm))
+            print("R1 jet pump flow: "..math.floor(jetpump_header_1.pump_R1.pump_flow).."  Total: "..math.floor(jetpump_R1_result.mm))
+            print("L1 jet pump flow: "..math.floor(jetpump_header_1.pump_L1.pump_flow).."  Total: "..math.floor(jetpump_L1_result.mm))
+            print("R2 jet pump flow: "..math.floor(jetpump_header_1.pump_R2.pump_flow).."  Total: "..math.floor(jetpump_R2_result.mm))
+            print("L2 jet pump flow: "..math.floor(jetpump_header_1.pump_L2.pump_flow).."  Total: "..math.floor(jetpump_L2_result.mm))
+            print("Sum: "..math.floor(jetpump_header_1.pump_M1.pump_flow + jetpump_header_1.pump_R1.pump_flow + jetpump_header_1.pump_L1.pump_flow + jetpump_header_1.pump_R2.pump_flow + jetpump_header_1.pump_L2.pump_flow))
         end
 
 
