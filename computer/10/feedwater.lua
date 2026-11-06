@@ -616,7 +616,7 @@ function simLoop()
         local area = 0.1 -- combined sparger outlet area
         local discharge_T = 200 -- °C
         local rho = steam_properties.getWaterProperties(discharge_T, "density")
-        local sparger_outflow = discharge_coeff * area * math.sqrt((2*(math.max(0,(fwp_outlet_pressure - msl_pressure)*1000)))/rho) -- rho from fwp sim /!\
+        local sparger_outflow = discharge_coeff * area * math.sqrt((2*(math.max(0,(fwp_outlet_pressure - msl_pressure)*1000)))/rho) -- rho from fwp sim /!\ replace msl pressure with rpv pressure
 
         local alpha = 0.07
         sparger_mass_outflow = sparger_mass_outflow + alpha * (sparger_outflow * rho - sparger_mass_outflow)
