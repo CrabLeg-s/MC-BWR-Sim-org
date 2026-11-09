@@ -20,6 +20,10 @@ local function music()
     shell.run("music_player.lua")
 end
 
+local function bot()
+    shell.run("bot_interface.lua")
+end
+
 local function uiManager()
     while true do
         local event, button, x, y = os.pullEvent("mouse_click")
@@ -33,9 +37,12 @@ local function uiManager()
             elseif x > 19 and x < 24 then
                 _G.selected = "music"
                 buttonPress()
+            elseif x > 26 and x < 31 then
+                _G.selected = "bot_interface"
+                buttonPress()
             end
         end
     end
 end
 
-parallel.waitForAll(logs, graphs, music, uiManager)
+parallel.waitForAll(logs, graphs, music, bot, uiManager)

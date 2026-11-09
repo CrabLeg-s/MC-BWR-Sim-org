@@ -45,19 +45,15 @@ function formatTime(seconds)
     return string.format("%02d:%02d", minutes, secs)
 end
 
-
-
-
-
-
-function topBar()
+local function printTop()
     local w, h = term.getSize()
-    -- OS level bar (windows)
 
+    -- OS level bar
     term.setCursorPos(1, 1)
-    term.setTextColor(colours.white)
-	paintutils.drawFilledBox(1, 1, 25, 1, colours.grey)
+	paintutils.drawFilledBox(1, 1, 32, 1, colours.grey)
 	paintutils.drawFilledBox(47, 1, w, 1, colours.grey)
+    drawVolume()
+    term.setTextColor(colours.white)
 	term.setBackgroundColor(colours.lightGrey)
 	term.setCursorPos(2, 1)
 	term.write("->")
@@ -67,6 +63,8 @@ function topBar()
 	term.write(" GRPH ")
 	term.setCursorPos(19, 1)
 	term.write(" JKBX ")
+    term.setCursorPos(26, 1)
+    term.write(" DBOT ")
 
 
     -- Program level bar
@@ -128,7 +126,7 @@ function redrawScreen()
 	    term.clear()
 
 	    --Draw the three top tabs
-        topBar()
+        printTop()
 		drawVolume()
         
 	    tabs = {" Now Playing ", " Search "}
@@ -157,17 +155,17 @@ function redrawScreen()
 end
 
 function drawVolume()
-	paintutils.drawBox(26,1,47,1,colors.lightGray)
-	local width = math.floor(21 * (volume / 3) + 0.5)-1
+	paintutils.drawBox(33,1,47,1,colors.lightGray)
+	local width = math.floor(14 * (volume / 3) + 0.5)-1
 	if not (width == -1) then
-		paintutils.drawBox(26,1,27+width,1,colors.white)
+		paintutils.drawBox(33,1,34+width,1,colors.white)
 	end
 	if volume < 0.6 then
-		term.setCursorPos(27+width+2,1)
+		term.setCursorPos(34+width+2,1)
 		term.setBackgroundColor(colors.lightGray)
 		term.setTextColor(colors.white)
 	else
-		term.setCursorPos(27+width-3-(volume == 3 and 1 or 0),1)
+		term.setCursorPos(34+width-3-(volume == 3 and 1 or 0),1)
 		term.setBackgroundColor(colors.white)
 		term.setTextColor(colors.black)
 	end
@@ -354,7 +352,7 @@ function drawSearch()
 	if in_search_result == true then
 		term.setBackgroundColor(colors.black)
 		term.clear()
-        topBar()
+        printTop()
 		term.setCursorPos(2,5)
 		term.setTextColor(colors.white)
 		term.write(search_results[clicked_result].name)
@@ -680,8 +678,8 @@ function uiLoop()
 					if button == 1 then
 						if y == 1 then
 							-- Volume slider
-							if x >= 26 and x < 47 then
-								_G.volume = (x - 26) / 20 * 3
+							if x >= 33 and x < 47 then
+								_G.volume = (x - 33) / 13 * 3
 								buttonPress(_G.volume)
 								-- for _, speaker in ipairs(speakers) do
 								-- 	speaker.stop()

@@ -68,8 +68,8 @@ function temp()
         return a.key < b.key
     end)
 
-    local file = fs.open("variable_names.txt", "w")
-    file.write(textutils.serialise(output))
+    local file = fs.open("variable_names.json", "w")
+    file.write(textutils.serialiseJSON(output))
     file.close()
 end
 

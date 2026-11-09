@@ -24,9 +24,9 @@ entry_key_new = nil
 
 local drive = peripheral.wrap("drive_0") 
 local mount = drive.getMountPath()
-local path = mount .. "/variable_names.txt"
+local path = mount .. "/variable_names.json"
 local var_names_file = fs.open(path, "r")
-var_names = textutils.unserialise(var_names_file.readAll()) or {}
+var_names = textutils.unserialiseJSON(var_names_file.readAll()) or {}
 var_names_file.close()
 
 local var_lookup = {}
@@ -52,17 +52,17 @@ end
 loadGraphSettings()
 
 function drawVolume()
-	paintutils.drawBox(26,1,47,1,colors.lightGray)
-	local width = math.floor(21 * (volume / 3) + 0.5)-1
+	paintutils.drawBox(33,1,47,1,colors.lightGray)
+	local width = math.floor(14 * (volume / 3) + 0.5)-1
 	if not (width == -1) then
-		paintutils.drawBox(26,1,27+width,1,colors.white)
+		paintutils.drawBox(33,1,34+width,1,colors.white)
 	end
 	if volume < 0.6 then
-		term.setCursorPos(27+width+2,1)
+		term.setCursorPos(34+width+2,1)
 		term.setBackgroundColor(colors.lightGray)
 		term.setTextColor(colors.white)
 	else
-		term.setCursorPos(27+width-3-(volume == 3 and 1 or 0),1)
+		term.setCursorPos(34+width-3-(volume == 3 and 1 or 0),1)
 		term.setBackgroundColor(colors.white)
 		term.setTextColor(colors.black)
 	end
@@ -76,7 +76,7 @@ function topBar()
 
     -- OS level bar
     term.setCursorPos(1, 1)
-	paintutils.drawFilledBox(1, 1, 25, 1, colours.grey)
+	paintutils.drawFilledBox(1, 1, 32, 1, colours.grey)
 	paintutils.drawFilledBox(47, 1, w, 1, colours.grey)
     drawVolume()
     term.setTextColor(colours.white)
@@ -89,6 +89,8 @@ function topBar()
 	term.write(" GRPH ")
 	term.setCursorPos(19, 1)
 	term.write(" JKBX ")
+    term.setCursorPos(26, 1)
+    term.write(" DBOT ")
 
 
     -- Program level bar
