@@ -8,15 +8,21 @@ modem.open(2)
 dT = tonumber(arguments[1])
 data = tonumber(arguments[2])
 
---constants
+------------------------------
+-- DESIGN VALUES (CONSTANT) --
+------------------------------
+
 condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
 crossover_pipe_volume = 100 -- m³
 steam_line_volume = 200 -- m³
-
 isentropic_efficiency = 0.92
 steam_R = 461.5 -- J/(kg*K)
 
---read initial variables
+
+------------------------------------
+-- LOAD SAVED VALUES FROM STORAGE --
+------------------------------------
+
 rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
 angular_velocity = tonumber(comm_manager.getOutput("trb/rpm.txt", 2))
 crossover_pipe_mass = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 1))
@@ -141,7 +147,7 @@ msl_pressure = 7100
 msl_pressure_old = 7100
 pressure_integral = 0
 
-turbine_rpm_feedforward_table = { -- RPM, base flow
+turbine_rpm_feedforward_table = { -- RPM, base flow, deprecated
     {0, 0},
     {100, 0.301},
     {200, 0.74},
@@ -185,7 +191,7 @@ turbine_rpm_feedforward_table = { -- RPM, base flow
     {4000, 137.23}
 }
 
-function linearInterpolation(value, table)
+function linearInterpolation(value, table) -- deprecated
     if value <= table[1][1] then
         return table[1][2]
     elseif value >= table[#table][1] then
@@ -214,49 +220,55 @@ function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, K
     return output, integral
 end
 
+
 function autoControlLoop()
-    -- speed control, flow setpoint
-    if speed_setpoint == nil then speed_setpoint = speed_setpoint_raw end
 
-    if ramp_rate_raw == 1 then ramp_rate = 0.5 end -- rpm/dt
-    if ramp_rate_raw == 2 then ramp_rate = 2 end  -- rpm/dt
-    if ramp_rate_raw == 3 then ramp_rate = 3.5 end    -- rpm/dt
-
-    speed_setpointP = comm_manager.getInput("trb/setpoints.txt", 2)
-    speed_setpointI = comm_manager.getInput("trb/setpoints.txt", 3)
-    speed_setpointD = comm_manager.getInput("trb/setpoints.txt", 4)
-    
-    rpm_feedforward = linearInterpolation(speed_setpoint, turbine_rpm_feedforward_table)
-
-    local setpoint_error = speed_setpoint_raw - speed_setpoint
-    local step = math.max(ramp_rate, math.min(ramp_rate, setpoint_error))
-    speed_setpoint = speed_setpoint + step
-    if setpoint_error < 11 then
-        speed_setpoint = speed_setpoint_raw
-    end
-
-    if speed_setpoint_raw_old ~= speed_setpoint_raw then speed_setpoint = rpm end -- handle sudden setpoint change while rpm isn't at raw (requested) setpoint
+    main_rpm_setpoint = speed_setpoint_raw
 
     if turbine_trip == "false" then -- set setpoint to zero on trip
     else
-        speed_setpoint = 0
+        main_rpm_setpoint = 0
     end
 
-    if speed_setpoint == 0 then flow_setpoint_raw = 0 -- zero flow at zero rpm
+
+    -- === RPM RATE SETPOINT === --
+    -- let the PID control RPM rate instead of RPM directly
+    -- results in much smoother control without overshooting even if not tuned well 
+    local alpha = 0.5
+    main_rpm_smoothed = main_rpm_smoothed + alpha * (main_rpm - main_rpm_smoothed) -- RR1
+    local main_rpm_error = main_rpm_setpoint - main_rpm_smoothed
+
+
+    if ramp_rate_raw == 1 then tau = 1 end
+    if ramp_rate_raw == 2 then tau = 10 end
+    if ramp_rate_raw == 3 then tau = 100 end
+    local phi = 30 -- midpoint (RPM error) of deceleration curve
+
+
+    main_rpm_rate = (main_rpm_smoothed - main_rpm_smoothed_old) / dT                     -- rpm/sec actual RR1
+    main_rpm_rate_setpoint = tau*math.tanh(main_rpm_error/phi)^2                    -- rpm/sec target
+    if main_rpm_error < 0 then main_rpm_rate_setpoint = main_rpm_rate_setpoint * -1 end -- handle negative rate target
+
+    local Kp = 1
+
+    if main_rpm_setpoint == 0 then flow_setpoint_raw = 0 -- zero flow at zero rpm
     else
-        flow_setpoint_raw, rpm_integral = pid(speed_setpoint, rpm, rpm_integral, rpm_old, speed_setpointP, speed_setpointI, speed_setpointD, rpm_feedforward)
+        flow_setpoint_raw, main_rpm_error * Kp 
     end
 
 
     alpha = 0.2
     turbine_flow_setpoint = turbine_flow_setpoint + alpha * (math.max(0, flow_setpoint_raw) - turbine_flow_setpoint)
 
-    rpm_old = rpm
-
-    speed_setpoint_raw_old = speed_setpoint_raw
+    main_rpmmain_rpm_smoothed_old_old = main_rpm_smoothed
 
 
 
+
+
+
+
+    
     -- pressure control, bypass flow setpoint
     pressure_setpointP = comm_manager.getInput("trb/setpoints.txt", 8)
     pressure_setpointI = comm_manager.getInput("trb/setpoints.txt", 9)
