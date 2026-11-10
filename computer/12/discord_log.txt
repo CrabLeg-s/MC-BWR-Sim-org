@@ -1,104 +1,104 @@
-[cncrableg] should probably remove the TEMPLARBot name :3
-[TEMPLARBot V1] [MAIN CONTROL ROOM] test
-[TEMPLARBot V1] pong
-[TEMPLARBot V1] Command 'ping' queued for computer 12.
-[TEMPLARBot V1] pong
-Response time: 1048 ms
-[TEMPLARBot V1] Command 'ping' queued for computer 12.
-[cncrableg] testtesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttest
-[TEMPLARBot V1] pong
-Response time: 428 ms
-[TEMPLARBot V1] Command 'ping' queued for computer 12.
-[cncrableg] asd
-[cncrableg] test
-[cncrableg] mfw i literally have this
-[cncrableg] i should probably figure out a better way to read values than using a literal discord bot but whatever :3
-[MAIN CONTROL ROOM] trvke
-[cncrableg] i think each panel should get its own alarm
-[cncrableg] idk if i like it that the alarms are all the same
-[MAIN CONTROL ROOM] idk
-[cncrableg] WHY
-[cncrableg] condenser pressure is nil ??
-[cncrableg] lol
-[cncrableg] test :3
-[cncrableg] https://cdn.discordapp.com/attachments/1309977272089972869/1562541992813273118/lol.gif
-[cncrableg] i think its 100 lines max tho
-[cncrableg] <@547059243631640580> look you can spam log messages
-[cncrableg] set sync true :3
-[cncrableg] claude mogs gippity btw
-[cncrableg] i love how its just ??????????????????????????????
-[cncrableg] A§?SDK§?JJK
-[MAIN CONTROL ROOM] 
-[MAIN CONTROL ROOM] test
-[cncrableg] so tuff
-[cncrableg] asdasd
-[cncrableg] ad
-[cncrableg] asd
-[MAIN CONTROL ROOM] asd
-[MAIN CONTROL ROOM] test
-[MAIN CONTROL ROOM] test
-[MAIN CONTROL ROOM] tuff?
-[cncrableg] alternating message colours for better readability .3
-[MAIN CONTROL ROOM] asd
-[cncrableg] asdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasd
-[cncrableg] real
-[cncrableg] test
-[cncrableg] yippie
-[cncrableg] test
-[cncrableg] So tuff
-[MAIN CONTROL ROOM] asklnj
-[cncrableg] test
-[cncrableg] SHIT
-[cncrableg] wait can my bot see messages from here as well
-[asaultik] .tr MICHA? OKSI?SKI TY KURWO JEBANA
-??
-??WIDA? PRAWICZKU ?E CI? NIKT NIGDY NIE KOCHA? W ?YCIU, KURWO JEBANA
-[asaultik] XD
-[cncrableg] WHY IS MY BOT READING MESSAGES FROM HERE
-[cncrableg] who the fuck is this
-[asaultik] .tr Im wiecej widze wpisow tego typu tym szczerze bardziej chce mi sie smiac
-??
-??Ludzie tak teraz sie emocjonuj? nad tym, a prawda jest taka ?e za 2 góra 3 dni zapomn? kompletnie o ca?ej masakrze
-??
-??Jeszcze lepsze s? agenty wpl?tuj?ce to w polityke ale to inna para kaloszy
-[cncrableg] test
-[cncrableg] is it cool? :3 :3
-[asaultik] .tr
-[cncrableg] ok bbbut
-[MAIN CONTROL ROOM] :sob:
-[cncrableg] it was meant to be 67 :(
-[cncrableg] FUCK
-[cncrableg] :3 :3
-[cncrableg] its funny trust
-[cncrableg] fwp 2  flow
-[cncrableg] <@547059243631640580>
-[asaultik] hiiii
-[cncrableg] igor
-[cncrableg] <@547059243631640580> :3 :3
-[MAIN CONTROL ROOM] :3 :3
-[cncrableg] <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580> <@547059243631640580>
-[cncrableg] FWP 2 flow :3
-[cncrableg] check
-[cncrableg] <@547059243631640580>
-[cncrableg] chat :3
-[cncrableg] lol
-[cncrableg] it will be funny i promise
-[cncrableg] :3 :3
-[cncrableg] FWP2 flow in about 2 minutes
-[cncrableg] check
-[cncrableg] wait
-[cncrableg] slá? cc get
-[asaultik] chat is this ahrf?
-[cncrableg] <@547059243631640580> try it :3
-[asaultik] X_X
-[cncrableg] works
-[cncrableg] ok real
-[asaultik] :P
-[cncrableg] say something now
-[cncrableg] :3
-[cncrableg] yeah that should fix it
-[cncrableg] /settings computer 12
-[cncrableg] can you do
-[cncrableg] wait
-[cncrableg] what did you do
-[cncrableg] OH MY FUCKING JOD
+[cncrableg] <@547059243631640580> guess what happened from this data :3
+[TEMPLARBot V1] **GENERATOR POWER**
+[TEMPLARBot V1] **MAIN RPM RATE**
+[TEMPLARBot V1] **CROSSOVER PIPE PRESSURE**
+[TEMPLARBot V1] **MAIN RPM**
+[TEMPLARBot V1] Command 'graphs' queued for computer 12.
+[TEMPLARBot V1] **GENERATOR POWER**
+[TEMPLARBot V1] **MAIN RPM RATE**
+[TEMPLARBot V1] **CROSSOVER PIPE PRESSURE**
+[TEMPLARBot V1] **MAIN RPM**
+[TEMPLARBot V1] Command 'graphs' queued for computer 12.
+[TEMPLARBot V1] ```text
+[7:31] RPM_SET 100 -> 1100
+[8:03] RPM_SET 1100 -> 600
+[8:37] RPM_SET 600 -> 610
+[8:49] RPM_SET 610 -> 620
+[9:03] RPM_SET 620 -> 630
+[9:14] RPM_SET 630 -> 640
+[9:24] RPM_SET 640 -> 740
+[9:26] RPM_SET 740 -> 750
+[9:47] RPM_SET 750 -> 760
+[9:56] ramp_rate 3 -> 2
+[9:59] RPM_SET 760 -> 770
+[10:29] RPM_SET 770 -> 3000
+[10:59] RPM_SET 3000 -> 1500
+[12:14] RPM_SET 1500 -> 1600
+[17:31] RPM_SET 1600 -> 2000
+[17:32] ramp_rate 2 -> 3
+[19:57] RPM_SET 2000 -> 3000
+[7:53] RPM_SET 3000 -> 0
+----------------------------
+[7:53] TURBINE TRIP 
+[REASON:] Manual trip
+----------------------------
+[7:53] ramp_rate 3 -> 1
+[8:01] VACBRK 0 -> 10
+[8:01] VACBRK 10 -> 30
+[8:01] VACBRK 30 -> 50
+[8:55] VACBRK 50 -> 60
+[8:56] VACBRK 60 -> 70
+[8:56] VACBRK 70 -> 80
+[8:56] VACBRK 80 -> 90
+[8:56] VACBRK 90 -> 100
+[9:05] sjae_1 true -> false
+[9:05] sjae_2 true -> false
+[9:06] sjae_A true -> false
+----------------------------
+[11:44] TURBINE TRIP CLEARED
+----------------------------
+[11:46] car_1 false -> true
+[11:46] car_2 false -> true
+[11:48] sjae_2 false -> true
+[11:49] sjae_1 false -> true
+[11:49] sjae_3 false -> true
+[11:49] sjae_4 false -> true
+[12:18] car_2 true -> false
+[12:18] car_1 true -> false
+[14:39] RPM_SET 0 -> 3000
+[14:39] ramp_rate 1 -> 3
+[17:00] RPM_SET 3000 -> 3002
+
+```
+[TEMPLARBot V1] ```text
+[19:16] ramp_rate 3 -> 1
+[19:16] RPM_SET 340 -> 2000
+[19:21] ramp_rate 1 -> 3
+[2:15] sjae_3 true -> false
+[2:16] sjae_B true -> false
+[2:16] HWMU true -> false
+[2:17] cp_2 true -> false
+[2:17] cp_1 true -> false
+[2:20] cw_pump_3 true -> false
+[15:34] RPM_SET 2000 -> 0
+[15:34] ramp_rate 3 -> 1
+[16:16] cw_pump_3 false -> true
+[16:19] RPM_SET 0 -> 3000
+[16:20] ramp_rate 1 -> 2
+[16:20] ramp_rate 2 -> 3
+[23:45] RPM_SET 3000 -> 2000
+[9:16] RPM_SET 2000 -> 3000
+[10:03] ramp_rate 3 -> 1
+[10:03] RPM_SET 3000 -> 2000
+[10:06] RPM_SET 2000 -> 3000
+[10:07] ramp_rate 1 -> 2
+[10:07] ramp_rate 2 -> 3
+[10:52] ramp_rate 3 -> 1
+[10:52] RPM_SET 3000 -> 2000
+[11:30] ramp_rate 1 -> 3
+[16:45] ramp_rate 3 -> 1
+[17:42] sjae_B false -> true
+[17:42] cp_2 false -> true
+[17:42] cw_pump_2 true -> false
+[17:42] cp_1 false -> true
+[17:42] cw_pump_3 true -> false
+[17:42] HWMU false -> true
+[17:42] sjae_3 false -> true
+[17:44] cw_pump_3 false -> true
+[18:29] ramp_rate 1 -> 3
+[20:08] RPM_SET 2000 -> 3000
+[20:12] RPM_SET 3000 -> 2500
+[21:15] RPM_SET 2500 -> 3000
+[22:15] ramp_rate 3 -> 1
+[22:15] RPM_SET 3000 -> 2000
+[1:50] ramp_rate 1 -> 3

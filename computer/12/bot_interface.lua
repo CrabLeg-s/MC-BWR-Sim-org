@@ -201,11 +201,36 @@ local function receiveMessageLoop()
                         }
                     )
 
+                elseif data.action == "graphs" then
+                    local graphs = {}
+                    for i = 1, 4 do
+                        graphs[i] = {
+                            key = _G.graph_titles[i][5],   -- state variable this graph tracks
+                            values = _G.raw_graphs[i] or {} -- newest value first
+                        }
+                    end
+                
+                    http.post(
+                        API .. "/reply",
+                        textutils.serializeJSON({
+                            channelId = data.channelId,
+                            timestamp = data.timestamp,
+                            graphs = graphs,
+                            type = "graphs"
+                        }),
+                        {
+                            ["Content-Type"] = "application/json"
+                        }
+                    )
+
+
 
                 elseif data.action == "message" then
                     speaker.playSound("custom:ping")
                     writeToLog("[" .. data.author .. "] " .. data.message)
                 end
+
+
 
             end
 

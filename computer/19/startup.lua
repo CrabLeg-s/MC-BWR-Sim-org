@@ -1,4 +1,8 @@
 -- COMMUNICATION & STORAGE SERVER
+
+savefile = "SAVE_1.txt"
+allow_saving = true
+
 local drivePath
 local drive = peripheral.wrap("drive_0")
 
@@ -23,7 +27,7 @@ function saveGraphSettings()
         return tostring(a) < tostring(b)
     end)
 
-    local file = fs.open("SAVE_1.txt", "w")
+    local file = fs.open(savefile, "w")
 
     file.write("{\n")
 
@@ -45,7 +49,7 @@ function saveGraphSettings()
 end
 
 function loadGraphSettings()
-    local file = fs.open("SAVE_1.txt", "r")
+    local file = fs.open(savefile, "r")
     state = textutils.unserialise(file.readAll()) or {}
     file.close()
 end
@@ -153,7 +157,9 @@ end
 
 function autosave()
     while true do
-        saveGraphSettings()
+        if allow_saving == true then
+            saveGraphSettings()
+        end
         sleep(60)
     end
 end 

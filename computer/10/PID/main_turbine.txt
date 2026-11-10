@@ -2,6 +2,10 @@
     ["tau1"] = 4, -- rate 1
     ["tau2"] = 13, -- rate 2
     ["tau3"] = 20, -- rate 3
-    ["phi"] = 20, -- deceleration curve around 0 error "width"
+    ["phi1"] = 60, -- deceleration curve around 0 error "width"
+    ["phi2"] = 20,
+    ["phi3"] = 8, 
+    ["exponent"] = 1.8, -- how smooth the curve is near zero error ()
+                        -- graph: y = tau * tanh (x/phi)^exponent
     ["Kp"] = 0.12,
 }

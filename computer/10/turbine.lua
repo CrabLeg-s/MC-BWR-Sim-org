@@ -163,6 +163,7 @@ end
 
 
 local tau = 0
+local phi = 0
 
 function autoControlLoop()
 
@@ -172,11 +173,10 @@ function autoControlLoop()
     file.close()
 
     -- apply PID settings
-    local phi = PID_settings.phi -- midpoint (RPM error) of deceleration curve
     local Kp = PID_settings.Kp
-    if ramp_rate_raw == 1 then tau = PID_settings.tau1 end
-    if ramp_rate_raw == 2 then tau = PID_settings.tau2 end
-    if ramp_rate_raw == 3 then tau = PID_settings.tau3 end
+    if ramp_rate_raw == 1 then tau = PID_settings.tau1 phi = PID_settings.phi1 end
+    if ramp_rate_raw == 2 then tau = PID_settings.tau2 phi = PID_settings.phi2 end
+    if ramp_rate_raw == 3 then tau = PID_settings.tau3 phi = PID_settings.phi3 end
 
 
     main_rpm_setpoint = speed_setpoint_raw
@@ -194,7 +194,7 @@ function autoControlLoop()
     local main_rpm_error = main_rpm_setpoint - main_rpm_smoothed
 
     main_rpm_rate = (main_rpm_smoothed - main_rpm_smoothed_old) / dT                     -- rpm/sec actual RR1
-    main_rpm_rate_setpoint = tau*math.tanh(main_rpm_error/phi)^2                    -- rpm/sec target
+    main_rpm_rate_setpoint = tau*math.tanh(math.abs(main_rpm_error)/phi)^PID_settings.exponent                    -- rpm/sec target
     if main_rpm_error < 0 then main_rpm_rate_setpoint = main_rpm_rate_setpoint * -1 end -- handle negative rate target
 
 

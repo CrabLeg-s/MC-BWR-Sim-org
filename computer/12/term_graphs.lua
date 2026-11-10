@@ -35,7 +35,23 @@ for _, var in ipairs(var_names) do
     var_lookup[var.key] = var.name
 end
 
-local graph_titles = {}
+_G.graph_titles = {}
+_G.raw_graphs = {{}, {}, {}, {}} -- global for bot integration
+local graphs = {{}, {}, {}, {}}
+
+for i = 1, 10 do
+    raw_graphs[1][i] = 0
+    raw_graphs[2][i] = 0
+    raw_graphs[3][i] = 0
+    raw_graphs[4][i] = 0
+end
+
+for i = 1, 10 do
+    graphs[1][i] = 0
+    graphs[2][i] = 0
+    graphs[3][i] = 0
+    graphs[4][i] = 0
+end
 
 function saveGraphSettings()
     local file = fs.open("graph_titles.txt", "w")
@@ -45,7 +61,7 @@ end
 
 function loadGraphSettings()
     local file = fs.open("graph_titles.txt", "r")
-    graph_titles = textutils.unserialise(file.readAll()) or {}
+    _G.graph_titles = textutils.unserialise(file.readAll()) or {}
     file.close()
 end
 
@@ -218,24 +234,6 @@ function sideBar()
     if pause then term.write(" RUN ") else term.write("PAUSE") end
 
     term.setBackgroundColor(colours.black)
-end
-
-local raw_graphs = {{}, {}, {}, {}}
-
-local graphs = {{}, {}, {}, {}}
-
-for i = 1, 10 do
-    raw_graphs[1][i] = 0
-    raw_graphs[2][i] = 0
-    raw_graphs[3][i] = 0
-    raw_graphs[4][i] = 0
-end
-
-for i = 1, 10 do
-    graphs[1][i] = 0
-    graphs[2][i] = 0
-    graphs[3][i] = 0
-    graphs[4][i] = 0
 end
 
 local function updateGraphs()

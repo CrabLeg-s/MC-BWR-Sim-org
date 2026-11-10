@@ -1,3 +1,98 @@
+[23:46] sjae_4 true -> false
+[23:46] sjae_3 true -> false
+[23:42] ramp_rate 1 -> 3
+[23:41] RPM_SET 0 -> 3000
+----------------------------
+[23:40] TURBINE TRIP CLEARED
+----------------------------
+[22:24] VACBRK 10 -> 0
+[22:24] VACBRK 20 -> 10
+[22:23] VACBRK 30 -> 20
+[22:23] VACBRK 40 -> 30
+[22:23] VACBRK 50 -> 40
+[22:23] VACBRK 60 -> 50
+[22:23] VACBRK 70 -> 60
+[22:23] VACBRK 80 -> 70
+[22:23] VACBRK 90 -> 80
+[22:22] VACBRK 100 -> 90
+[21:52] GEN_SYNC true -> false
+----------------------------
+[REASON:] Manual trip
+[21:52] TURBINE TRIP 
+----------------------------
+[21:52] ramp_rate 3 -> 1
+[21:52] RPM_SET 3005 -> 0
+[19:11] GEN_SYNC false -> true
+[19:04] RPM_SET 3002 -> 3005
+[17:00] RPM_SET 3000 -> 3002
+[14:39] ramp_rate 1 -> 3
+[14:39] RPM_SET 0 -> 3000
+[12:18] car_1 true -> false
+[12:18] car_2 true -> false
+[11:49] sjae_4 false -> true
+[11:49] sjae_3 false -> true
+[11:49] sjae_1 false -> true
+[11:48] sjae_2 false -> true
+[11:46] car_2 false -> true
+[11:46] car_1 false -> true
+----------------------------
+[11:44] TURBINE TRIP CLEARED
+----------------------------
+[9:06] sjae_A true -> false
+[9:05] sjae_2 true -> false
+[9:05] sjae_1 true -> false
+[8:56] VACBRK 90 -> 100
+[8:56] VACBRK 80 -> 90
+[8:56] VACBRK 70 -> 80
+[8:56] VACBRK 60 -> 70
+[8:55] VACBRK 50 -> 60
+[8:01] VACBRK 30 -> 50
+[8:01] VACBRK 10 -> 30
+[8:01] VACBRK 0 -> 10
+[7:53] ramp_rate 3 -> 1
+----------------------------
+[REASON:] Manual trip
+[7:53] TURBINE TRIP 
+----------------------------
+[7:53] RPM_SET 3000 -> 0
+[19:57] RPM_SET 2000 -> 3000
+[17:32] ramp_rate 2 -> 3
+[17:31] RPM_SET 1600 -> 2000
+[12:14] RPM_SET 1500 -> 1600
+[10:59] RPM_SET 3000 -> 1500
+[10:29] RPM_SET 770 -> 3000
+[9:59] RPM_SET 760 -> 770
+[9:56] ramp_rate 3 -> 2
+[9:47] RPM_SET 750 -> 760
+[9:26] RPM_SET 740 -> 750
+[9:24] RPM_SET 640 -> 740
+[9:14] RPM_SET 630 -> 640
+[9:03] RPM_SET 620 -> 630
+[8:49] RPM_SET 610 -> 620
+[8:37] RPM_SET 600 -> 610
+[8:03] RPM_SET 1100 -> 600
+[7:31] RPM_SET 100 -> 1100
+[6:33] ramp_rate 2 -> 3
+[6:30] ramp_rate 1 -> 2
+[6:29] RPM_SET 0 -> 100
+[6:06] ramp_rate 3 -> 1
+[6:06] RPM_SET 1100 -> 0
+[21:37] ramp_rate 1 -> 3
+[10:48] RPM_SET 1000 -> 1100
+[10:47] ramp_rate 2 -> 1
+[7:21] ramp_rate 1 -> 2
+[7:20] RPM_SET 3000 -> 1000
+[7:20] ramp_rate 3 -> 1
+[7:16] ramp_rate 1 -> 3
+[7:15] RPM_SET 0 -> 3000
+[6:25] ramp_rate 3 -> 1
+[6:25] RPM_SET 2000 -> 0
+[1:50] ramp_rate 1 -> 3
+[22:15] RPM_SET 3000 -> 2000
+[22:15] ramp_rate 3 -> 1
+[21:15] RPM_SET 2500 -> 3000
+[20:12] RPM_SET 3000 -> 2500
+[20:08] RPM_SET 2000 -> 3000
 [18:29] ramp_rate 1 -> 3
 [17:44] cw_pump_3 false -> true
 [17:42] sjae_3 false -> true
@@ -7,98 +102,3 @@
 [17:42] cw_pump_2 true -> false
 [17:42] cp_2 false -> true
 [17:42] sjae_B false -> true
-[16:45] ramp_rate 3 -> 1
-[11:30] ramp_rate 1 -> 3
-[10:52] RPM_SET 3000 -> 2000
-[10:52] ramp_rate 3 -> 1
-[10:07] ramp_rate 2 -> 3
-[10:07] ramp_rate 1 -> 2
-[10:06] RPM_SET 2000 -> 3000
-[10:03] RPM_SET 3000 -> 2000
-[10:03] ramp_rate 3 -> 1
-[9:16] RPM_SET 2000 -> 3000
-[23:45] RPM_SET 3000 -> 2000
-[16:20] ramp_rate 2 -> 3
-[16:20] ramp_rate 1 -> 2
-[16:19] RPM_SET 0 -> 3000
-[16:16] cw_pump_3 false -> true
-[15:34] ramp_rate 3 -> 1
-[15:34] RPM_SET 2000 -> 0
-[2:20] cw_pump_3 true -> false
-[2:17] cp_1 true -> false
-[2:17] cp_2 true -> false
-[2:16] HWMU true -> false
-[2:16] sjae_B true -> false
-[2:15] sjae_3 true -> false
-[19:21] ramp_rate 1 -> 3
-[19:16] RPM_SET 340 -> 2000
-[19:16] ramp_rate 3 -> 1
-[18:12] ramp_rate 1 -> 3
-[18:06] RPM_SET 2001 -> 340
-[17:42] RPM_SET 2000 -> 2001
-[17:20] RPM_SET 200 -> 2000
-[17:20] ramp_rate 3 -> 1
-[14:38] ramp_rate 2 -> 3
-[12:12] ramp_rate 1 -> 2
-[12:11] RPM_SET 10 -> 200
-[11:20] RPM_SET 0 -> 10
-----------------------------
-[11:17] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Low vacuum
-[11:06] TURBINE TRIP 
-----------------------------
-[11:05] RPM_SET 1000 -> 0
-[11:04] RPM_SET 0 -> 1000
-[8:52] RPM_SET 1000 -> 0
-[8:50] RPM_SET 0 -> 1000
-[8:34] ramp_rate 2 -> 1
-[8:34] RPM_SET 3000 -> 0
-[8:04] ramp_rate 1 -> 2
-[8:03] RPM_SET 0 -> 3000
-----------------------------
-[8:01] TURBINE TRIP CLEARED
-----------------------------
-[7:48] ramp_rate 3 -> 1
-----------------------------
-[REASON:] Low vacuum
-[7:48] TURBINE TRIP 
-----------------------------
-[7:47] RPM_SET 3000 -> 0
-[6:49] ramp_rate 2 -> 3
-[6:11] ramp_rate 1 -> 2
-[5:09] RPM_SET 0 -> 3000
-----------------------------
-[5:07] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Manual trip
-[4:59] TURBINE TRIP 
-----------------------------
-----------------------------
-[4:59] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Manual trip
-[4:56] TURBINE TRIP 
-----------------------------
-----------------------------
-[4:56] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Manual trip
-[4:53] TURBINE TRIP 
-----------------------------
-[4:40] RPM_SET 3000 -> 0
-[4:39] RPM_SET 0 -> 3000
-----------------------------
-[4:33] TURBINE TRIP CLEARED
-----------------------------
-----------------------------
-[REASON:] Manual trip
-[4:23] TURBINE TRIP 
-----------------------------
-----------------------------
-[4:22] TURBINE TRIP CLEARED
-----------------------------
