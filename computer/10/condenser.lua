@@ -8,9 +8,12 @@ data = tonumber(arguments[2])
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(10)
 
+------------------------------
+-- DESIGN VALUES (CONSTANT) --
+------------------------------
+
 condenser_volume = 628.6 -- m³ => 24*7*7 = 1176m³ total volume, minus tube volume = 547.4m³
 icnd_volume = 10 -- m³
-
 
 steam_R = 461.5 -- J/(kg*K)
 NCG_R = 286.9 -- J/(kg*K) for NCGs (air)
@@ -29,11 +32,6 @@ condenser_tube_crosssection = condenser_one_tube_crosssection*n_condenser_tubes 
 condenser_tube_ID_area = math.pi * condenser_tube_ID * condenser_tube_length * n_condenser_tubes
 condenser_tube_OD_area = math.pi * condenser_tube_OD * condenser_tube_length * n_condenser_tubes
 
--- variable in the future
-cooling_water_temp_inflow = 16 -- °C
-TTD = 0
-hotwell_outflow_temp = 25 -- °C
-
 -- Titanium Grade 7 (Ti-0.2Pd) - used for seawater
 wall_density = 4510          -- kg/m³
 wall_specific_heat = 520     -- J/kg·K
@@ -48,50 +46,75 @@ A_wall_per_tube = (math.pi / 4) * (condenser_tube_OD^2 - condenser_tube_ID^2)
 wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * condenser_tube_length * n_condenser_tubes
 -- density * volume * specific heat => thermal mass
 
+------------------------------------
+-- LOAD SAVED VALUES FROM STORAGE --
+------------------------------------
+
+
+local _, _, channel, _, message = os.pullEvent("modem_message")
+
+local initState = {}
+
+if channel == 2 then
+    for pair in string.gmatch(message, "[^;]+") do
+        local key, value = string.match(pair, "([^:]+):([^:]+)")
+        if key and value then
+            state[key] = tonumber(value) or value
+        end
+    end
+end
+
+
+
+-- variable in the future
+cooling_water_temp_inflow = 16 -- °C
+TTD = 0
+hotwell_outflow_temp = 25 -- °C
+
 --initial values
-circ_water_pump1 = true
-circ_water_pump2 = true
-circ_water_pump3 = false
-circ_water_pump4 = false
+circ_water_pump1 = initState.input_cw_pump_1
+circ_water_pump2 = initState.input_cw_pump_2
+circ_water_pump3 = initState.input_cw_pump_3
+circ_water_pump4 = initState.input_cw_pump_4
 
-cw_1_angular_velocity = 300
-cw_1_rpm = 3000
-cw_1_pump_torque = 0
-cw_1_motor_torque = 0
-cw_1_mass_flow = 0
-cw_1_current = 0
+cw_1_angular_velocity = initState.cw_1_angular_velocity
+cw_1_rpm = initState.cw_1_rpm
+cw_1_pump_torque = initState.cw_1_pump_torque
+cw_1_motor_torque = initState.cw_1_motor_torque
+cw_1_mass_flow = initState.cw_1_mass_flow
+cw_1_current = initState.cw_1_current
 
-cw_2_angular_velocity = 300
-cw_2_rpm = 3000
-cw_2_pump_torque = 0
-cw_2_motor_torque = 0
-cw_2_mass_flow = 0
-cw_2_current = 0
+cw_2_angular_velocity = initState.cw_2_angular_velocity
+cw_2_rpm = initState.cw_2_rpm
+cw_2_pump_torque = initState.cw_2_pump_torque
+cw_2_motor_torque = initState.cw_2_motor_torque
+cw_2_mass_flow = initState.cw_2_mass_flow
+cw_2_current = initState.cw_2_current
 
-cw_3_angular_velocity = 300
-cw_3_rpm = 3000
-cw_3_pump_torque = 0
-cw_3_motor_torque = 0
-cw_3_mass_flow = 0
-cw_3_current = 0
+cw_3_angular_velocity = initState.cw_3_angular_velocity
+cw_3_rpm = initState.cw_3_rpm
+cw_3_pump_torque = initState.cw_3_pump_torque
+cw_3_motor_torque = initState.cw_3_motor_torque
+cw_3_mass_flow = initState.cw_3_mass_flow
+cw_3_current = initState.cw_3_current
 
-cw_4_angular_velocity = 300
-cw_4_rpm = 3000
-cw_4_pump_torque = 0
-cw_4_motor_torque = 0
-cw_4_mass_flow = 0
-cw_4_current = 0
+cw_4_angular_velocity = initState.cw_4_angular_velocity
+cw_4_rpm = initState.cw_4_rpm
+cw_4_pump_torque = initState.cw_4_pump_torque
+cw_4_motor_torque = initState.cw_4_motor_torque
+cw_4_mass_flow = initState.cw_4_mass_flow
+cw_4_current = initState.cw_4_current
 
-condenser_water_flow = 0
-cw_outlet_pressure = 0
+condenser_water_flow = initState.condenser_water_flow
+cw_outlet_pressure = initState.cw_discharge_pressure
 
-vacuum_breaker = 0
+vacuum_breaker = initState.input_vacuum_breaker
 
-sjae_count = 0
+sjae_count = initState.input_sjae_1 + initState.input_sjae_2 + initState.input_sjae_3 + initState.input_sjae_4
 
-car_count = 0
+car_count = initState.input_car_1 + initState.input_car_2
 
-cooling_water_temp_outflow = 25
+cooling_water_temp_outflow = initState.cooling_water_temp_outflow
 
 turbine_trip_signal = false
 
@@ -110,10 +133,7 @@ hotwell_water_mass = nanOr(comm_manager.getOutput("cnd/hotwell_water_mass.txt", 
 condenser_steam_mass = nanOr(comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1), 25)
 condenser_pressure = nanOr(comm_manager.getOutput("cnd/condenser_pressure.txt", 1), 6000)
 condenser_wall_temp = cooling_water_temp_inflow 
-intercondenser_steam_mass = 10
-intercondenser_ncg_mass = 1
-intercondenser_pressure = 100000 -- Pa
-icnd_steam_satP = 100000
+
 steam_condensation_rate = nanOr(comm_manager.getOutput("cnd/steam_condensation_rate.txt", 1), 600)
 ncg_mass = nanOr(comm_manager.getOutput("cnd/ncg_mass.txt", 1), 1)
 condenser_tube_ID_temp = nanOr(comm_manager.getOutput("cnd/tube_ID_temp.txt", 1), 30)
@@ -141,8 +161,6 @@ local function sendValues()
         { "condenser_tube_ID_temp",         condenser_tube_ID_temp },
         { "condenser_tube_OD_temp",         condenser_tube_OD_temp },
         { "input_trip_turbine_lowvacuum",   turbine_trip_signal },
-        { "sjaeA_mass_flow",                sjaeA_mass_flow },
-        { "icnd_pressure",                  intercondenser_pressure },
 
         { "cw_1_angular_velocity",  cw_1_angular_velocity },
         { "cw_1_rpm",               cw_1_rpm },
@@ -544,19 +562,10 @@ function simLoop()
         
         local sjae_motive_flow = motive_flow_per_sjae * sjae_count
         local suction_fraction_0 = 0.05
-        local sjae_motive_pressure = 7100000
-        local sjae_discharge_pressure = intercondenser_pressure
+        local sjae_motive_pressure = 7100000 -- supply pressure
+        local sjae_discharge_pressure = 12000 -- intercondenser pressure
         suction_fraction = suction_fraction_0*((condenser_pressure / 6000)^0.3)*((sjae_motive_pressure / 7100000)^0.5)*((sjae_discharge_pressure / 101000)^(-0.6))
         sjae_mass_flow = suction_fraction * sjae_motive_flow
-
-
-        -- SJAE A/B
-        local sjaeA_motive_flow = motive_flow_per_sjae
-        local suction_fraction_0 = 0.05
-        local sjae_motive_pressure = 7100000
-        local sjaeA_discharge_pressure = 101000
-        suction_fraction = suction_fraction_0*((intercondenser_pressure / 80000)^0.3)*((sjae_motive_pressure / 7100000)^0.5)*((sjaeA_discharge_pressure / 101000)^(-0.6))
-        sjaeA_mass_flow = suction_fraction * sjaeA_motive_flow
         
         -- CAR
         if condenser_pressure > 7000 then
@@ -696,6 +705,11 @@ function simLoop()
         condenser_pressure = pressure_steam + pressure_ncg  -- Pa
         
         
+
+        ------------
+        -- OFFGAS --
+        ------------
+
         -- SJAE
         local n_ncg   = ncg_mass / ncg_molar_mass -- ncg moles
         local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
@@ -706,53 +720,6 @@ function simLoop()
         local sjae_ncg_extracted   = sjae_mass_flow * y_ncg * (ncg_molar_mass / mixture_molar_mass)
         local sjae_steam_extracted = sjae_mass_flow * (1 - y_ncg) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
         
-
-
-
-
-
-        -- SJAE STAGE 2A
-        local n_ncgA   = intercondenser_ncg_mass / ncg_molar_mass -- ncg moles
-        local n_steamA = intercondenser_steam_mass / steam_molar_mass -- steam moles
-        local y_ncgA   = n_ncgA / (n_ncgA + n_steamA)  -- mole fraction
-        local y_steam = 1 - y_ncg
-        local mixture_molar_mass = y_steam * steam_molar_mass 
-                                 + y_ncg * ncg_molar_mass
-        local sjae_ncg_extractedA   = sjaeA_mass_flow * y_ncgA * (ncg_molar_mass / mixture_molar_mass)
-        local sjae_steam_extractedA = sjaeA_mass_flow * (1 - y_ncgA) * (steam_molar_mass / mixture_molar_mass) -- use this to model the intercondenser later
-
-
-
-
-
-
-
-
-        intercondenser_steam_mass = intercondenser_steam_mass + (sjae_steam_extracted - sjae_steam_extractedA) * dT
-        intercondenser_ncg_mass = intercondenser_ncg_mass + (sjae_ncg_extracted - sjae_ncg_extractedA) * dT
-
-        icnd_steam_satT = steam_properties.antoineT(icnd_steam_satP/1000)
-        icnd_steam_satP = (intercondenser_steam_mass*steam_R*(icnd_steam_satT + 273.15))/icnd_volume
-
-        icnd_steam_temperature = icnd_steam_satT
-
-        local icnd_pressure_steam = (intercondenser_steam_mass*steam_R*(icnd_steam_temperature + 273.15))/icnd_volume --mRT/V -> Pa
-        local icnd_pressure_ncg = (intercondenser_ncg_mass * NCG_R * (icnd_steam_temperature + 273.15))/icnd_volume --mRT/V -> Pa
-
-
-        intercondenser_pressure = icnd_pressure_steam + icnd_pressure_ncg  -- Pa
-
-        
-
-
-
-
-
-
-
-    
-
-    
         -- CAR
         local n_ncg   = ncg_mass / ncg_molar_mass -- ncg moles
         local n_steam = condenser_steam_mass / steam_molar_mass -- steam moles
@@ -765,6 +732,10 @@ function simLoop()
         
         ncg_mass = ncg_mass + (ncg_inleakage - sjae_ncg_extracted - car_ncg_extracted) * dT
         condenser_steam_mass = math.max(1, (condenser_steam_mass - (sjae_steam_extracted + car_steam_extracted) * dT))
+
+        ------------
+        -- OFFGAS --
+        ------------
 
         if data == 1 then
             print("Hotwell water mass: "..hotwell_water_mass)
@@ -782,9 +753,6 @@ function simLoop()
             print("SJAE: "..sjae_mass_flow.." CAR: "..car_mass_flow)
             print("SJAE NCG: "..sjae_ncg_extracted.." CAR: "..car_ncg_extracted)
             print("SJAE STEAM: "..sjae_steam_extracted.." CAR: "..car_steam_extracted)
-            print(intercondenser_pressure/1000)
-            print(intercondenser_steam_mass)
-            print(intercondenser_ncg_mass)
         end
 
         sendValues()
