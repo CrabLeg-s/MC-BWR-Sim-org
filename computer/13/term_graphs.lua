@@ -26,9 +26,9 @@ entry_key_new = nil
 
 local drive = peripheral.wrap("drive_0") 
 local mount = drive.getMountPath()
-local path = mount .. "/variable_names.txt"
+local path = mount .. "/variable_names.json"
 local var_names_file = fs.open(path, "r")
-var_names = textutils.unserialise(var_names_file.readAll()) or {}
+var_names = textutils.unserialiseJSON(var_names_file.readAll()) or {}
 var_names_file.close()
 
 local var_lookup = {}

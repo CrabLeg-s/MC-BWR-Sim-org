@@ -1,104 +1,104 @@
-[15:41] sjae_B true -> false
-[15:40] sjae_3 true -> false
-[15:40] sjae_2 true -> false
-[15:39] sjae_3 false -> true
-[15:39] HWMU false -> true
-[15:39] sjae_2 false -> true
-[15:39] cw_pump_3 true -> false
-[15:39] sjae_1 false -> true
-[15:39] cp_1 false -> true
-[15:39] cw_pump_2 true -> false
-[15:39] cp_2 false -> true
-[15:39] sjae_B false -> true
+[18:29] ramp_rate 1 -> 3
+[17:44] cw_pump_3 false -> true
+[17:42] sjae_3 false -> true
+[17:42] HWMU false -> true
+[17:42] cw_pump_3 true -> false
+[17:42] cp_1 false -> true
+[17:42] cw_pump_2 true -> false
+[17:42] cp_2 false -> true
+[17:42] sjae_B false -> true
+[16:45] ramp_rate 3 -> 1
+[11:30] ramp_rate 1 -> 3
+[10:52] RPM_SET 3000 -> 2000
+[10:52] ramp_rate 3 -> 1
+[10:07] ramp_rate 2 -> 3
+[10:07] ramp_rate 1 -> 2
+[10:06] RPM_SET 2000 -> 3000
+[10:03] RPM_SET 3000 -> 2000
+[10:03] ramp_rate 3 -> 1
+[9:16] RPM_SET 2000 -> 3000
+[23:45] RPM_SET 3000 -> 2000
+[16:20] ramp_rate 2 -> 3
+[16:20] ramp_rate 1 -> 2
+[16:19] RPM_SET 0 -> 3000
+[16:16] cw_pump_3 false -> true
+[15:34] ramp_rate 3 -> 1
+[15:34] RPM_SET 2000 -> 0
+[2:20] cw_pump_3 true -> false
+[2:17] cp_1 true -> false
+[2:17] cp_2 true -> false
+[2:16] HWMU true -> false
+[2:16] sjae_B true -> false
+[2:15] sjae_3 true -> false
+[19:21] ramp_rate 1 -> 3
+[19:16] RPM_SET 340 -> 2000
+[19:16] ramp_rate 3 -> 1
+[18:12] ramp_rate 1 -> 3
+[18:06] RPM_SET 2001 -> 340
+[17:42] RPM_SET 2000 -> 2001
+[17:20] RPM_SET 200 -> 2000
+[17:20] ramp_rate 3 -> 1
+[14:38] ramp_rate 2 -> 3
+[12:12] ramp_rate 1 -> 2
+[12:11] RPM_SET 10 -> 200
+[11:20] RPM_SET 0 -> 10
+----------------------------
+[11:17] TURBINE TRIP CLEARED
+----------------------------
 ----------------------------
 [REASON:] Low vacuum
-[15:29] TURBINE TRIP 
+[11:06] TURBINE TRIP 
 ----------------------------
+[11:05] RPM_SET 1000 -> 0
+[11:04] RPM_SET 0 -> 1000
+[8:52] RPM_SET 1000 -> 0
+[8:50] RPM_SET 0 -> 1000
+[8:34] ramp_rate 2 -> 1
+[8:34] RPM_SET 3000 -> 0
+[8:04] ramp_rate 1 -> 2
+[8:03] RPM_SET 0 -> 3000
 ----------------------------
-[15:28] TURBINE TRIP CLEARED
+[8:01] TURBINE TRIP CLEARED
 ----------------------------
-----------------------------
-[REASON:] Low vacuum
-[15:15] TURBINE TRIP 
-----------------------------
-[15:14] ramp_rate 3 -> 1
-[15:14] RPM_SET 3000 -> 0
-[15:04] sjae_2 true -> false
-[15:03] sjae_A false -> true
-[14:38] sjae_1 true -> false
-[12:48] ramp_rate 1 -> 3
-[12:47] RPM_SET 0 -> 3000
-----------------------------
-[12:45] TURBINE TRIP CLEARED
-----------------------------
-[12:43] sjae_A true -> false
-[12:41] HWMU true -> false
-[12:41] cp_2 true -> false
-[12:41] cp_1 true -> false
-[12:41] sjae_B true -> false
-[12:39] sjae_3 true -> false
-[12:39] cw_pump_3 false -> true
-[12:39] cw_pump_2 false -> true
-[12:32] rr_2_drive false -> true
-[12:31] rr_1_drive false -> true
+[7:48] ramp_rate 3 -> 1
 ----------------------------
 [REASON:] Low vacuum
-[12:16] TURBINE TRIP 
+[7:48] TURBINE TRIP 
 ----------------------------
-[12:16] RPM_SET 2000 -> 0
-[12:15] sjae_3 false -> true
-[12:15] HWMU false -> true
-[12:15] RPM_SET 3000 -> 2000
-[12:15] ramp_rate 3 -> 1
-[12:15] cw_pump_3 true -> false
-[12:15] cp_1 false -> true
-[12:15] cw_pump_2 true -> false
-[12:15] cp_2 false -> true
-[12:15] sjae_B false -> true
-[12:15] fwp_pump_2 true -> false
-[0:57] rr_2_drive true -> false
-[0:56] rr_1_drive true -> false
-[0:55] rr_1_drive false -> true
-[0:54] rr_1_drive true -> false
-[0:42] cbp_pump_2 true -> false
-[0:41] cp_pump_2 true -> false
-[0:37] cbp_pump_2 false -> true
-[0:36] cp_pump_2 false -> true
-[0:36] fwp_pump_2 false -> true
-[0:34] fwp_pump_2 true -> false
-[19:30] ramp_rate 2 -> 3
-[19:29] ramp_rate 1 -> 2
-[19:29] RPM_SET 0 -> 3000
+[7:47] RPM_SET 3000 -> 0
+[6:49] ramp_rate 2 -> 3
+[6:11] ramp_rate 1 -> 2
+[5:09] RPM_SET 0 -> 3000
 ----------------------------
-[19:28] TURBINE TRIP CLEARED
+[5:07] TURBINE TRIP CLEARED
 ----------------------------
-[19:25] cp_1 true -> false
-[19:24] cp_2 true -> false
-[19:24] cp_1 false -> true
-[19:24] cp_1 true -> false
-[19:23] HWMU true -> false
-[19:23] sjae_B true -> false
-[19:22] cw_pump_2 false -> true
-[19:21] cw_pump_3 false -> true
-[19:21] sjae_2 false -> true
-[19:20] sjae_3 true -> false
-[19:20] sjae_2 true -> false
-[19:19] sjae_3 false -> true
-[19:19] HWMU false -> true
-[19:19] sjae_2 false -> true
-[19:19] cw_pump_3 true -> false
-[19:19] sjae_1 false -> true
-[19:19] cp_1 false -> true
-[19:19] cw_pump_2 true -> false
-[19:19] cp_2 false -> true
-[19:19] sjae_B false -> true
 ----------------------------
-[REASON:] Low vacuum
-[19:15] TURBINE TRIP 
+[REASON:] Manual trip
+[4:59] TURBINE TRIP 
 ----------------------------
-[19:14] ramp_rate 3 -> 1
-[19:14] RPM_SET 3002 -> 0
-[19:00] sjae_2 true -> false
-[18:59] sjae_1 true -> false
-[18:35] sjae_B true -> false
-[18:35] sjae_4 true -> false
+----------------------------
+[4:59] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[4:56] TURBINE TRIP 
+----------------------------
+----------------------------
+[4:56] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[4:53] TURBINE TRIP 
+----------------------------
+[4:40] RPM_SET 3000 -> 0
+[4:39] RPM_SET 0 -> 3000
+----------------------------
+[4:33] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[4:23] TURBINE TRIP 
+----------------------------
+----------------------------
+[4:22] TURBINE TRIP CLEARED
+----------------------------

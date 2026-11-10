@@ -1,3 +1,21 @@
+[cncrableg] should probably remove the TEMPLARBot name :3
+[TEMPLARBot V1] [MAIN CONTROL ROOM] test
+[TEMPLARBot V1] pong
+[TEMPLARBot V1] Command 'ping' queued for computer 12.
+[TEMPLARBot V1] pong
+Response time: 1048 ms
+[TEMPLARBot V1] Command 'ping' queued for computer 12.
+[cncrableg] testtesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttesttest
+[TEMPLARBot V1] pong
+Response time: 428 ms
+[TEMPLARBot V1] Command 'ping' queued for computer 12.
+[cncrableg] asd
+[cncrableg] test
+[cncrableg] mfw i literally have this
+[cncrableg] i should probably figure out a better way to read values than using a literal discord bot but whatever :3
+[MAIN CONTROL ROOM] trvke
+[cncrableg] i think each panel should get its own alarm
+[cncrableg] idk if i like it that the alarms are all the same
 [MAIN CONTROL ROOM] idk
 [cncrableg] WHY
 [cncrableg] condenser pressure is nil ??
@@ -84,21 +102,3 @@
 [cncrableg] wait
 [cncrableg] what did you do
 [cncrableg] OH MY FUCKING JOD
-[cncrableg] WHY IS IT NOT GETTING YOUR MESSAGES
-[cncrableg] i fvcking dare you
-[cncrableg] <@547059243631640580> say it again
-[cncrableg] send your :P
-[cncrableg] why did it not
-[MAIN CONTROL ROOM] tst
-[cncrableg] GRRRR
-[cncrableg] l?jknskdlkgvbsd
-[cncrableg] YIPPIE
-[cncrableg] <@547059243631640580> CHECK THIS SHIT
-[cncrableg] REAL
-[cncrableg] ping
-[cncrableg] OK
-[MAIN CONTROL ROOM] ?
-[MAIN CONTROL ROOM] is this rela
-[MAIN CONTROL ROOM] asklfjgn
-[MAIN CONTROL ROOM] asdasd
-[cncrableg] still works cool

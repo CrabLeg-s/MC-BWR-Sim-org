@@ -1,10 +1,10 @@
 -- MAIN SIMULATION LOOP
 
-trbdata = 0
+trbdata = 1
 cnddata = 0
 fwpdata = 0
-rctdata = 1
-neutronsdata = 1
+rctdata = 0
+neutronsdata = 0
 
 os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")

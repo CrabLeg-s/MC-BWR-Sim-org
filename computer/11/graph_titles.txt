@@ -3,8 +3,8 @@
     17,
     1,
     16384,
-    "RPM",
-    "rpm",
+    "MAIN RPM",
+    "main_rpm",
   },
   {
     17,
@@ -17,8 +17,8 @@
     34,
     1,
     2048,
-    "CROSSOVER PIPE PRESSURE",
-    "crossover_pipe_pressure",
+    "TURBINE STEAM INFLOW",
+    "turbine_steam_inflow",
   },
   {
     34,

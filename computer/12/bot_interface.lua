@@ -262,9 +262,6 @@ local function sendMessageLoop()
             waiting_for_input = false
 
             local sendError = sendDiscordMessage(message)
-            if not sendError then
-                writeToLog("[MAIN CONTROL ROOM] "..message)
-            end
         end
     end
 end

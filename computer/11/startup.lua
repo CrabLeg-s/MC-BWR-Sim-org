@@ -709,7 +709,7 @@ function readUpdates()
                     state[key] = tonumber(value) or value
                 end
             end
-            rpm = state.rpm or 0
+            rpm = state.main_rpm or 0
             generator_power = state.generator_power or 0
             trip = state.input_turbine_trip
             msl_pressure = state.msl_pressure

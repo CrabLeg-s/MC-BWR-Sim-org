@@ -59,7 +59,7 @@ if channel == 2 then
     for pair in string.gmatch(message, "[^;]+") do
         local key, value = string.match(pair, "([^:]+):([^:]+)")
         if key and value then
-            state[key] = tonumber(value) or value
+            initState[key] = tonumber(value) or value
         end
     end
 end
@@ -110,10 +110,13 @@ cw_outlet_pressure = initState.cw_discharge_pressure
 
 vacuum_breaker = initState.input_vacuum_breaker
 
-sjae_count = initState.input_sjae_1 + initState.input_sjae_2 + initState.input_sjae_3 + initState.input_sjae_4
+sjae_count = (initState.input_sjae_1 and 1 or 0)
+           + (initState.input_sjae_2 and 1 or 0)
+           + (initState.input_sjae_3 and 1 or 0)
+           + (initState.input_sjae_4 and 1 or 0)
 
-car_count = initState.input_car_1 + initState.input_car_2
-
+car_count = (initState.input_car_1 and 1 or 0)
+          + (initState.input_car_2 and 1 or 0)
 cooling_water_temp_outflow = initState.cooling_water_temp_outflow
 
 turbine_trip_signal = false
@@ -218,7 +221,7 @@ function readUpdates()
                 end
             end
 
-            turbine_rpm = state.rpm
+            turbine_rpm = state.main_rpm
             if turbine_rpm > 0 and condenser_pressure > 12000 then
                 turbine_trip_signal = true
             else
@@ -410,6 +413,8 @@ function simLoop()
 
 
         function circ_water_pump_softstart(pump_on, t, dt)
+            if not t then t = 0 end
+
             local hold_voltage = 2200
 
             local hold_time = 35

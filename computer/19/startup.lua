@@ -1,4 +1,6 @@
 -- COMMUNICATION & STORAGE SERVER
+local drivePath
+local drive = peripheral.wrap("drive_0")
 
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(10)
@@ -52,14 +54,22 @@ loadGraphSettings()
 
 
 
-function temp()
+local function writeFile(path, contents)
+    local file = fs.open(path, "w")
+    if not file then return false end
+    file.write(contents)
+    file.close()
+    return true
+end
+
+function updateKeysNamesList()
     local output = {}
 
     for key, value in pairs(state) do
         if string.sub(key, 1, 6) ~= "input_" then
             table.insert(output, {
                 key = key,
-                name = string.upper(string.gsub(key, "_", " "))
+                name = string.upper((string.gsub(key, "_", " ")))
             })
         end
     end
@@ -68,23 +78,50 @@ function temp()
         return a.key < b.key
     end)
 
-    local file = fs.open("variable_names.json", "w")
-    file.write(textutils.serialiseJSON(output))
-    file.close()
+    local json = textutils.serialiseJSON(output)
+
+    -- Local copy
+    writeFile("variable_names.json", json)
+
+    -- Copy on the drive (the path the reader uses)
+    if drive then
+        local mount = drive.getMountPath()
+        if mount then
+            drivePath = mount .. "/variable_names.json"
+        end
+    end
+
+    local driveOk = drivePath and writeFile(drivePath, json)
+
+    local log = fs.open("log.txt", "a")
+    log.writeLine("[" .. os.epoch("utc") .. "] UPDATED NAMES LIST JSON" ..
+        (driveOk and "" or " (DRIVE WRITE FAILED)"))
+    log.close()
 end
+
+
 
 local function listener()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
+        local newKeyAdded = false
 
         if channel == 10 then
             for pair in string.gmatch(message, "[^;]+") do
                 local key, value = string.match(pair, "([^:]+):([^:]+)")
                 if key and value then
+                    if state[key] == nil then
+                        newKeyAdded = true
+                    end
+
                     state[key] = tonumber(value) or value
                 end
             end
+        end
+
+        if newKeyAdded then
+            updateKeysNamesList()
         end
 
         if os.clock() % 1 < 0.08 then
@@ -92,7 +129,6 @@ local function listener()
                 print(k, v)
             end
         end
-        --temp() -- USE THIS TO BUILD variable_names.txt
     end
 end
 

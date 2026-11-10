@@ -3,8 +3,8 @@
     17,
     1,
     16384,
-    "RPM",
-    "rpm",
+    "MAIN RPM RATE",
+    "main_rpm_rate",
   },
   {
     17,
@@ -17,8 +17,8 @@
     34,
     1,
     2048,
-    "BYPASS FLOW",
-    "bypass_flow",
+    "MAIN RPM RATE SETPOINT",
+    "main_rpm_rate_setpoint",
   },
   {
     34,

@@ -1,0 +1,6 @@
+{
+    ["tau1"] = 1, -- rate 1
+    ["tau2"] = 3, -- rate 2
+    ["tau3"] = 5, -- rate 3
+    ["phi"] = 10, -- deceleration curve around 0 error "width"
+}

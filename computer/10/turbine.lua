@@ -23,7 +23,7 @@ steam_R = 461.5 -- J/(kg*K)
 -- LOAD SAVED VALUES FROM STORAGE --
 ------------------------------------
 
-rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
+main_rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
 angular_velocity = tonumber(comm_manager.getOutput("trb/rpm.txt", 2))
 crossover_pipe_mass = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 1))
 crossover_pipe_pressure = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 2))
@@ -52,7 +52,7 @@ local CHANNEL = 10
 
 local function sendValues()
     local fields = {
-        { "rpm",                    rpm },
+        { "main_rpm",                    main_rpm },
         { "angular_velocity",       angular_velocity },
         { "generator_power",        generator_power or 0 },
         { "crossover_pipe_outflow", crossover_pipe_outflow },
@@ -64,6 +64,9 @@ local function sendValues()
         { "input_turbine_trip",     turbine_trip },
         { "turbine_steam_inflow",   trb_steam_inflow},
         { "bypass_flow",            bypass_flow_setpoint},
+
+        { "main_rpm_rate_setpoint", main_rpm_rate_setpoint },
+        { "main_rpm_rate",          main_rpm_rate },
     }
 
     local parts = {}
@@ -139,75 +142,13 @@ turbine_flow_setpoint = 0
 pressure_setpoint = 0
 bypass_flow_setpoint = 0
 
-rpm = 0
-rpm_old = 0
-rpm_integral = 0
+main_rpm = 0
+main_rpm_smoothed = 0
+main_rpm_smoothed_old = 0
 
 msl_pressure = 7100
 msl_pressure_old = 7100
 pressure_integral = 0
-
-turbine_rpm_feedforward_table = { -- RPM, base flow, deprecated
-    {0, 0},
-    {100, 0.301},
-    {200, 0.74},
-    {300, 1.32},
-    {400, 2.07},
-    {500, 2.99},
-    {600, 4.2},
-    {700, 5.6325},
-    {800, 7.065},
-    {900, 8.4975},
-    {1000, 9.93},
-    {1100, 12.176},
-    {1200, 14.422},
-    {1300, 16.668},
-    {1400, 18.914},
-    {1500, 21.16},
-    {1600, 24.398},
-    {1700, 27.636},
-    {1800, 30.874},
-    {1900, 34.112},
-    {2000, 37.35},
-    {2100, 41.48},
-    {2200, 45.61},
-    {2300, 49.74},
-    {2400, 53.87},
-    {2500, 58},
-    {2600, 63.282},
-    {2700, 68.564},
-    {2800, 73.846},
-    {2900, 79.128},
-    {3000, 84.41},
-    {3100, 89.692},
-    {3200, 94.974},
-    {3300, 100.256},
-    {3400, 105.538},
-    {3500, 110.82},
-    {3600, 116.102},
-    {3700, 121.384},
-    {3800, 126.666},
-    {3900, 131.948},
-    {4000, 137.23}
-}
-
-function linearInterpolation(value, table) -- deprecated
-    if value <= table[1][1] then
-        return table[1][2]
-    elseif value >= table[#table][1] then
-        return table[#table][2]
-    end
-    
-    for i = 1, #table - 1 do
-        local value0, output0 = table[i][1], table[i][2]
-        local value1, output1 = table[i+1][1], table[i+1][2]
-
-        if value >= value0 and value <= value1 then
-            local output = output0 + (output1 - output0) * (value - value0) / (value1 - value0)
-            return output
-        end
-    end
-end
 
 function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
     local pid_error = setpoint - processVariable
@@ -221,10 +162,24 @@ function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, K
 end
 
 
+local tau = 0
+
 function autoControlLoop()
 
-    main_rpm_setpoint = speed_setpoint_raw
+    -- read PID settings from file
+    local file = fs.open("PID/main_turbine.txt", "r")
+    local PID_settings = textutils.unserialise(file.readAll()) or {}
+    file.close()
 
+    -- apply PID settings
+    local phi = PID_settings.phi -- midpoint (RPM error) of deceleration curve
+    local Kp = PID_settings.Kp
+    if ramp_rate_raw == 1 then tau = PID_settings.tau1 end
+    if ramp_rate_raw == 2 then tau = PID_settings.tau2 end
+    if ramp_rate_raw == 3 then tau = PID_settings.tau3 end
+
+
+    main_rpm_setpoint = speed_setpoint_raw
     if turbine_trip == "false" then -- set setpoint to zero on trip
     else
         main_rpm_setpoint = 0
@@ -238,29 +193,21 @@ function autoControlLoop()
     main_rpm_smoothed = main_rpm_smoothed + alpha * (main_rpm - main_rpm_smoothed) -- RR1
     local main_rpm_error = main_rpm_setpoint - main_rpm_smoothed
 
-
-    if ramp_rate_raw == 1 then tau = 1 end
-    if ramp_rate_raw == 2 then tau = 10 end
-    if ramp_rate_raw == 3 then tau = 100 end
-    local phi = 30 -- midpoint (RPM error) of deceleration curve
-
-
     main_rpm_rate = (main_rpm_smoothed - main_rpm_smoothed_old) / dT                     -- rpm/sec actual RR1
     main_rpm_rate_setpoint = tau*math.tanh(main_rpm_error/phi)^2                    -- rpm/sec target
     if main_rpm_error < 0 then main_rpm_rate_setpoint = main_rpm_rate_setpoint * -1 end -- handle negative rate target
 
-    local Kp = 1
 
-    if main_rpm_setpoint == 0 then flow_setpoint_raw = 0 -- zero flow at zero rpm
+    flow_setpoint_raw_adjust = 0
+    if main_rpm_setpoint == 0 then turbine_flow_setpoint = 0 -- zero flow at zero rpm
     else
-        flow_setpoint_raw, main_rpm_error * Kp 
-    end
+        flow_setpoint_raw_adjust = (main_rpm_rate_setpoint - main_rpm_rate) * Kp -- proportional only
+    end 
+
+    turbine_flow_setpoint = math.max(0, (turbine_flow_setpoint + flow_setpoint_raw_adjust))
 
 
-    alpha = 0.2
-    turbine_flow_setpoint = turbine_flow_setpoint + alpha * (math.max(0, flow_setpoint_raw) - turbine_flow_setpoint)
-
-    main_rpmmain_rpm_smoothed_old_old = main_rpm_smoothed
+    main_rpm_smoothed_old = main_rpm_smoothed
 
 
 
@@ -461,7 +408,7 @@ function simLoop()
             local sync_rpm = 3000
             local sync_angular_velocity = sync_rpm * (2 * math.pi) / 60
             local sync_power = ((sync_angular_velocity/1000) * (600*sync_angular_velocity + 20000 + C_windage * condenser_gas_density * sync_angular_velocity^2))
-            rpm = sync_rpm
+            main_rpm = sync_rpm
             angular_velocity = sync_angular_velocity
             generator_power = (trb_power - sync_power)/1000
         else
@@ -470,7 +417,7 @@ function simLoop()
             angular_velocity = math.max(0, (angular_velocity + alpha * dT))
             if angular_velocity == nil then angular_velocity = 0 end
             
-            rpm = angular_velocity * 60 / (2 * math.pi)
+            main_rpm = angular_velocity * 60 / (2 * math.pi)
             frequency = angular_velocity / (2 * math.pi)  -- Hz
             generator_power = 0
         end
@@ -488,13 +435,14 @@ function simLoop()
             print("LP power MW: "..lp_power / 1000)
             print("Turbine power MW: "..(hp_power + lp_power)/1000)
             print("Crossover pressure: "..crossover_pipe_pressure.." kPa")
-            print("RPM: "..rpm)
+            print("RPM: "..main_rpm)
             print("MAIN PRS: "..msl_pressure .." kPa")
             print(Q / 1000000 .. " MW")
             print("BYPASS: "..bypass_flow_setpoint)
             print("TRB FLOW: "..trb_steam_inflow)
+            print(flow_setpoint_raw_adjust)
             print("MSIV mdot: "..msiv_flow)
-            print(speed_setpoint)
+            print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
         end
 
 
