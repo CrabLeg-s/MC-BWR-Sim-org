@@ -134,8 +134,6 @@ end
 -- PID CONTROLLERS --
 ---------------------
 speed_setpoint_raw = 3000
-speed_setpoint_raw_old = 3000
-speed_setpoint = 3000
 ramp_rate = 1
 
 turbine_flow_setpoint = 0
@@ -147,19 +145,6 @@ main_rpm_smoothed = 0
 main_rpm_smoothed_old = 0
 
 msl_pressure = 7100
-msl_pressure_old = 7100
-pressure_integral = 0
-
-function pid(setpoint, processVariable, integral_old, processVariable_old, Kp, Ki, Kd, feedforward)
-    local pid_error = setpoint - processVariable
-    local integral = integral_old + pid_error * dT
-    local derivative = -(processVariable - processVariable_old) / dT
-    if feedforward ==  nil then
-        feedforward = 0
-    end
-    local output = (Kp * pid_error + Ki * integral + Kd * derivative) + feedforward
-    return output, integral
-end
 
 
 local tau = 0
