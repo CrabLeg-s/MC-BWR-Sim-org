@@ -173,18 +173,15 @@ function autoControlLoop()
     file.close()
 
     -- apply PID settings
-    local Kp = PID_settings.Kp
     if ramp_rate_raw == 1 then tau = PID_settings.tau1 phi = PID_settings.phi1 end
     if ramp_rate_raw == 2 then tau = PID_settings.tau2 phi = PID_settings.phi2 end
     if ramp_rate_raw == 3 then tau = PID_settings.tau3 phi = PID_settings.phi3 end
-
 
     main_rpm_setpoint = speed_setpoint_raw
     if turbine_trip == "false" then -- set setpoint to zero on trip
     else
         main_rpm_setpoint = 0
     end
-
 
     -- === RPM RATE SETPOINT === --
     -- let the PID control RPM rate instead of RPM directly
@@ -201,7 +198,7 @@ function autoControlLoop()
     flow_setpoint_raw_adjust = 0
     if main_rpm_setpoint == 0 then turbine_flow_setpoint = 0 -- zero flow at zero rpm
     else
-        flow_setpoint_raw_adjust = (main_rpm_rate_setpoint - main_rpm_rate) * Kp -- proportional only
+        flow_setpoint_raw_adjust = (main_rpm_rate_setpoint - main_rpm_rate) * PID_settings.Kp -- proportional only
     end 
 
     turbine_flow_setpoint = math.max(0, (turbine_flow_setpoint + flow_setpoint_raw_adjust))
@@ -214,20 +211,11 @@ function autoControlLoop()
 
 
 
+    pressure_feedforward = msiv_flow - trb_steam_inflow -- excess flow that bypass needs to handle
 
-    
-    -- pressure control, bypass flow setpoint
-    pressure_setpointP = comm_manager.getInput("trb/setpoints.txt", 8)
-    pressure_setpointI = comm_manager.getInput("trb/setpoints.txt", 9)
-    pressure_setpointD = comm_manager.getInput("trb/setpoints.txt", 10)
-
-    pressure_feedforward = msiv_flow - trb_steam_inflow
-
-    bypass_flow_setpoint_raw, pressure_integral = pid(pressure_setpoint, msl_pressure, pressure_integral, msl_pressure_old, pressure_setpointP, pressure_setpointI, pressure_setpointD, pressure_feedforward)
+    bypass_flow_setpoint_raw = ((pressure_setpoint - msl_pressure) * PID_settings.Bypass_Kp) + pressure_feedforward
 
     bypass_flow_setpoint = math.min(0, bypass_flow_setpoint_raw)
-
-    msl_pressure_old = msl_pressure
 end
 ---------------------
 -- PID CONTROLLERS --

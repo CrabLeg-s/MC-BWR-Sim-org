@@ -8,4 +8,5 @@
     ["exponent"] = 1.8, -- how smooth the curve is near zero error ()
                         -- graph: y = tau * tanh (x/phi)^exponent
     ["Kp"] = 0.12,
+    ["Bypass_Kp"] = 0.8,
 }
