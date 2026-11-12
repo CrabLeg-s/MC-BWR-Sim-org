@@ -8,68 +8,85 @@ modem.open(2)
 dT = tonumber(arguments[1])
 data = tonumber(arguments[2])
 
-condenser_pressure = 4000
-msl_pressure = 7100
-crossover_pipe_pressure = 2100
-fwp_outlet_pressure = 7100
-cbp_outlet_pressure = 4100
-cp_outlet_pressure = 1400
+local _, _, channel, _, message = os.pullEvent("modem_message")
+
+local initState = {}
+
+if channel == 2 then
+    for pair in string.gmatch(message, "[^;]+") do
+        local key, value = string.match(pair, "([^:]+):([^:]+)")
+        if key and value then
+            initState[key] = tonumber(value) or value
+        end
+    end
+end
+
+condenser_pressure = initState.condenser_pressure
+msl_pressure = initState.msl_pressure
+crossover_pipe_pressure = initState.crossover_pipe_pressure
+fwp_outlet_pressure = initState.fwp_discharge
+cbp_outlet_pressure = initState.cbp_discharge
+cp_outlet_pressure = initState.cp_discharge
 
 isentropic_efficiency = 0.92
 steam_R = 461.5 -- J/(kg*K)
 
 
-sparger_outflow = 0
-sparger_mass_outflow = 0
+sparger_outflow = 0 -- volumetric flow
+sparger_mass_outflow = initState.feedwater_sparger_flow
 
-fwp_1_rpm = 5500
-fwp_1_angular_velocity = 400
+fwp_1_rpm = initState.fwp_1_rpm
+fwp_1_angular_velocity = 0
 fwp_1_shaft_torque = 0
-fwp_1_mass_flow = 0
-fwp_2_rpm = 5500
-fwp_2_angular_velocity = 400
+fwp_1_mass_flow = initState.fwp_1_flow
+
+fwp_2_rpm = initState.fwp_2_rpm
+fwp_2_angular_velocity = 0
 fwp_2_shaft_torque = 0
-fwp_2_mass_flow = 0
-fwp_pump_1 = "false"
-fwp_pump_2 = "false"
+fwp_2_mass_flow = initState.fwp_2_flow
+
+fwp_pump_1 = initState.input_fwp_pump_1
+fwp_pump_2 = initState.input_fwp_pump_2
+
 
 
 cbp_1_angular_velocity = 0
-cbp_1_rpm = 0
+cbp_1_rpm = initState.cbp_1_rpm
 cbp_1_pump_torque = 0
 cbp_1_motor_torque = 0
-cbp_1_mass_flow = 0
+cbp_1_mass_flow = initState.cbp_1_flow
 
 cbp_2_angular_velocity = 0
-cbp_2_rpm = 0
+cbp_2_rpm = initState.cbp_2_rpm
 cbp_2_pump_torque = 0
 cbp_2_motor_torque = 0
-cbp_2_mass_flow = 0
+cbp_2_mass_flow = initState.cbp_2_flow
+
 
 
 cp_1_angular_velocity = 0
-cp_1_rpm = 0
+cp_1_rpm = initState.cp_1_rpm
 cp_1_pump_torque = 0
 cp_1_motor_torque = 0
-cp_1_mass_flow = 0
-cp_pump_1 = "true"
+cp_1_mass_flow = initState.cp_1_flow
+cp_pump_1 = initState.input_cp_pump_1
 
 cp_2_angular_velocity = 0
-cp_2_rpm = 0
+cp_2_rpm = initState.cp_2_rpm
 cp_2_pump_torque = 0
 cp_2_motor_torque = 0
-cp_2_mass_flow = 0
-cp_pump_2 = "false"
+cp_2_mass_flow = initState.cp_2_flow
+cp_pump_2 = initState.input_cp_pump_2
 
 
-fwp_pump_1_lp = false
-fwp_pump_1_hp = false
-fwp_pump_2_lp = false
-fwp_pump_2_hp = false
+fwp_pump_1_lp = initState.input_fwp_pump_1_lp
+fwp_pump_1_hp = initState.input_fwp_pump_1_hp
+fwp_pump_2_lp = initState.input_fwp_pump_2_lp
+fwp_pump_2_hp = initState.input_fwp_pump_2_hp
 
 
-fwp_1_lp_trb_steam_inflow = 0
-fwp_2_lp_trb_steam_inflow = 0
+fwp_1_lp_trb_steam_inflow = initState.fwp_1_lp_trb_steam_inflow
+fwp_2_lp_trb_steam_inflow = initState.fwp_2_lp_trb_steam_inflow
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 10

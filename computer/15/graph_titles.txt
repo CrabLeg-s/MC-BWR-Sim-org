@@ -3,8 +3,8 @@
     17,
     1,
     16384,
-    "FWP 1 FLOW",
-    "fwp_1_flow",
+    "MSL PRESSURE",
+    "msl_pressure",
   },
   {
     17,
@@ -17,8 +17,8 @@
     34,
     1,
     2048,
-    "FWP 2 FLOW",
-    "fwp_2_flow",
+    "BYPASS FLOW",
+    "bypass_flow",
   },
   {
     34,

@@ -699,7 +699,7 @@ function simLoop()
         local alpha = 0.1 -- damping factor
         steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
         hotwell_water_mass = hotwell_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - water_outflow_rate + steam_condensation_rate) * dT
-        condenser_steam_mass = math.max(1, (condenser_steam_mass + (((steam_inflow_rate*steam_inflow_quality) - bypass_flow_rate) - steam_condensation_rate) * dT))
+        condenser_steam_mass = math.max(1, (condenser_steam_mass + (((steam_inflow_rate*steam_inflow_quality) + bypass_flow_rate) - steam_condensation_rate) * dT))
         
         steam_satP = (condenser_steam_mass*steam_R*(steam_satT + 273.15))/condenser_volume
         

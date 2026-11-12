@@ -3,6 +3,10 @@
 savefile = "SAVE_1.txt"
 allow_saving = true
 
+if savefile == "SAVE_DEFAULT.txt" then
+    allow_saving = false
+end
+
 local drivePath
 local drive = peripheral.wrap("drive_0")
 

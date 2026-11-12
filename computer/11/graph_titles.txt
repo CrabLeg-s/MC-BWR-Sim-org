@@ -10,8 +10,8 @@
     17,
     2,
     8192,
-    "TURBINE STEAM INFLOW",
-    "turbine_steam_inflow",
+    "MAIN RPM RATE",
+    "main_rpm_rate",
   },
   {
     34,
@@ -24,7 +24,7 @@
     34,
     2,
     512,
-    "CW DISCHARGE PRESSURE",
-    "cw_discharge_pressure",
+    "MAIN RPM RATE SETPOINT",
+    "main_rpm_rate_setpoint",
   },
 }

@@ -23,28 +23,43 @@ steam_R = 461.5 -- J/(kg*K)
 -- LOAD SAVED VALUES FROM STORAGE --
 ------------------------------------
 
-main_rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
-angular_velocity = tonumber(comm_manager.getOutput("trb/rpm.txt", 2))
-crossover_pipe_mass = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 1))
-crossover_pipe_pressure = tonumber(comm_manager.getOutput("trb/crossover_pipe.txt", 2))
-msl_steam_mass = tonumber(comm_manager.getOutput("trb/msl_steam_mass.txt", 1))
-msl_pressure = tonumber(comm_manager.getOutput("trb/msl_pressure.txt", 1))
-msiv_flow = comm_manager.getOutput("rct/steam_outflow.txt", 1)
-lp_trb_outlet_pressure = tonumber(comm_manager.getOutput("cnd/condenser_pressure.txt", 1)) / 1000
-hp_casing_temp = tonumber(comm_manager.getOutput("trb/hp_casing_temp.txt", 1))
-condenser_ncg_mass = comm_manager.getOutput("cnd/ncg_mass.txt", 1)
-condenser_steam_mass = comm_manager.getOutput("cnd/condenser_steam_mass.txt", 1)
+local _, _, channel, _, message = os.pullEvent("modem_message")
 
--- set initial variables
-condenser_pressure = 4000
+local initState = {}
+
+if channel == 2 then
+    for pair in string.gmatch(message, "[^;]+") do
+        local key, value = string.match(pair, "([^:]+):([^:]+)")
+        if key and value then
+            initState[key] = tonumber(value) or value
+        end
+    end
+end
+
+main_rpm = initState.main_rpm
+angular_velocity = initState.angular_velocity
+crossover_pipe_mass = initState.crossover_pipe_mass
+crossover_pipe_pressure = initState.crossover_pipe_pressure
+msl_steam_mass = initState.msl_steam_mass
+msl_pressure = initState.msl_pressure
+msiv_flow = initState.msiv_flow
+lp_trb_outlet_pressure = initState.condenser_pressure / 1000
+hp_casing_temp = initState.hp_casing_temp
+condenser_ncg_mass = initState.ncg_mass
+condenser_steam_mass = initState.condenser_steam_mass
+condenser_pressure = initState.condenser_pressure
+
+-- set local variables
 trip = "false"
-synchronized = "false"
-turbine_trip = "false"
-speed_setpoint = 0
-trb_steam_inflow = 0
 crossover_extraction = 0
-fwp_1_lp_trb_steam_inflow = 0
-fwp_2_lp_trb_steam_inflow = 0
+
+-- set inputs
+synchronized = initState.input_synchronized
+turbine_trip = initState.input_turbine_trip
+speed_setpoint = initState.input_speed_setpoint
+trb_steam_inflow = initState.turbine_steam_inflow
+fwp_1_lp_trb_steam_inflow = initState.fwp_1_lp_trb_steam_inflow
+fwp_2_lp_trb_steam_inflow = initState.fwp_2_lp_trb_steam_inflow
 
 
 -- SEND OUTPUT VALUES TO COMM SERVER
@@ -52,19 +67,24 @@ local CHANNEL = 10
 
 local function sendValues()
     local fields = {
-        { "main_rpm",                    main_rpm },
-        { "angular_velocity",       angular_velocity },
         { "generator_power",        generator_power or 0 },
+
         { "crossover_pipe_outflow", crossover_pipe_outflow },
         { "crossover_pipe_pressure",crossover_pipe_pressure },
         { "crossover_pipe_mass",    crossover_pipe_mass },
+
         { "hp_casing_temp",         hp_casing_temp },
+
         { "msl_pressure",           msl_pressure },
         { "msl_steam_mass",         msl_steam_mass },
+
         { "input_turbine_trip",     turbine_trip },
+
         { "turbine_steam_inflow",   trb_steam_inflow},
         { "bypass_flow",            bypass_flow_setpoint},
 
+        { "main_rpm",                    main_rpm },
+        { "angular_velocity",       angular_velocity },
         { "main_rpm_rate_setpoint", main_rpm_rate_setpoint },
         { "main_rpm_rate",          main_rpm_rate },
     }
@@ -137,13 +157,13 @@ speed_setpoint_raw = 3000
 ramp_rate = 1
 
 turbine_flow_setpoint = 0
-pressure_setpoint = 0
-bypass_flow_setpoint = 0
+bypass_flow_setpoint = 1000
 
 main_rpm = 0
 main_rpm_smoothed = 0
 main_rpm_smoothed_old = 0
 
+pressure_setpoint = initState.input_pressure_setpoint
 msl_pressure = 7100
 
 
@@ -198,9 +218,9 @@ function autoControlLoop()
 
     pressure_feedforward = msiv_flow - trb_steam_inflow -- excess flow that bypass needs to handle
 
-    bypass_flow_setpoint_raw = ((pressure_setpoint - msl_pressure) * PID_settings.Bypass_Kp) + pressure_feedforward
+    bypass_flow_setpoint_raw = ((msl_pressure-pressure_setpoint) * PID_settings.Bypass_Kp) + pressure_feedforward
 
-    bypass_flow_setpoint = math.min(0, bypass_flow_setpoint_raw)
+    bypass_flow_setpoint = math.max(0, bypass_flow_setpoint_raw)
 end
 ---------------------
 -- PID CONTROLLERS --
@@ -231,7 +251,7 @@ function simLoop()
 
 
         -- MSIV & MSL stuff
-        msl_steam_mass = msl_steam_mass + (msiv_flow - trb_steam_inflow + bypass_flow_setpoint) * dT
+        msl_steam_mass = msl_steam_mass + (msiv_flow - trb_steam_inflow - bypass_flow_setpoint) * dT
         local sat_T = steam_properties.antoineT(msl_pressure) + 273.15
         msl_pressure = ((msl_steam_mass * steam_R * sat_T) / steam_line_volume) /1000 -- convert to kpa
         
