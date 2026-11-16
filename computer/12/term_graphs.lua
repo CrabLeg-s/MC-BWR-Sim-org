@@ -497,32 +497,10 @@ local function modifyEntryPopup()
     term.setBackgroundColor(colours.black)
 end
 
-function main() 
-    while true do
-        time = os.time()
-
-        if _G.selected == "graphs" then
-            if popupActive then
-                modifyEntryPopup()
-                sleep(0.2)
-            else 
-                term.clear()
-                topBar()
-                timeBar()
-                sideBar()
-                printGraphs()
-                sleep(0.2)
-            end
-        else
-            sleep(0)
-        end
-    end
-end
-
 function handleClick(x, y)
     local w, h = term.getSize()
     
-if popupActive == false then
+    if popupActive == false then
         if x >= 46 and x <= 50 and y > 16 and y < 19 then -- pause/run
             buttonPress()
             if pause then pause = false else pause = true end
@@ -723,6 +701,28 @@ function scrollHandle()
 
         if popupActive then
             modifyEntryPopup()
+        end
+    end
+end
+
+function main() 
+    while true do
+        time = os.time()
+
+        if _G.selected == "graphs" then
+            if popupActive then
+                modifyEntryPopup()
+                sleep(0.2)
+            else 
+                term.clear()
+                topBar()
+                timeBar()
+                sideBar()
+                printGraphs()
+                sleep(0.2)
+            end
+        else
+            sleep(0)
         end
     end
 end

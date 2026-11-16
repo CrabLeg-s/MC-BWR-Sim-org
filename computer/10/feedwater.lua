@@ -36,12 +36,12 @@ sparger_outflow = 0 -- volumetric flow
 sparger_mass_outflow = initState.feedwater_sparger_flow
 
 fwp_1_rpm = initState.fwp_1_rpm
-fwp_1_angular_velocity = 0
+fwp_1_angular_velocity = fwp_1_rpm * (2 * math.pi) / 60
 fwp_1_shaft_torque = 0
 fwp_1_mass_flow = initState.fwp_1_flow
 
 fwp_2_rpm = initState.fwp_2_rpm
-fwp_2_angular_velocity = 0
+fwp_2_angular_velocity = fwp_2_rpm * (2 * math.pi) / 60
 fwp_2_shaft_torque = 0
 fwp_2_mass_flow = initState.fwp_2_flow
 
@@ -50,29 +50,29 @@ fwp_pump_2 = initState.input_fwp_pump_2
 
 
 
-cbp_1_angular_velocity = 0
 cbp_1_rpm = initState.cbp_1_rpm
+cbp_1_angular_velocity = cbp_1_rpm * (2 * math.pi) / 60
 cbp_1_pump_torque = 0
 cbp_1_motor_torque = 0
 cbp_1_mass_flow = initState.cbp_1_flow
 
-cbp_2_angular_velocity = 0
 cbp_2_rpm = initState.cbp_2_rpm
+cbp_2_angular_velocity = cbp_2_rpm * (2 * math.pi) / 60
 cbp_2_pump_torque = 0
 cbp_2_motor_torque = 0
 cbp_2_mass_flow = initState.cbp_2_flow
 
 
 
-cp_1_angular_velocity = 0
 cp_1_rpm = initState.cp_1_rpm
+cp_1_angular_velocity = cp_1_rpm * (2 * math.pi) / 60
 cp_1_pump_torque = 0
 cp_1_motor_torque = 0
 cp_1_mass_flow = initState.cp_1_flow
 cp_pump_1 = initState.input_cp_pump_1
 
-cp_2_angular_velocity = 0
 cp_2_rpm = initState.cp_2_rpm
+cp_2_angular_velocity = cp_2_rpm * (2 * math.pi) / 60
 cp_2_pump_torque = 0
 cp_2_motor_torque = 0
 cp_2_mass_flow = initState.cp_2_flow

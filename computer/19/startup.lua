@@ -50,6 +50,13 @@ function saveGraphSettings()
     file.write("}")
 
     file.close()
+
+
+    local log = fs.open("log.txt", "a")
+    log.writeLine("[" .. os.epoch("utc") .. "] AUTOSAVE")
+    log.close()
+
+    modem.transmit(3, 0, "AUTOSAVE")
 end
 
 function loadGraphSettings()
