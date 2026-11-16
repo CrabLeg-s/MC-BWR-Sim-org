@@ -51,16 +51,23 @@ wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * conden
 ------------------------------------
 
 
-local _, _, channel, _, message = os.pullEvent("modem_message")
+local channel, message
+
+repeat
+    local _, _, receivedChannel, _, receivedMessage = os.pullEvent("modem_message")
+
+    if receivedChannel == 2 then
+        channel = receivedChannel
+        message = receivedMessage
+    end
+until channel == 2
 
 local initState = {}
 
-if channel == 2 then
-    for pair in string.gmatch(message, "[^;]+") do
-        local key, value = string.match(pair, "([^:]+):([^:]+)")
-        if key and value then
-            initState[key] = tonumber(value) or value
-        end
+for pair in string.gmatch(message, "[^;]+") do
+    local key, value = string.match(pair, "([^:]+):([^:]+)")
+    if key and value then
+        initState[key] = tonumber(value) or value
     end
 end
 
