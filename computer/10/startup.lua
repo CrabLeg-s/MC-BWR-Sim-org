@@ -1,6 +1,6 @@
 -- MAIN SIMULATION LOOP
 
-trbdata = 1
+trbdata = 0
 cnddata = 0
 fwpdata = 0
 rctdata = 0

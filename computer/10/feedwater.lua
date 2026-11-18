@@ -324,12 +324,47 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
-function heater()
+function heater(values, geometry)
+
+    --GEOMETRY = {
+    --    tube_ID,
+    --    tube_OD,
+    --    tube_crosssection,
+    --    n_tubes,
+    --    n_vertical_tubes,
+    --    OD_area,
+    --    ID_area,
+    --    shell_volume,
+    --    
+    --    R_wall,
+    --    wall_thermal_mass,
+    --    wall_thermal_conductivity,
+    --    tube_length,
+    --}
+
+    -- Variable assignment
+    local feedwater_temp_inflow     = values.input.feedwater_temp_inflow
+    local feedwater_mass_flow       = values.input.feedwater_mass_flow
+    local steam_inflow_rate         = values.input.steam_inflow_rate
+    local steam_inflow_quality      = values.input.steam_inflow_quality
+    local drain_flow_rate           = values.input.drain_flow_rate
+    local feedwater_temp_outflow    = values.output.feedwater_temp_outflow
+    local shell_pressure            = values.output.shell_pressure
+    local shell_satP                = values.output.shell_satP
+    local tube_ID_temp              = values.output.tube_ID_temp
+    local tube_temp                 = values.output.tube_temp
+    local tube_OD_temp              = values.output.tube_OD_temp
+    local shell_steam_mass          = values.output.shell_steam_mass
+    local steam_condensation_rate   = values.output.steam_condensation_rate
+    local desuperheater_water_mass  = values.output.desuperheater_water_mass
+
+
     -- Properties
     local steam_latent_heat = steam_properties.getLatentHeat(shell_pressure/1000)
     local steam_satT = steam_properties.antoineT(shell_satP/1000)
     local shell_steam_temperature = steam_satT -- add superheated steam
 
+    local feedwater_temp_average = (feedwater_temp_inflow + feedwater_temp_outflow) / 2
     local feedwater_density = steam_properties.getWaterProperties(feedwater_temp_average, "density")
     local feedwater_dynamic_viscosity = steam_properties.getWaterProperties(feedwater_temp_average, "viscosity")
     local feedwater_thermal_conductivity = steam_properties.getWaterProperties(feedwater_temp_average, "conductivity")
@@ -338,8 +373,6 @@ function heater()
     
     
     -- Tube side heat transfer
-    feedwater_temp_outflow = math.min(tube_ID_temp, (feedwater_temp_outflow))
-    local feedwater_temp_average = (feedwater_temp_inflow + feedwater_temp_outflow) / 2
     local TTD = steam_satT - feedwater_temp_outflow
     local feedwater_flow_velocity = feedwater_mass_flow / (feedwater_density * GEOMETRY.tube_crosssection)
     
@@ -412,8 +445,6 @@ function heater()
     -- pressure update
     local shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
     local shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
-    
-    
 end
 
 ---------------------
@@ -883,6 +914,10 @@ function simLoop()
             print("FWP2 Error: "..fwp_2_rpm_setpoint.." -- "..fwp_2_rpm)
             print("Kp1: "..fwp_rpm_gains.Kp1)
             print("Kp2: "..fwp_rpm_gains.Kp2)
+            print()
+            print()
+            print()
+            print("=== PREHEATER SIM ===")
         end
 
         sendValues()
