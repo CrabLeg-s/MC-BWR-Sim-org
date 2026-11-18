@@ -324,6 +324,157 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
+function heater()
+    -- average temperature from inflow rates, outflow
+    -- new mass, new pressure
+    -- heat transfer coefficient (shell/tube side)
+    -- steam condensation and water heating
+    -- output: fw outflow temp, condensate temperature
+    -- requires extraction steam
+
+
+    -- shell side steam stuff
+    steam_latent_heat = steam_properties.getLatentHeat(condenser_pressure/1000)
+    steam_satT = steam_properties.antoineT(steam_satP/1000)
+    
+    
+    -- Can add superheated steam temp...
+    condenser_steam_temperature = steam_satT
+    
+    
+    -- SJAE
+    motive_flow_per_sjae = 30
+    
+    local sjae_motive_flow = motive_flow_per_sjae * sjae_count
+    local suction_fraction_0 = 0.05
+    local sjae_motive_pressure = 7100000 -- supply pressure
+    local sjae_discharge_pressure = 12000 -- intercondenser pressure
+    suction_fraction = suction_fraction_0*((condenser_pressure / 6000)^0.3)*((sjae_motive_pressure / 7100000)^0.5)*((sjae_discharge_pressure / 101000)^(-0.6))
+    sjae_mass_flow = suction_fraction * sjae_motive_flow
+    
+    -- CAR
+    if condenser_pressure > 7000 then
+        car_mass_flow = car_count * (math.log(condenser_pressure-7000))
+    else
+        car_mass_flow = 0
+    end
+    
+    
+    -- Vacuum breaker
+    if vacuum_breaker == 0 then
+        vacuum_breaker_flow = 0
+    elseif condenser_pressure < atmospheric_P then
+        discharge_coeff = 0.7
+        vacuum_breaker_orifice_area = (vacuum_breaker/6000)
+        vacuum_breaker_flow = math.max(0, (discharge_coeff * vacuum_breaker_orifice_area * atmospheric_P * (math.sqrt((2.8/(0.4*NCG_R*20+273.15))*(((condenser_pressure/atmospheric_P)^1.42857143)-(condenser_pressure/atmospheric_P)^5)))))
+    else 
+        vacuum_breaker_flow = 0
+    end
+    
+    ncg_inleakage = math.max(0, -((condenser_pressure/1000)-101)*0.001)
+    ncg_inleakage = ncg_inleakage + vacuum_breaker_flow
+    
+    -- Tube side heat transfer
+    cooling_water_temp_outflow = math.min(condenser_tube_ID_temp, (cooling_water_temp_outflow))
+    cooling_water_temp_average = (cooling_water_temp_inflow + cooling_water_temp_outflow) / 2
+    TTD = steam_satT - cooling_water_temp_outflow
+    
+    cooling_water_density = steam_properties.getWaterProperties(cooling_water_temp_average, "density")
+    cooling_water_dynamic_viscosity = steam_properties.getWaterProperties(cooling_water_temp_average, "viscosity")
+    cooling_water_thermal_conductivity = steam_properties.getWaterProperties(cooling_water_temp_average, "conductivity")
+    cooling_water_specific_heat = (steam_properties.getWaterProperties(cooling_water_temp_average, "specificheat"))
+    
+    
+    
+    -- Tube side heat transfer
+    cooling_water_flow_velocity = condenser_water_flow / (cooling_water_density * condenser_tube_crosssection)
+    
+    Reynold = (cooling_water_density * cooling_water_flow_velocity * condenser_tube_ID) / cooling_water_dynamic_viscosity
+    Prandtl = (cooling_water_specific_heat * cooling_water_dynamic_viscosity) / cooling_water_thermal_conductivity
+    
+    -- Dittus–Boelter equation is most suitable for turbulent flow. Low (laminar) flow at Re < 10000 results in (supposedly) inaccurate heat transfer coefficients.
+    -- The Gnielinski correlation is preferable for laminar flow (supposedly) (not used)
+    Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
+    
+    -- NCG heat transfer degradation
+    local total_gas_mass = condenser_steam_mass + ncg_mass
+    if total_gas_mass <= 0 or ncg_mass <= 0 then
+        ncg_fraction = 0
+        f_NCG = 1
+    else
+        ncg_fraction = ncg_mass / total_gas_mass
+        -- Numerical protection
+        ncg_fraction = math.max(0, math.min(0.95, ncg_fraction))
+        local steam_to_ncg_ratio = steam_molar_mass / ncg_molar_mass
+        local ncg_ratio = ncg_fraction / (1 - ncg_fraction)
+        local term1 = (1 - ncg_fraction)^0.95
+        local term2 = (1 + ncg_ratio * steam_to_ncg_ratio)^(-0.5)
+        f_NCG = term1 * term2
+        -- Prevent total collapse of heat transfer due to numerical spikes
+        f_NCG = math.max(0.01, math.min(1, f_NCG))
+    end
+    cw_heat_transfer_coeff = f_NCG * Nusselt *
+        (cooling_water_thermal_conductivity / condenser_tube_ID)
+    
+    
+    
+    
+    
+    -- Shell side heat transfer
+    condensate_film_density = steam_properties.getWaterProperties(steam_satT, "density")
+    steam_density = condenser_steam_mass/condenser_volume
+    steam_specific_heat = steam_properties.getSpecificHeat(condenser_pressure/1000)
+    condensate_film_thermal_conductivity = steam_properties.getWaterProperties(steam_satT, "conductivity")
+    condensate_film_viscosity = steam_properties.getWaterProperties(steam_satT, "viscosity")
+    condensate_film_specific_heat = steam_properties.getWaterProperties(steam_satT, "specificheat")
+    
+    local min_dT = 2 -- minimum dT - prevent division by zero
+    steam_sat_condenser_OD_dT = math.sqrt((steam_satT - condenser_tube_OD_temp)^2 + (min_dT)^2)
+    h_fg_eff = steam_latent_heat + 0.68 * (condensate_film_specific_heat/1000) * steam_sat_condenser_OD_dT
+    
+    g_constant = 9.81
+    local density_difference = math.max(0.001, condensate_film_density-steam_density)
+    steam_heat_transfer_coefficient = n_vertical_tubes^(-1/6) * 0.725 * ((condensate_film_density*(density_difference) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*condenser_tube_OD*(steam_sat_condenser_OD_dT)))^(1/4)
+    
+    
+    -- Shell & Tube side heat transfer coupling (Wall temp)
+    Rshell = 1/(steam_heat_transfer_coefficient*condenser_tube_OD_area)
+    Rtube = 1/(cw_heat_transfer_coeff*condenser_tube_ID_area)
+    --Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
+    --Rwall is constant, scroll up :3
+    Rwall_half = Rwall / 2 -- 1/2 for each side - water & steam side
+    condenser_tube_OD_temp = (steam_satT / Rshell + condenser_wall_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
+    condenser_tube_ID_temp = (cooling_water_temp_average / Rtube + condenser_wall_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
+    Q_steam = math.max(0, (steam_satT - condenser_tube_OD_temp) / Rshell)
+    Q_water = math.max(0, (condenser_tube_ID_temp - cooling_water_temp_average) / Rtube)
+    condenser_wall_temp = condenser_wall_temp + (Q_steam - Q_water) / wall_thermal_mass * dT
+    
+    
+    condenser_tube_OD_temp = steam_satT - Q_steam * Rshell
+    condenser_tube_ID_temp = cooling_water_temp_average + Q_water * Rtube
+    
+    local alpha = 0.3 -- damping factor
+    cooling_water_temp_outflow = alpha * (cooling_water_temp_inflow + (Q_water / (condenser_water_flow * cooling_water_specific_heat))) + (1 - alpha) * cooling_water_temp_outflow
+    cooling_water_temp_outflow = math.min(condenser_tube_ID_temp, cooling_water_temp_outflow)
+    
+    
+    Q_superheat = steam_inflow_rate * steam_inflow_quality * steam_specific_heat * (condenser_steam_temperature - steam_satT)
+    
+    local alpha = 0.1 -- damping factor
+    steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
+    hotwell_water_mass = hotwell_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - water_outflow_rate + steam_condensation_rate) * dT
+    condenser_steam_mass = math.max(1, (condenser_steam_mass + (((steam_inflow_rate*steam_inflow_quality) + bypass_flow_rate) - steam_condensation_rate) * dT))
+    
+    steam_satP = (condenser_steam_mass*steam_R*(steam_satT + 273.15))/condenser_volume
+    
+    
+    local pressure_steam = (condenser_steam_mass*steam_R*(condenser_steam_temperature + 273.15))/condenser_volume --mRT/V -> Pa
+    local pressure_ncg = (ncg_mass * NCG_R * (condenser_steam_temperature + 273.15))/condenser_volume--mRT/V -> Pa
+    
+    condenser_pressure = pressure_steam + pressure_ncg  -- Pa
+    
+end
+
 ---------------------
 -- PID CONTROLLERS --
 ---------------------
