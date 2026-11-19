@@ -2,7 +2,7 @@
 
 trbdata = 0
 cnddata = 0
-fwpdata = 0
+fwpdata = 1
 rctdata = 0
 neutronsdata = 0
 

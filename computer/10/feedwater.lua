@@ -354,25 +354,24 @@ buildGeometry(heatergeo) -- geometry table from geometry folder
 
 heatervalues = {
     input = { -- input variables, heater has no control of these
-        feedwater_temp_inflow = 0,
-        feedwater_mass_flow = 0,
-        steam_inflow_rate = 0,
+        feedwater_temp_inflow = 100,
+        feedwater_mass_flow = 100,
+        steam_inflow_rate = 100,
         steam_inflow_quality = 1,
-        drain_flow_rate = 0
+        drain_flow_rate = 100
     }, -- output variables, heater controls these (has them "in circulation")
     output = {
-        feedwater_temp_outflow = 0,
-        shell_pressure = 0,
-        shell_satP = 0,
-        tube_ID_temp = 0,
-        tube_OD_temp = 0,
-        tube_temp = 0,
-        shell_steam_mass = 0,
-        steam_condensation_rate = 0,
-        desuperheater_water_mass = 0,
+        feedwater_temp_outflow = 110,
+        shell_pressure = 5000,
+        shell_satP = 5000,
+        tube_ID_temp = 150,
+        tube_OD_temp = 105,
+        tube_temp = 103,
+        shell_steam_mass = 300,
+        steam_condensation_rate = 100,
+        desuperheater_water_mass = 100,
     }
 }
-
 
 function heater(values, GEOMETRY) -- "geometry" in caps for readability or something (seemed cool)
     -- Variable assignment for readability in the function
@@ -439,11 +438,11 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
     
     -- Shell & Tube side heat transfer coupling (Wall temp)
-    local Rshell = 1/(steam_heat_transfer_coefficient*GEOMETRY.OD_area)
-    local Rtube = 1/(tube_heat_transfer_coeff*GEOMETRY.ID_area)
+    local Rshell = 1/(steam_heat_transfer_coefficient*GEOMETRY.tube_OD_area)
+    local Rtube = 1/(tube_heat_transfer_coeff*GEOMETRY.tube_ID_area)
     local Rwall_half = GEOMETRY.R_wall / 2 -- 1/2 for each side - water & steam side
-    local tube_OD_temp = (steam_satT / Rshell + tube_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
-    local tube_ID_temp = (feedwater_temp_average / Rtube + tube_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
+    tube_OD_temp = (steam_satT / Rshell + tube_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
+    tube_ID_temp = (feedwater_temp_average / Rtube + tube_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
 
 
 
@@ -497,23 +496,29 @@ end
 fwp_1_trb_flow_setpoint = 0
 fwp_1_hp_flow_setpoint = 0
 fwp_1_lp_flow_setpoint = 0
+
 fwp_2_trb_flow_setpoint = 0
 fwp_2_hp_flow_setpoint = 0
 fwp_2_lp_flow_setpoint = 0
+
 
 fwp_1_rpm_setpoint = 0
 fwp_1_rpm = 0
 fwp_1_rpm_old = 0
 fwp_1_rpm_integral = 0
+
 fwp_2_rpm_setpoint = 0
 fwp_2_rpm = 0
 fwp_2_rpm_old = 0
 fwp_2_rpm_integral = 0
 
+
 fwp_pump_1_lp_status = 0
 fwp_pump_1_hp_status = 0
+
 fwp_pump_2_lp_status = 0
 fwp_pump_2_hp_status = 0
+
 
 fwp_1_flow_setpoint = 0
 fwp_1_mass_flow = 0
@@ -931,6 +936,7 @@ function simLoop()
 
 
 
+        heater(heatervalues, heatergeo)
 
         if data == 1 then
             print()
@@ -962,6 +968,15 @@ function simLoop()
             print()
             print()
             print("=== PREHEATER SIM ===")
+            print("feedwater_temp_outflow: " .. heatervalues.output.feedwater_temp_outflow)
+            print("shell_pressure: " .. heatervalues.output.shell_pressure)
+            print("shell_satP: " .. heatervalues.output.shell_satP)
+            print("tube_ID_temp: " .. heatervalues.output.tube_ID_temp)
+            print("tube_OD_temp: " .. heatervalues.output.tube_OD_temp)
+            print("tube_temp: " .. heatervalues.output.tube_temp)
+            print("shell_steam_mass: " .. heatervalues.output.shell_steam_mass)
+            print("steam_condensation_rate: " .. heatervalues.output.steam_condensation_rate)
+            print("desuperheater_water_mass: " .. heatervalues.output.desuperheater_water_mass)
         end
 
         sendValues()

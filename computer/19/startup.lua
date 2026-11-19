@@ -1,6 +1,6 @@
 -- COMMUNICATION & STORAGE SERVER
 
-savefile = "SAVE_DEFAULT.txt"
+savefile = "SAVE_1.txt"
 allow_saving = true
 
 if savefile == "SAVE_DEFAULT.txt" then
