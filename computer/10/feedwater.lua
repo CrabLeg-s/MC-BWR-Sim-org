@@ -324,6 +324,34 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
+heatergeo = {
+    tube_ID = 0.019,
+    tube_OD = 0.020,
+    
+    n_tubes = 3000,
+    n_vertical_tubes = 100,
+    tube_length = 50,
+    shell_volume = 100, -- m³
+    
+    wall_thermal_conductivity = 17,
+    wall_specific_heat = 520, -- J/kg*K
+    wall_density = 4510, -- kg/m³
+}
+
+
+local function buildGeometry(geometry)
+    geometry.tube_crosssection = (math.pi * (geometry.tube_ID / 2)^2) * geometry.n_tubes
+    geometry.tube_ID_area = math.pi * geometry.tube_ID * geometry.tube_length * geometry.n_tubes
+    geometry.tube_OD_area = math.pi * geometry.tube_OD * geometry.tube_length * geometry.n_tubes
+
+    geometry.R_wall = (math.log(geometry.tube_OD / geometry.tube_ID)) / (2 * math.pi * geometry.wall_thermal_conductivity * geometry.tube_length * geometry.n_tubes)
+    geometry.A_wall_per_tube = (math.pi / 4) * (geometry.tube_OD^2 - geometry.tube_ID^2)
+    geometry.wall_thermal_mass = geometry.wall_density * geometry.wall_specific_heat * geometry.A_wall_per_tube * geometry.tube_length * geometry.n_tubes
+end
+
+buildGeometry(heatergeo) -- geometry table from geometry folder
+
+
 heatervalues = {
     input = {
         feedwater_temp_inflow = 0,
@@ -346,48 +374,7 @@ heatervalues = {
 }
 
 
-heatergeo = {
-    tube_ID = 0.019,
-    tube_OD = 0.020,
-    
-    n_tubes = 3000,
-    n_vertical_tubes = 100,
-    tube_length = 50,
-    shell_volume = 100, -- m³
-    
-    wall_thermal_conductivity = 17,
-    wall_specific_heat = 520, -- J/kg*K
-    wall_density = 4510, -- kg/m³
-}
-
-
-heatergeo.tube_crosssection = (math.pi*(heatergeo.tube_ID/2)^2) * heatergeo.n_tubes
-heatergeo.tube_ID_area = math.pi * heatergeo.tube_ID * heatergeo.tube_length * heatergeo.n_tubes
-heatergeo.tube_OD_area = math.pi * heatergeo.tube_OD * heatergeo.tube_length * heatergeo.n_tubes
-
-heatergeo.R_wall = (math.log(heatergeo.tube_OD/heatergeo.tube_ID))/(2*math.pi*heatergeo.wall_thermal_conductivity*heatergeo.tube_length*heatergeo.n_tubes)
-heatergeo.A_wall_per_tube = (math.pi / 4) * (heatergeo.tube_OD^2 - heatergeo.tube_ID^2)
-heatergeo.wall_thermal_mass = heatergeo.wall_density * heatergeo.wall_specific_heat * heatergeo.A_wall_per_tube * heatergeo.tube_length * heatergeo.n_tubes
-
-
 function heater(values, geometry)
-
-    --GEOMETRY = {
-    --    tube_ID,
-    --    tube_OD,
-    --    tube_crosssection,
-    --    n_tubes,
-    --    n_vertical_tubes,
-    --    OD_area,
-    --    ID_area,
-    --    shell_volume,
-    --    
-    --    R_wall,
-    --    wall_thermal_mass,
-    --    wall_thermal_conductivity,
-    --    tube_length,
-    --}
-
     -- Variable assignment
     local feedwater_temp_inflow     = values.input.feedwater_temp_inflow
     local feedwater_mass_flow       = values.input.feedwater_mass_flow
@@ -454,9 +441,7 @@ function heater(values, geometry)
     -- Shell & Tube side heat transfer coupling (Wall temp)
     local Rshell = 1/(steam_heat_transfer_coefficient*GEOMETRY.OD_area)
     local Rtube = 1/(tube_heat_transfer_coeff*GEOMETRY.ID_area)
-    Rwall = (math.log(GEOMETRY.tube_OD/GEOMETRY.tube_ID))/(2*math.pi*GEOMETRY.wall_thermal_conductivity*GEOMETRY.tube_length*GEOMETRY.n_tubes)
-    --Rwall is constant, scroll up :3
-    local Rwall_half = Rwall / 2 -- 1/2 for each side - water & steam side
+    local Rwall_half = GEOMETRY.R_wall / 2 -- 1/2 for each side - water & steam side
     local tube_OD_temp = (steam_satT / Rshell + tube_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
     local tube_ID_temp = (feedwater_temp_average / Rtube + tube_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
 
@@ -491,6 +476,20 @@ function heater(values, geometry)
     -- pressure update
     local shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
     local shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
+
+
+    
+    -- Output assignment
+    values.output.feedwater_temp_outflow   = feedwater_temp_outflow
+    values.output.shell_pressure           = shell_pressure
+    values.output.shell_satP               = shell_satP
+    values.output.tube_ID_temp             = tube_ID_temp
+    values.output.tube_temp                = tube_temp
+    values.output.tube_OD_temp             = tube_OD_temp
+    values.output.shell_steam_mass         = shell_steam_mass
+    values.output.steam_condensation_rate  = steam_condensation_rate
+    values.output.desuperheater_water_mass = desuperheater_water_mass
+
 end
 
 ---------------------
