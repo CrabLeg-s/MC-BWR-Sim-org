@@ -324,6 +324,56 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
+heatervalues = {
+    input = {
+        feedwater_temp_inflow = 0,
+        feedwater_mass_flow = 0,
+        steam_inflow_rate = 0,
+        steam_inflow_quality = 1,
+        drain_flow_rate = 0
+    },
+    output = {
+        feedwater_temp_outflow = 0,
+        shell_pressure = 0,
+        shell_satP = 0,
+        tube_ID_temp = 0,
+        tube_OD_temp = 0,
+        tube_temp = 0,
+        shell_steam_mass = 0,
+        steam_condensation_rate = 0,
+        desuperheater_water_mass = 0,
+    }
+}
+
+
+
+
+heatergeo = {
+    tube_ID = 0.019,
+    tube_OD = 0.020,
+    
+    n_tubes = 3000,
+    n_vertical_tubes = 100,
+    tube_length = 50,
+    shell_volume = 100, -- m³
+    
+    R_wall = 0,
+    wall_thermal_mass = 0,
+    wall_thermal_conductivity = 17,
+}
+
+
+heatergeo.tube_crosssection = (math.pi*(heatergeo.tube_ID/2)^2) * heatergeo.n_tubes
+heatergeo.tube_ID_area = math.pi * heatergeo.tube_ID * heatergeo.tube_length * heatergeo.n_tubes
+heatergeo.tube_OD_area = math.pi * heatergeo.tube_OD * heatergeo.tube_length * heatergeo.n_tubes
+
+wall_density = 4510          -- kg/m³
+wall_specific_heat = 520     -- J/kg·K
+Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
+A_wall_per_tube = (math.pi / 4) * (condenser_tube_OD^2 - condenser_tube_ID^2)
+wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * condenser_tube_length * n_condenser_tubes
+
+
 function heater(values, geometry)
 
     --GEOMETRY = {
@@ -434,7 +484,7 @@ function heater(values, geometry)
     
 
 
--- mass balance
+    -- mass balance
     local alpha = 0.1 -- damping factor
     steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
     desuperheater_water_mass = desuperheater_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + steam_condensation_rate) * dT
