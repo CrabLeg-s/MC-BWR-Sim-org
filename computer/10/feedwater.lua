@@ -353,13 +353,13 @@ buildGeometry(heatergeo) -- geometry table from geometry folder
 
 
 heatervalues = {
-    input = {
+    input = { -- input variables, heater has no control of these
         feedwater_temp_inflow = 0,
         feedwater_mass_flow = 0,
         steam_inflow_rate = 0,
         steam_inflow_quality = 1,
         drain_flow_rate = 0
-    },
+    }, -- output variables, heater controls these (has them "in circulation")
     output = {
         feedwater_temp_outflow = 0,
         shell_pressure = 0,
@@ -374,8 +374,8 @@ heatervalues = {
 }
 
 
-function heater(values, geometry)
-    -- Variable assignment
+function heater(values, GEOMETRY) -- "geometry" in caps for readability or something (seemed cool)
+    -- Variable assignment for readability in the function
     local feedwater_temp_inflow     = values.input.feedwater_temp_inflow
     local feedwater_mass_flow       = values.input.feedwater_mass_flow
     local steam_inflow_rate         = values.input.steam_inflow_rate
@@ -474,8 +474,8 @@ function heater(values, geometry)
 
 
     -- pressure update
-    local shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
-    local shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
+    shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
+    shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
 
 
     
@@ -489,7 +489,6 @@ function heater(values, geometry)
     values.output.shell_steam_mass         = shell_steam_mass
     values.output.steam_condensation_rate  = steam_condensation_rate
     values.output.desuperheater_water_mass = desuperheater_water_mass
-
 end
 
 ---------------------
