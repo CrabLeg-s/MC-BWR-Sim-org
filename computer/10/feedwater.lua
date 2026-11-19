@@ -346,8 +346,6 @@ heatervalues = {
 }
 
 
-
-
 heatergeo = {
     tube_ID = 0.019,
     tube_OD = 0.020,
@@ -357,9 +355,9 @@ heatergeo = {
     tube_length = 50,
     shell_volume = 100, -- m³
     
-    R_wall = 0,
-    wall_thermal_mass = 0,
     wall_thermal_conductivity = 17,
+    wall_specific_heat = 520, -- J/kg*K
+    wall_density = 4510, -- kg/m³
 }
 
 
@@ -367,11 +365,9 @@ heatergeo.tube_crosssection = (math.pi*(heatergeo.tube_ID/2)^2) * heatergeo.n_tu
 heatergeo.tube_ID_area = math.pi * heatergeo.tube_ID * heatergeo.tube_length * heatergeo.n_tubes
 heatergeo.tube_OD_area = math.pi * heatergeo.tube_OD * heatergeo.tube_length * heatergeo.n_tubes
 
-wall_density = 4510          -- kg/m³
-wall_specific_heat = 520     -- J/kg·K
-Rwall = (math.log(condenser_tube_OD/condenser_tube_ID))/(2*math.pi*wall_thermal_conductivity*condenser_tube_length*n_condenser_tubes)
-A_wall_per_tube = (math.pi / 4) * (condenser_tube_OD^2 - condenser_tube_ID^2)
-wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * condenser_tube_length * n_condenser_tubes
+heatergeo.R_wall = (math.log(heatergeo.tube_OD/heatergeo.tube_ID))/(2*math.pi*heatergeo.wall_thermal_conductivity*heatergeo.tube_length*heatergeo.n_tubes)
+heatergeo.A_wall_per_tube = (math.pi / 4) * (heatergeo.tube_OD^2 - heatergeo.tube_ID^2)
+heatergeo.wall_thermal_mass = heatergeo.wall_density * heatergeo.wall_specific_heat * heatergeo.A_wall_per_tube * heatergeo.tube_length * heatergeo.n_tubes
 
 
 function heater(values, geometry)
