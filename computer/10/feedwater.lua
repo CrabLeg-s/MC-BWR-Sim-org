@@ -326,16 +326,16 @@ end
 
 heatergeo = {
     tube_ID = 0.019,
-    tube_OD = 0.020,
+    tube_OD = 0.022,
     
-    n_tubes = 3000,
-    n_vertical_tubes = 100,
-    tube_length = 50,
-    shell_volume = 100, -- m³
+    n_tubes = 900,
+    n_vertical_tubes = 300, -- approximation for heat transfer degradation
+    tube_length = 12,  
+    shell_volume = 35, -- m³
     
-    wall_thermal_conductivity = 17,
-    wall_specific_heat = 520, -- J/kg*K
-    wall_density = 4510, -- kg/m³
+    wall_thermal_conductivity = 16, -- W/m*K | steel
+    wall_specific_heat = 500, -- J/kg*K
+    wall_density = 8000, -- kg/m³
 }
 
 
@@ -369,7 +369,8 @@ heatervalues = {
         tube_temp = 103,
         shell_steam_mass = 300,
         steam_condensation_rate = 100,
-        desuperheater_water_mass = 100,
+        subcooler_water_mass = 100,
+        feedwater_flow_velocity = 0,
     }
 }
 
@@ -388,7 +389,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     local tube_OD_temp              = values.output.tube_OD_temp
     local shell_steam_mass          = values.output.shell_steam_mass
     local steam_condensation_rate   = values.output.steam_condensation_rate
-    local desuperheater_water_mass  = values.output.desuperheater_water_mass
+    local subcooler_water_mass      = values.output.subcooler_water_mass
 
 
     -- Properties
@@ -455,9 +456,8 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     tube_OD_temp = steam_satT - Q_steam * Rshell
     tube_ID_temp = feedwater_temp_average + Q_water * Rtube
     
-    local alpha = 0.3 -- damping factor
+    local alpha = 0.1 -- damping factor
     feedwater_temp_outflow = alpha * (feedwater_temp_inflow + (Q_water / (feedwater_mass_flow * feedwater_specific_heat))) + (1 - alpha) * feedwater_temp_outflow
-    feedwater_temp_outflow = math.min(tube_ID_temp, feedwater_temp_outflow)
     
     
     local Q_superheat = steam_inflow_rate * steam_inflow_quality * steam_specific_heat * (shell_steam_temperature - steam_satT)
@@ -465,9 +465,9 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
 
     -- mass balance
-    local alpha = 0.1 -- damping factor
+    local alpha = 1 -- damping factor
     steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
-    desuperheater_water_mass = desuperheater_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + steam_condensation_rate) * dT
+    subcooler_water_mass = subcooler_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + steam_condensation_rate) * dT
     shell_steam_mass = math.max(1, (shell_steam_mass + (((steam_inflow_rate*steam_inflow_quality)) - steam_condensation_rate) * dT))
     
 
@@ -487,7 +487,11 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     values.output.tube_OD_temp             = tube_OD_temp
     values.output.shell_steam_mass         = shell_steam_mass
     values.output.steam_condensation_rate  = steam_condensation_rate
-    values.output.desuperheater_water_mass = desuperheater_water_mass
+    values.output.subcooler_water_mass     = subcooler_water_mass
+
+    values.output.feedwater_flow_velocity  = feedwater_flow_velocity
+    values.output.Q_steam                  = Q_steam
+    values.output.Q_water                  = Q_water
 end
 
 ---------------------
@@ -666,6 +670,9 @@ end
 ------------------------
 function simLoop()
     while true do
+
+        heatervalues.input.feedwater_mass_flow = math.min(600, (heatervalues.input.feedwater_mass_flow + 10))
+
         autoControlLoop()
 
         if fwp_pump_1 == "false" then 
@@ -969,6 +976,7 @@ function simLoop()
             print()
             print("=== PREHEATER SIM ===")
             print("feedwater_temp_outflow: " .. heatervalues.output.feedwater_temp_outflow)
+            print("feedwater mass flow: " .. heatervalues.input.feedwater_mass_flow)
             print("shell_pressure: " .. heatervalues.output.shell_pressure)
             print("shell_satP: " .. heatervalues.output.shell_satP)
             print("tube_ID_temp: " .. heatervalues.output.tube_ID_temp)
@@ -976,7 +984,10 @@ function simLoop()
             print("tube_temp: " .. heatervalues.output.tube_temp)
             print("shell_steam_mass: " .. heatervalues.output.shell_steam_mass)
             print("steam_condensation_rate: " .. heatervalues.output.steam_condensation_rate)
-            print("desuperheater_water_mass: " .. heatervalues.output.desuperheater_water_mass)
+            print("subcooler_water_mass: " .. heatervalues.output.subcooler_water_mass)
+            print("feedwater flow velocifty: " .. heatervalues.output.feedwater_flow_velocity .. " m/s")
+            print("heat transfer rate stm: " .. heatervalues.output.Q_steam / 1000000)
+            print("heat transfer rate wtr: " .. heatervalues.output.Q_water / 1000000)
         end
 
         sendValues()
