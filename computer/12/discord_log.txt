@@ -1,3 +1,10 @@
+[TEMPLARBot V1] [MAIN CONTROL ROOM] xd
+[TEMPLARBot V1] [MAIN CONTROL ROOM]
+[TEMPLARBot V1] [MAIN CONTROL ROOM]
+[TEMPLARBot V1] [MAIN CONTROL ROOM]
+[TEMPLARBot V1] [MAIN CONTROL ROOM] ok that's a thing i need to fix
+[TEMPLARBot V1] [MAIN CONTROL ROOM]
+[TEMPLARBot V1] [MAIN CONTROL ROOM] asljkhfgsd
 [asaultik] https://klipy.com/gifs/ganbare-nakamura-kun-nakamura-okuto
 [asaultik] https://klipy.com/gifs/moistcritikal-penguinz0-3
 [asaultik] https://klipy.com/gifs/gay-yaoi
@@ -95,10 +102,3 @@
 [8:56] VACBRK 70 -> 80
 [8:56] VACBRK 80 -> 90
 [8:56] VACBRK 90 -> 100
-[9:05] sjae_1 true -> false
-[9:05] sjae_2 true -> false
-[9:06] sjae_A true -> false
-----------------------------
-[11:44] TURBINE TRIP CLEARED
-----------------------------
-[11:46] car_1 false -> true

@@ -82,7 +82,7 @@ function updateKeysNamesList()
     local output = {}
 
     for key, value in pairs(state) do
-        if string.sub(key, 1, 6) ~= "input_" then
+        if type(value) ~= "table" and string.sub(key, 1, 6) ~= "input_" then
             table.insert(output, {
                 key = key,
                 name = string.upper((string.gsub(key, "_", " ")))
@@ -160,7 +160,7 @@ end
 
 local function sender()
     while true do
-        local parts = {}
+        local parts = {} -- DEPRECATED
 
         for k, v in pairs(state) do
             parts[#parts + 1] = k .. ":" .. tostring(v)
@@ -171,6 +171,10 @@ local function sender()
         if next(state) then
             modem.transmit(2, 0, msg)
         end
+
+        -- new protocol:
+
+        modem.transmit(5, 0, state)
 
         sleep(0.04)
     end

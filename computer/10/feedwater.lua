@@ -3,30 +3,21 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
 
 local modem = peripheral.find("modem") or error("No modem attached", 0)
-modem.open(2)
+modem.open(5)
 
 dT = tonumber(arguments[1])
 data = tonumber(arguments[2])
 
-local channel, message
+local channel, initState
 
 repeat
     local _, _, receivedChannel, _, receivedMessage = os.pullEvent("modem_message")
 
-    if receivedChannel == 2 then
+    if receivedChannel == 5 then
         channel = receivedChannel
-        message = receivedMessage
+        initState = receivedMessage
     end
-until channel == 2
-
-local initState = {}
-
-for pair in string.gmatch(message, "[^;]+") do
-    local key, value = string.match(pair, "([^:]+):([^:]+)")
-    if key and value then
-        initState[key] = tonumber(value) or value
-    end
-end
+until channel == 5
 
 condenser_pressure = initState.condenser_pressure
 msl_pressure = initState.msl_pressure
@@ -96,59 +87,54 @@ fwp_1_lp_trb_steam_inflow = initState.fwp_1_lp_trb_steam_inflow
 fwp_2_lp_trb_steam_inflow = initState.fwp_2_lp_trb_steam_inflow
 
 -- SEND OUTPUT VALUES TO COMM SERVER
-local CHANNEL = 10
+local CHANNEL = 11
 
 local function sendValues()
     local fields = {
-        { "fwp_1_rpm", fwp_1_rpm },
-        { "fwp_2_rpm", fwp_2_rpm },
-        { "fwp_1_flow", fwp_1_mass_flow },
-        { "fwp_2_flow", fwp_2_mass_flow },
-        { "fwp_discharge", fwp_outlet_pressure },
+        fwp_1_rpm = fwp_1_rpm or 0,
+        fwp_2_rpm = fwp_2_rpm or 0,
+        fwp_1_flow = fwp_1_mass_flow or 0,
+        fwp_2_flow = fwp_2_mass_flow or 0,
+        fwp_discharge = fwp_outlet_pressure or 0,
 
-        { "feedwater_sparger_flow", sparger_mass_outflow},
+        feedwater_sparger_flow = sparger_mass_outflow or 0,
 
-        { "cp_1_rpm", cp_1_rpm },
-        { "cp_2_rpm", cp_2_rpm },
-        { "cp_1_flow", cp_1_mass_flow },
-        { "cp_2_flow", cp_2_mass_flow },
-        { "cp_1_current", cp_1_current },
-        { "cp_2_current", cp_2_current },
-        { "cp_discharge", cp_outlet_pressure }, -- same discharge for both pumps
+        cp_1_rpm = cp_1_rpm or 0,
+        cp_2_rpm = cp_2_rpm or 0,
+        cp_1_flow = cp_1_mass_flow or 0,
+        cp_2_flow = cp_2_mass_flow or 0,
+        cp_1_current = cp_1_current or 0,
+        cp_2_current = cp_2_current or 0,
+        cp_discharge = cp_outlet_pressure or 0, -- same discharge for both pumps
 
+        cbp_1_rpm = cbp_1_rpm or 0,
+        cbp_2_rpm = cbp_2_rpm or 0,
+        cbp_1_flow = cbp_1_mass_flow or 0,
+        cbp_2_flow = cbp_2_mass_flow or 0,
+        cbp_1_current = cbp_1_current or 0,
+        cbp_2_current = cbp_2_current or 0,
+        cbp_discharge = cbp_outlet_pressure or 0, -- same discharge for both pumps
 
-        { "cbp_1_rpm", cbp_1_rpm },
-        { "cbp_2_rpm", cbp_2_rpm },
-        { "cbp_1_flow", cbp_1_mass_flow },
-        { "cbp_2_flow", cbp_2_mass_flow },
-        { "cbp_1_current", cbp_1_current },
-        { "cbp_2_current", cbp_2_current },
-        { "cbp_discharge", cbp_outlet_pressure }, -- same discharge for both pumps
+        cbp_1_torque = cbp_1_pump_torque or 0, -- additional debug data
+        cbp_1_efficiency = cbp_1_efficiency or 0,
 
-        { "cbp_1_torque", cbp_1_pump_torque }, -- additional debug data
-        { "cbp_1_efficiency", cbp_1_efficiency },
+        fwp_pump_1_lp_status = fwp_pump_1_lp_status or 0,
+        fwp_pump_1_hp_status = fwp_pump_1_hp_status or 0,
+        fwp_pump_2_lp_status = fwp_pump_2_lp_status or 0,
+        fwp_pump_2_hp_status = fwp_pump_2_hp_status or 0,
 
+        fwp1_hp_flow_setpoint = fwp_1_hp_flow_setpoint or 0,
+        fwp1_lp_flow_setpoint = fwp_1_lp_flow_setpoint or 0,
+        fwp2_hp_flow_setpoint = fwp_2_hp_flow_setpoint or 0,
+        fwp2_lp_flow_setpoint = fwp_2_lp_flow_setpoint or 0,
 
-        { "fwp_pump_1_lp_status", fwp_pump_1_lp_status },
-        { "fwp_pump_1_hp_status", fwp_pump_1_hp_status },
-        { "fwp_pump_2_lp_status", fwp_pump_2_lp_status },
-        { "fwp_pump_2_hp_status", fwp_pump_2_hp_status },
-        
-        { "fwp1_hp_flow_setpoint", fwp_1_hp_flow_setpoint },
-        { "fwp1_lp_flow_setpoint", fwp_1_lp_flow_setpoint },
-        { "fwp2_hp_flow_setpoint", fwp_2_hp_flow_setpoint },
-        { "fwp2_lp_flow_setpoint", fwp_2_lp_flow_setpoint },
+        fwp_1_lp_trb_steam_inflow = fwp_1_lp_trb_steam_inflow or 0,
+        fwp_2_lp_trb_steam_inflow = fwp_2_lp_trb_steam_inflow or 0,
 
-        { "fwp_1_lp_trb_steam_inflow", fwp_1_lp_trb_steam_inflow },
-        { "fwp_2_lp_trb_steam_inflow", fwp_2_lp_trb_steam_inflow },
+        heatervalues = heatervalues,
     }
 
-    local parts = {}
-    for i, field in ipairs(fields) do
-        parts[i] = field[1] .. ":" .. tostring(field[2] or 0)
-    end
-
-    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+    modem.transmit(CHANNEL, 11, fields)
 end
 
 
@@ -156,15 +142,9 @@ function readUpdates()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
-        local state = {}
+        local state = message
 
-        if channel == 2 then
-            for pair in string.gmatch(message, "[^;]+") do
-                local key, value = string.match(pair, "([^:]+):([^:]+)")
-                if key and value then
-                    state[key] = tonumber(value) or value
-                end
-            end
+        if channel == 5 then
             -- values assignation
             msl_pressure = state.msl_pressure or msl_pressure
             condenser_pressure = state.condenser_pressure or condenser_pressure

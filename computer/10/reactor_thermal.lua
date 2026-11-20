@@ -4,7 +4,7 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
 
 local modem = peripheral.find("modem") or error("No modem attached", 0)
-modem.open(2)
+modem.open(5)
 
 --constants
 dT = tonumber(arguments[1])
@@ -78,15 +78,9 @@ function readUpdates()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
-        local state = {}
+        local state = message
 
-        if channel == 2 then
-            for pair in string.gmatch(message, "[^;]+") do
-                local key, value = string.match(pair, "([^:]+):([^:]+)")
-                if key and value then
-                    state[key] = tonumber(value) or value
-                end
-            end
+        if channel == 5 then
             -- assign variables
             feedwater_sparger_inflow = state.feedwater_sparger_flow
 

@@ -3,7 +3,7 @@ os.loadAPI("comm_manager.lua")
 os.loadAPI("steam_properties.lua")
 
 local modem = peripheral.find("modem") or error("No modem attached", 0)
-modem.open(2)
+modem.open(5)
 
 dT = tonumber(arguments[1])
 data = tonumber(arguments[2])
@@ -23,25 +23,16 @@ steam_R = 461.5 -- J/(kg*K)
 -- LOAD SAVED VALUES FROM STORAGE --
 ------------------------------------
 
-local channel, message
+local channel, initState
 
 repeat
     local _, _, receivedChannel, _, receivedMessage = os.pullEvent("modem_message")
 
-    if receivedChannel == 2 then
+    if receivedChannel == 5 then
         channel = receivedChannel
-        message = receivedMessage
+        initState = receivedMessage
     end
-until channel == 2
-
-local initState = {}
-
-for pair in string.gmatch(message, "[^;]+") do
-    local key, value = string.match(pair, "([^:]+):([^:]+)")
-    if key and value then
-        initState[key] = tonumber(value) or value
-    end
-end
+until channel == 5
 
 main_rpm = initState.main_rpm
 angular_velocity = initState.angular_velocity
@@ -103,15 +94,9 @@ function readUpdates()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
-        local state = {}
+        local state = message
 
-        if channel == 2 then
-            for pair in string.gmatch(message, "[^;]+") do
-                local key, value = string.match(pair, "([^:]+):([^:]+)")
-                if key and value then
-                    state[key] = tonumber(value) or value
-                end
-            end
+        if channel == 5 then
             manual_trip = state.input_trip_turbine_manual 
             low_vacuum_trip = state.input_trip_turbine_lowvacuum
 

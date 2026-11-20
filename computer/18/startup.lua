@@ -269,7 +269,7 @@ end
 
 function readUpdates()
     while true do
-        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1))
+        rpm = tonumber(comm_manager.getOutput("trb/rpm.txt", 1)) -- VERY deprecated
         trip = tostring(comm_manager.getInput("trb/trip.txt", 1))
         generator_power = tonumber(comm_manager.getOutput("trb/gen_load.txt", 1))
         sleep(0.08)

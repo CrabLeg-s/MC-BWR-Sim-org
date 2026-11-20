@@ -51,25 +51,17 @@ wall_thermal_mass = wall_density * wall_specific_heat * A_wall_per_tube * conden
 ------------------------------------
 
 
-local channel, message
+local channel, initState
 
 repeat
     local _, _, receivedChannel, _, receivedMessage = os.pullEvent("modem_message")
 
-    if receivedChannel == 2 then
+    if receivedChannel == 5 then
         channel = receivedChannel
-        message = receivedMessage
+        initState = receivedMessage
     end
-until channel == 2
+until channel == 5
 
-local initState = {}
-
-for pair in string.gmatch(message, "[^;]+") do
-    local key, value = string.match(pair, "([^:]+):([^:]+)")
-    if key and value then
-        initState[key] = tonumber(value) or value
-    end
-end
 
 
 
@@ -218,15 +210,9 @@ function readUpdates()
     while true do
         local _, _, channel, _, message = os.pullEvent("modem_message")
 
-        local state = {}
+        local state = message
 
-        if channel == 2 then
-            for pair in string.gmatch(message, "[^;]+") do
-                local key, value = string.match(pair, "([^:]+):([^:]+)")
-                if key and value then
-                    state[key] = tonumber(value) or value
-                end
-            end
+        if channel == 5 then
 
             turbine_rpm = state.main_rpm
             if turbine_rpm > 0 and condenser_pressure > 12000 then
