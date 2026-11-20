@@ -476,6 +476,17 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
     shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
 
+    -- ========================
+    -- == SUBCOOLING SECTION ==
+    -- ========================
+
+    -- local tube_heat_transfer_coeff -> same heat transfer coefficient for the tube side
+    local shell_heat_transfer_coeff
+    local fill_coeff -- = max_fill/shell_fill -> coeff 1 = all heat transfer from water, 0 = all heat transfer from steam
+    -- TODO: make a thing to calculate the heat transfer for a preheater that has a shell full of water, 
+    -- then apply fill_coeff to it and steam
+
+
 
     
     -- Output assignment
