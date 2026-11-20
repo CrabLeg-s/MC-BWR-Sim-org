@@ -12,6 +12,7 @@ local drive = peripheral.wrap("drive_0")
 
 local modem = peripheral.find("modem") or error("No modem attached", 0)
 modem.open(10)
+modem.open(11)
 
 local state = {}
 
@@ -122,7 +123,7 @@ local function listener()
 
         local newKeyAdded = false
 
-        if channel == 10 then
+        if channel == 10 then -- deprecated
             for pair in string.gmatch(message, "[^;]+") do
                 local key, value = string.match(pair, "([^:]+):([^:]+)")
                 if key and value then
@@ -133,7 +134,16 @@ local function listener()
                     state[key] = tonumber(value) or value
                 end
             end
+        elseif channel == 11 then
+            for key, value in pairs(message) do
+                if state[key] == nil then
+                    newKeyAdded = true
+                end
+            
+                state[key] = value
+            end
         end
+            
 
         if newKeyAdded then
             updateKeysNamesList()

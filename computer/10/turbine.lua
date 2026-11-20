@@ -28,7 +28,7 @@ local channel, message
 repeat
     local _, _, receivedChannel, _, receivedMessage = os.pullEvent("modem_message")
 
-    if receivedChannel == 2 thenw
+    if receivedChannel == 2 then
         channel = receivedChannel
         message = receivedMessage
     end
@@ -74,36 +74,29 @@ local CHANNEL = 11
 
 local function sendValues()
     local fields = {
-        { "generator_power",        generator_power or 0 },
+        generator_power = generator_power or 0,
 
-        { "crossover_pipe_outflow", crossover_pipe_outflow },
-        { "crossover_pipe_pressure",crossover_pipe_pressure },
-        { "crossover_pipe_mass",    crossover_pipe_mass },
+        crossover_pipe_outflow = crossover_pipe_outflow or 0,
+        crossover_pipe_pressure = crossover_pipe_pressure or 0,
+        crossover_pipe_mass = crossover_pipe_mass or 0,
 
-        { "hp_casing_temp",         hp_casing_temp },
+        hp_casing_temp = hp_casing_temp or 0,
 
-        { "msl_pressure",           msl_pressure },
-        { "msl_steam_mass",         msl_steam_mass },
+        msl_pressure = msl_pressure or 0,
+        msl_steam_mass = msl_steam_mass or 0,
 
-        { "input_turbine_trip",     turbine_trip },
+        input_turbine_trip = turbine_trip or 0,
 
-        { "turbine_steam_inflow",   trb_steam_inflow},
-        { "bypass_flow",            bypass_flow_setpoint},
+        turbine_steam_inflow = trb_steam_inflow or 0,
+        bypass_flow = bypass_flow_setpoint or 0,
 
-        { "main_rpm",                    main_rpm },
-        { "angular_velocity",       angular_velocity },
-        { "main_rpm_rate_setpoint", main_rpm_rate_setpoint },
-        { "main_rpm_rate",          main_rpm_rate },
+        main_rpm = main_rpm or 0,
+        angular_velocity = angular_velocity or 0,
+        main_rpm_rate_setpoint = main_rpm_rate_setpoint or 0,
+        main_rpm_rate = main_rpm_rate or 0,
     }
 
-    local parts = {}
-    for i, field in ipairs(fields) do
-        parts[i] = field[1] .. ":" .. tostring(field[2] or 0)
-    end
-
-    modem.transmit(CHANNEL, 1, textutils.serialize(fields)) -- test --------------------------------
-
-    --modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+    modem.transmit(CHANNEL, 1, fields)
 end
 
 function readUpdates()
