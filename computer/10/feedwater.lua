@@ -19,6 +19,10 @@ repeat
     end
 until channel == 5
 
+
+preheaters = initState.preheaters
+
+
 condenser_pressure = initState.condenser_pressure
 msl_pressure = initState.msl_pressure
 crossover_pipe_pressure = initState.crossover_pipe_pressure
@@ -131,7 +135,7 @@ local function sendValues()
         fwp_1_lp_trb_steam_inflow = fwp_1_lp_trb_steam_inflow or 0,
         fwp_2_lp_trb_steam_inflow = fwp_2_lp_trb_steam_inflow or 0,
 
-        heatervalues = heatervalues,
+        preheaters = preheaters,
     }
 
     modem.transmit(CHANNEL, 11, fields)
@@ -304,22 +308,21 @@ function inductionMotor(motorSpecs, inertia, angular_velocity, external_torque, 
     return rpm, electrical_current, torque
 end
 
-heatergeo = {
-    tube_ID = 0.019,
-    tube_OD = 0.022,
-    
-    n_tubes = 900,
-    n_vertical_tubes = 300, -- approximation for heat transfer degradation
-    tube_length = 12,  
-    shell_volume = 35, -- m³
-    
-    wall_thermal_conductivity = 16, -- W/m*K | steel
-    wall_specific_heat = 500, -- J/kg*K
-    wall_density = 8000, -- kg/m³
-}
 
 
-local function buildGeometry(geometry)
+
+
+
+
+-- read preheater geometry from file
+local file = fs.open("Geometry/preheaters.txt", "r")
+local preheater_geometry = textutils.unserialise(file.readAll()) or {}
+file.close()
+
+-- preheater_geometry contains all preheater geometries (LP1-LP6, HP1-HP2)
+-- file location, read above ^^
+
+local function buildGeometry(geometry) -- builds remaining geometry stats (wall thermal resistance, wall thermal mass)
     geometry.tube_crosssection = (math.pi * (geometry.tube_ID / 2)^2) * geometry.n_tubes
     geometry.tube_ID_area = math.pi * geometry.tube_ID * geometry.tube_length * geometry.n_tubes
     geometry.tube_OD_area = math.pi * geometry.tube_OD * geometry.tube_length * geometry.n_tubes
@@ -329,30 +332,15 @@ local function buildGeometry(geometry)
     geometry.wall_thermal_mass = geometry.wall_density * geometry.wall_specific_heat * geometry.A_wall_per_tube * geometry.tube_length * geometry.n_tubes
 end
 
-buildGeometry(heatergeo) -- geometry table from geometry folder
+for _, i in pairs(preheater_geometry) do
+    buildGeometry(i)
+end
+
+-- buildGeometry(preheater_geometry.LP1)
+-- buildGeometry(preheater_geometry.LP2)
+-- ...
 
 
-heatervalues = {
-    input = { -- input variables, heater has no control of these
-        feedwater_temp_inflow = 100,
-        feedwater_mass_flow = 100,
-        steam_inflow_rate = 100,
-        steam_inflow_quality = 1,
-        drain_flow_rate = 100
-    }, -- output variables, heater controls these (has them "in circulation")
-    output = {
-        feedwater_temp_outflow = 110,
-        shell_pressure = 5000,
-        shell_satP = 5000,
-        tube_ID_temp = 150,
-        tube_OD_temp = 105,
-        tube_temp = 103,
-        shell_steam_mass = 300,
-        steam_condensation_rate = 100,
-        subcooler_water_mass = 100,
-        feedwater_flow_velocity = 0,
-    }
-}
 
 function heater(values, GEOMETRY) -- "geometry" in caps for readability or something (seemed cool)
     -- Variable assignment for readability in the function
@@ -662,7 +650,7 @@ end
 function simLoop()
     while true do
 
-        heatervalues.input.feedwater_mass_flow = math.min(600, (heatervalues.input.feedwater_mass_flow + 10))
+        preheaters.LP1.input.feedwater_mass_flow = math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
 
         autoControlLoop()
 
@@ -934,7 +922,7 @@ function simLoop()
 
 
 
-        heater(heatervalues, heatergeo)
+        heater(preheaters.LP1, preheater_geometry.LP1)
 
         if data == 1 then
             print()
@@ -966,19 +954,19 @@ function simLoop()
             print()
             print()
             print("=== PREHEATER SIM ===")
-            print("feedwater_temp_outflow: " .. heatervalues.output.feedwater_temp_outflow)
-            print("feedwater mass flow: " .. heatervalues.input.feedwater_mass_flow)
-            print("shell_pressure: " .. heatervalues.output.shell_pressure)
-            print("shell_satP: " .. heatervalues.output.shell_satP)
-            print("tube_ID_temp: " .. heatervalues.output.tube_ID_temp)
-            print("tube_OD_temp: " .. heatervalues.output.tube_OD_temp)
-            print("tube_temp: " .. heatervalues.output.tube_temp)
-            print("shell_steam_mass: " .. heatervalues.output.shell_steam_mass)
-            print("steam_condensation_rate: " .. heatervalues.output.steam_condensation_rate)
-            print("subcooler_water_mass: " .. heatervalues.output.subcooler_water_mass)
-            print("feedwater flow velocifty: " .. heatervalues.output.feedwater_flow_velocity .. " m/s")
-            print("heat transfer rate stm: " .. heatervalues.output.Q_steam / 1000000)
-            print("heat transfer rate wtr: " .. heatervalues.output.Q_water / 1000000)
+            print("feedwater_temp_outflow: " .. preheaters.LP1.output.feedwater_temp_outflow)
+            print("feedwater mass flow: " .. preheaters.LP1.input.feedwater_mass_flow)
+            print("shell_pressure: " .. preheaters.LP1.output.shell_pressure)
+            print("shell_satP: " .. preheaters.LP1.output.shell_satP)
+            print("tube_ID_temp: " .. preheaters.LP1.output.tube_ID_temp)
+            print("tube_OD_temp: " .. preheaters.LP1.output.tube_OD_temp)
+            print("tube_temp: " .. preheaters.LP1.output.tube_temp)
+            print("shell_steam_mass: " .. preheaters.LP1.output.shell_steam_mass)
+            print("steam_condensation_rate: " .. preheaters.LP1.output.steam_condensation_rate)
+            print("subcooler_water_mass: " .. preheaters.LP1.output.subcooler_water_mass)
+            print("feedwater flow velocifty: " .. preheaters.LP1.output.feedwater_flow_velocity .. " m/s")
+            print("heat transfer rate stm: " .. preheaters.LP1.output.Q_steam / 1000000)
+            print("heat transfer rate wtr: " .. preheaters.LP1.output.Q_water / 1000000)
         end
 
         sendValues()

@@ -1,3 +1,80 @@
 {
-    ["tau1"] = 0 -- igor
+    LP1 = {
+        tube_ID = 0.019,
+        tube_OD = 0.022,
+
+        n_tubes = 900,
+        n_vertical_tubes = 300, -- approximation for heat transfer degradation
+        tube_length = 12,  
+        shell_volume = 35, -- m³
+
+        wall_thermal_conductivity = 16, -- W/m*K | steel
+        wall_specific_heat = 500, -- J/kg*K
+        wall_density = 8000, -- kg/m³
+    },
+    LP2 = {
+        tube_ID = 0.019,
+        tube_OD = 0.022,
+
+        n_tubes = 900,
+        n_vertical_tubes = 300, -- approximation for heat transfer degradation
+        tube_length = 12,  
+        shell_volume = 35, -- m³
+
+        wall_thermal_conductivity = 16, -- W/m*K | steel
+        wall_specific_heat = 500, -- J/kg*K
+        wall_density = 8000, -- kg/m³
+    },
+    LP3 = {
+        tube_ID = 0.019,
+        tube_OD = 0.022,
+
+        n_tubes = 900,
+        n_vertical_tubes = 300, -- approximation for heat transfer degradation
+        tube_length = 12,  
+        shell_volume = 35, -- m³
+
+        wall_thermal_conductivity = 16, -- W/m*K | steel
+        wall_specific_heat = 500, -- J/kg*K
+        wall_density = 8000, -- kg/m³
+    },
+    LP4 = {
+        tube_ID = 0.019,
+        tube_OD = 0.022,
+
+        n_tubes = 900,
+        n_vertical_tubes = 300, -- approximation for heat transfer degradation
+        tube_length = 12,  
+        shell_volume = 35, -- m³
+
+        wall_thermal_conductivity = 16, -- W/m*K | steel
+        wall_specific_heat = 500, -- J/kg*K
+        wall_density = 8000, -- kg/m³
+    },
+    LP5 = {
+        tube_ID = 0.019,
+        tube_OD = 0.022,
+
+        n_tubes = 900,
+        n_vertical_tubes = 300, -- approximation for heat transfer degradation
+        tube_length = 12,  
+        shell_volume = 35, -- m³
+
+        wall_thermal_conductivity = 16, -- W/m*K | steel
+        wall_specific_heat = 500, -- J/kg*K
+        wall_density = 8000, -- kg/m³
+    },
+    LP6 = {
+        tube_ID = 0.019,
+        tube_OD = 0.022,
+
+        n_tubes = 900,
+        n_vertical_tubes = 300, -- approximation for heat transfer degradation
+        tube_length = 12,  
+        shell_volume = 35, -- m³
+
+        wall_thermal_conductivity = 16, -- W/m*K | steel
+        wall_specific_heat = 500, -- J/kg*K
+        wall_density = 8000, -- kg/m³
+    },
 }
