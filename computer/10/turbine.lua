@@ -28,7 +28,7 @@ local channel, message
 repeat
     local _, _, receivedChannel, _, receivedMessage = os.pullEvent("modem_message")
 
-    if receivedChannel == 2 then
+    if receivedChannel == 2 thenw
         channel = receivedChannel
         message = receivedMessage
     end
@@ -70,7 +70,7 @@ fwp_2_lp_trb_steam_inflow = initState.fwp_2_lp_trb_steam_inflow
 
 
 -- SEND OUTPUT VALUES TO COMM SERVER
-local CHANNEL = 10
+local CHANNEL = 11
 
 local function sendValues()
     local fields = {
@@ -101,7 +101,9 @@ local function sendValues()
         parts[i] = field[1] .. ":" .. tostring(field[2] or 0)
     end
 
-    modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
+    modem.transmit(CHANNEL, 1, textutils.serialize(fields)) -- test --------------------------------
+
+    --modem.transmit(CHANNEL, 1, table.concat(parts, ";"))
 end
 
 function readUpdates()

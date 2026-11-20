@@ -1,3 +1,29 @@
+[2:45] ramp_rate 1 -> 3
+[2:43] RPM_SET 2000 -> 3000
+[1:36] AUTOSAVE
+[0:24] AUTOSAVE
+[23:19] HWMU true -> false
+[23:19] cp_2 true -> false
+[23:18] cp_1 true -> false
+[23:18] sjae_B true -> false
+[23:17] sjae_3 true -> false
+[23:16] cw_pump_3 false -> true
+[23:15] cw_pump_2 false -> true
+[23:12] AUTOSAVE
+[22:01] sjae_3 false -> true
+[22:01] HWMU false -> true
+[22:01] cw_pump_3 true -> false
+[22:01] cp_1 false -> true
+[22:01] cw_pump_2 true -> false
+[22:01] cp_2 false -> true
+[22:01] sjae_B false -> true
+[22:00] RPM_SET 3000 -> 2000
+[22:00] ramp_rate 3 -> 1
+[22:00] rr_2_drive true -> false
+[22:00] rr_1_drive true -> false
+[22:00] AUTOSAVE
+[20:58] AUTOSAVE
+[19:46] AUTOSAVE
 [18:34] AUTOSAVE
 [17:34] rr_2_drive false -> true
 [17:34] rr_1_drive false -> true
@@ -76,29 +102,3 @@
 [9:27] ramp_rate 3 -> 1
 [9:27] cw_pump_3 true -> false
 [9:27] cp_1 false -> true
-[9:27] cw_pump_2 true -> false
-[9:27] cp_2 false -> true
-[9:27] sjae_B false -> true
-[18:38] ramp_rate 1 -> 3
-[18:38] RPM_SET 2000 -> 3000
-[18:35] HWMU true -> false
-[18:35] cp_1 true -> false
-[18:34] cp_2 true -> false
-[18:34] sjae_B true -> false
-[18:33] sjae_3 true -> false
-[18:33] cw_pump_3 false -> true
-[18:32] cw_pump_2 false -> true
-[17:58] GEN_SYNC false -> true
-[16:03] RPM_SET 3000 -> 3005
-[16:03] RPM_SET 3005 -> 3000
-[13:02] RPM_SET 3000 -> 3005
-[13:02] RPM_SET 3005 -> 3000
-[12:36] AUTOSAVE
-[11:28] AUTOSAVE
-[11:06] ramp_rate 1 -> 3
-[11:05] RPM_SET 2000 -> 3005
-[10:16] AUTOSAVE
-[9:23] HWMU true -> false
-[9:22] cp_1 true -> false
-[9:22] cp_2 true -> false
-[9:21] sjae_B true -> false
