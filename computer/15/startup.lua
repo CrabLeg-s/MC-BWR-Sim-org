@@ -133,7 +133,7 @@ alarms = {
     },
     low_lp_pressure = {
         condition = function()
-            return lp_supply_pressure < 1000
+            return lp_supply_pressure < 50
         end,
         active = false,
         acknowledged = false,

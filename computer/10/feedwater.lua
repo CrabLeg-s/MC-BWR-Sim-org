@@ -342,135 +342,263 @@ end
 
 
 
+preheaters.LP1.input.subcooler_fill_setpoint = 0.2
+
 function heater(values, GEOMETRY) -- "geometry" in caps for readability or something (seemed cool)
+
     -- Variable assignment for readability in the function
-    local feedwater_temp_inflow     = values.input.feedwater_temp_inflow
+    values.output.subcooler.feedwater_temp_in     = values.input.feedwater_temp_inflow
+
     local feedwater_mass_flow       = values.input.feedwater_mass_flow
     local steam_inflow_rate         = values.input.steam_inflow_rate
     local steam_inflow_quality      = values.input.steam_inflow_quality
-    local drain_flow_rate           = values.input.drain_flow_rate
-    local feedwater_temp_outflow    = values.output.feedwater_temp_outflow
     local shell_pressure            = values.output.shell_pressure
     local shell_satP                = values.output.shell_satP
-    local tube_ID_temp              = values.output.tube_ID_temp
-    local tube_temp                 = values.output.tube_temp
-    local tube_OD_temp              = values.output.tube_OD_temp
     local shell_steam_mass          = values.output.shell_steam_mass
-    local steam_condensation_rate   = values.output.steam_condensation_rate
-    local subcooler_water_mass      = values.output.subcooler_water_mass
 
+    local stagnation_pressure       = values.input.stagnation_pressure
 
-    -- Properties
+    local subcooler = values.output.subcooler
+
+    local condensing = values.output.condensing
+    
+    -- ==================
+    -- == BASIC VALUES ==
+    -- ==================
+    local g_constant = 9.81
+
     local steam_latent_heat = steam_properties.getLatentHeat(shell_pressure/1000)
     local steam_satT = steam_properties.antoineT(shell_satP/1000)
     local shell_steam_temperature = steam_satT -- add superheated steam
 
-    local feedwater_temp_average = (feedwater_temp_inflow + feedwater_temp_outflow) / 2
-    local feedwater_density = steam_properties.getWaterProperties(feedwater_temp_average, "density")
-    local feedwater_dynamic_viscosity = steam_properties.getWaterProperties(feedwater_temp_average, "viscosity")
-    local feedwater_thermal_conductivity = steam_properties.getWaterProperties(feedwater_temp_average, "conductivity")
-    local feedwater_specific_heat = (steam_properties.getWaterProperties(feedwater_temp_average, "specificheat"))
-    
-    
-    
-    -- Tube side heat transfer
-    local TTD = steam_satT - feedwater_temp_outflow
-    local feedwater_flow_velocity = feedwater_mass_flow / (feedwater_density * GEOMETRY.tube_crosssection)
-    
-    local Reynold = (feedwater_density * feedwater_flow_velocity * GEOMETRY.tube_ID) / feedwater_dynamic_viscosity
-    local Prandtl = (feedwater_specific_heat * feedwater_dynamic_viscosity) / feedwater_thermal_conductivity
-    -- Dittus–Boelter equation is most suitable for turbulent flow. Low (laminar) flow at Re < 10000 results in (supposedly) inaccurate heat transfer coefficients.
-    -- The Gnielinski correlation is preferable for laminar flow (supposedly) (not used)
-    local Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
-    
-    local tube_heat_transfer_coeff = Nusselt *
-        (feedwater_thermal_conductivity / GEOMETRY.tube_ID)
-    
-
-    
-    -- Shell side heat transfer
-    local condensate_film_density = steam_properties.getWaterProperties(steam_satT, "density")
-    local steam_density = shell_steam_mass/GEOMETRY.shell_volume
-    local steam_specific_heat = steam_properties.getSpecificHeat(shell_pressure/1000)
-    local condensate_film_thermal_conductivity = steam_properties.getWaterProperties(steam_satT, "conductivity")
-    local condensate_film_viscosity = steam_properties.getWaterProperties(steam_satT, "viscosity")
-    local condensate_film_specific_heat = steam_properties.getWaterProperties(steam_satT, "specificheat")
-    
-    local min_dT = 2 -- minimum dT - prevent division by zero
-    local steam_sat_OD_dT = math.sqrt((steam_satT - tube_OD_temp)^2 + (min_dT)^2)
-    local h_fg_eff = steam_latent_heat + 0.68 * (condensate_film_specific_heat/1000) * steam_sat_OD_dT
-    
-    local g_constant = 9.81
-    local density_difference = math.max(0.001, condensate_film_density-steam_density)
-    local steam_heat_transfer_coefficient = GEOMETRY.n_vertical_tubes^(-1/6) * 0.725 * ((condensate_film_density*(density_difference) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*GEOMETRY.tube_OD*(steam_sat_OD_dT)))^(1/4)
-    
-
-    
-    -- Shell & Tube side heat transfer coupling (Wall temp)
-    local Rshell = 1/(steam_heat_transfer_coefficient*GEOMETRY.tube_OD_area)
-    local Rtube = 1/(tube_heat_transfer_coeff*GEOMETRY.tube_ID_area)
-    local Rwall_half = GEOMETRY.R_wall / 2 -- 1/2 for each side - water & steam side
-    tube_OD_temp = (steam_satT / Rshell + tube_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
-    tube_ID_temp = (feedwater_temp_average / Rtube + tube_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
+    local discharge_coeff = 0.7
+    local preheater_inlet_orifice_area = 0.2 -- m²
+    local gamma = 1.3
+    steam_inflow_rate = math.max(0, discharge_coeff * preheater_inlet_orifice_area * stagnation_pressure *
+    math.sqrt(
+        (2 * gamma / ((gamma - 1) * steam_R * (steam_satT + 273.15))) *
+        ((shell_pressure / stagnation_pressure)^(2/gamma) -
+        (shell_pressure / stagnation_pressure)^((gamma + 1)/gamma))
+    ))
 
 
+    local rho = steam_properties.getWaterProperties(subcooler.shell_water_temp, "density")
+    local subcooler_fill = math.min(1, math.max(0, subcooler.water_mass / (rho * GEOMETRY.shell_volume))) -- mass vs mass capacity
+    drain_flow_rate = math.max(0, (steam_inflow_rate - (values.input.subcooler_fill_setpoint - subcooler_fill) * 100)) -- temporary drain flow P controller
 
-    -- output transfer medium temperatures
-    local Q_steam = math.max(0, (steam_satT - tube_OD_temp) / Rshell)
-    local Q_water = math.max(0, (tube_ID_temp - feedwater_temp_average) / Rtube)
-    tube_temp = tube_temp + (Q_steam - Q_water) / GEOMETRY.wall_thermal_mass * dT
-    
-    
-    tube_OD_temp = steam_satT - Q_steam * Rshell
-    tube_ID_temp = feedwater_temp_average + Q_water * Rtube
-    
-    local alpha = 0.1 -- damping factor
-    feedwater_temp_outflow = alpha * (feedwater_temp_inflow + (Q_water / (feedwater_mass_flow * feedwater_specific_heat))) + (1 - alpha) * feedwater_temp_outflow
-    
-    
-    local Q_superheat = steam_inflow_rate * steam_inflow_quality * steam_specific_heat * (shell_steam_temperature - steam_satT)
+    local steamgeo = {
+        tube_crosssection = GEOMETRY.tube_crosssection, -- only used for feedwater flow velocity
+        tube_ID_area = GEOMETRY.tube_ID_area * (1-subcooler_fill),
+        tube_OD_area = GEOMETRY.tube_OD_area * (1-subcooler_fill),
+
+        R_wall = GEOMETRY.R_wall / (1-subcooler_fill),
+        wall_thermal_mass = GEOMETRY.wall_thermal_mass * (1-subcooler_fill) ,
+        
+        tube_ID = GEOMETRY.tube_ID,
+        tube_OD = GEOMETRY.tube_OD,
+
+        -- n_tubes = GEOMETRY.n_tubes, -- not needed for sim
+        -- tube_length = GEOMETRY.tube_length * (1-subcooler_fill), -- not needed for sim
+
+        n_vertical_tubes = GEOMETRY.n_vertical_tubes, -- the same, used for heat transfer degradation
+        shell_volume = GEOMETRY.shell_volume * (1-subcooler_fill), -- self explanatory
+    }
+
+    local subcoolgeo = {
+        tube_crosssection = GEOMETRY.tube_crosssection, -- only used for feedwater flow velocity
+        tube_ID_area = GEOMETRY.tube_ID_area * (subcooler_fill),
+        tube_OD_area = GEOMETRY.tube_OD_area * (subcooler_fill),
+
+        R_wall = GEOMETRY.R_wall / (subcooler_fill),
+        wall_thermal_mass = GEOMETRY.wall_thermal_mass * (subcooler_fill) ,
+        
+        tube_ID = GEOMETRY.tube_ID,
+        tube_OD = GEOMETRY.tube_OD,
+
+        -- n_tubes = GEOMETRY.n_tubes, -- not needed for sim
+        -- tube_length = GEOMETRY.tube_length * (subcooler_fill), -- not needed for sim
+
+        -- n_vertical_tubes = GEOMETRY.n_vertical_tubes, -- not needed for water heat transfer
+        shell_volume = GEOMETRY.shell_volume * (subcooler_fill), -- self explanatory
+    }
+
+
     
 
 
-    -- mass balance
-    local alpha = 1 -- damping factor
-    steam_condensation_rate = math.max(0, (alpha * ((Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * steam_condensation_rate))
-    subcooler_water_mass = subcooler_water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + steam_condensation_rate) * dT
-    shell_steam_mass = math.max(1, (shell_steam_mass + (((steam_inflow_rate*steam_inflow_quality)) - steam_condensation_rate) * dT))
-    
-
-
-    -- pressure update
-    shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
-    shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/GEOMETRY.shell_volume -- mRT/V -> Pa
-
+        
     -- ========================
     -- == SUBCOOLING SECTION ==
     -- ========================
+    do
+        -- assign required feedwater values
+        local feedwater_temp_average = (subcooler.feedwater_temp_in + subcooler.feedwater_temp_out) / 2
+        local feedwater_specific_heat = (steam_properties.getWaterProperties(feedwater_temp_average, "specificheat"))
+        
+        -- =============================
+        -- == FEEDWATER HEAT TRANSFER ==
+        -- =============================
+        local feedwater_density = steam_properties.getWaterProperties(feedwater_temp_average, "density")
+        local feedwater_dynamic_viscosity = steam_properties.getWaterProperties(feedwater_temp_average, "viscosity")
+        local feedwater_thermal_conductivity = steam_properties.getWaterProperties(feedwater_temp_average, "conductivity")
+        local feedwater_flow_velocity = feedwater_mass_flow / (feedwater_density * steamgeo.tube_crosssection)
+        
+        local Reynold = (feedwater_density * feedwater_flow_velocity * steamgeo.tube_ID) / feedwater_dynamic_viscosity
+        local Prandtl = (feedwater_specific_heat * feedwater_dynamic_viscosity) / feedwater_thermal_conductivity
 
-    -- local tube_heat_transfer_coeff -> same heat transfer coefficient for the tube side
-    local shell_heat_transfer_coeff
-    local fill_coeff -- = max_fill/shell_fill -> coeff 1 = all heat transfer from water, 0 = all heat transfer from steam
-    -- TODO: make a thing to calculate the heat transfer for a preheater that has a shell full of water, 
-    -- then apply fill_coeff to it and steam
+        -- Dittus–Boelter equation is most suitable for turbulent flow. Low (laminar) flow at Re < 10000 results in (supposedly) inaccurate heat transfer coefficients.
+        -- The Gnielinski correlation is preferable for laminar flow (supposedly) (not used)
+        local Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
+        tube_heat_transfer_coeff = Nusselt *
+            (feedwater_thermal_conductivity / steamgeo.tube_ID)
+        
 
+        local subcooler_density = steam_properties.getWaterProperties(subcooler.shell_water_temp, "density")
+        local subcooler_dynamic_viscosity = steam_properties.getWaterProperties(subcooler.shell_water_temp, "viscosity")
+        local subcooler_thermal_conductivity = steam_properties.getWaterProperties(subcooler.shell_water_temp, "conductivity")
+        local subcooler_specific_heat = steam_properties.getWaterProperties(subcooler.shell_water_temp, "specificheat")
+        local subcooler_beta = steam_properties.getWaterProperties(subcooler.shell_water_temp, "beta") -- thermal expansion coefficient
+
+        -- shell (subcooler region) heat transfer coefficient (naturally circulating water)
+        local Prandtl = (subcooler_specific_heat * subcooler_dynamic_viscosity) / subcooler_thermal_conductivity
+        local Rayleigh = (g_constant * subcooler_beta * math.abs(subcooler.tube_OD_temp - subcooler.shell_water_temp) * subcoolgeo.tube_OD^3)
+                       / ( (subcooler_dynamic_viscosity / subcooler_density) * (subcooler_thermal_conductivity / (subcooler_density * subcooler_specific_heat)) )
+        -- Rayleigh number = (gravity * thermal_expansion_coefficient * temperature_difference * characteristic_length^3)
+        --                 / (kinematic_viscosity * thermal_diffusivity)
+
+        local Nusselt = (0.60 + (0.387 * Rayleigh^0.166667) / (1 + (0.559 / Prandtl)^0.5625)^0.296296)^2
+        -- Nu = (0.60 + (0.387 * Ra^(1/6)) / (1 + (0.559 / Pr)^(9/16))^(8/27))^2
+        -- yeah...
+
+        local shell_heat_transfer_coeff = (Nusselt * subcooler_thermal_conductivity) / subcoolgeo.tube_OD
+
+        local Rshell = 1/(shell_heat_transfer_coeff*subcoolgeo.tube_OD_area)
+        local Rtube = 1/(tube_heat_transfer_coeff*subcoolgeo.tube_ID_area)
+        local Rwall_half = subcoolgeo.R_wall / 2 -- 1/2 for each side - water & steam side
+
+
+        subcooler.tube_OD_temp = (subcooler.shell_water_temp / Rshell + subcooler.tube_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
+        subcooler.tube_ID_temp = (feedwater_temp_average / Rtube + subcooler.tube_temp / Rwall_half) / (1/Rtube + 1/Rwall_half)
+
+        subcooler.Q_shell = math.max(0, (subcooler.shell_water_temp - subcooler.tube_OD_temp) / Rshell)
+        subcooler.Q_tube = math.max(0, (subcooler.tube_ID_temp - feedwater_temp_average) / Rtube)
+
+        subcooler.tube_temp = subcooler.tube_temp + (subcooler.Q_shell - subcooler.Q_tube) / subcoolgeo.wall_thermal_mass * dT
+        subcooler.tube_OD_temp = subcooler.shell_water_temp - subcooler.Q_shell * Rshell
+        subcooler.tube_ID_temp = feedwater_temp_average + subcooler.Q_tube * Rtube
+
+        -- OUTPUT: Heat balance
+        local alpha = 0.1 -- damping factor
+        subcooler.feedwater_temp_out = alpha * (subcooler.feedwater_temp_in + (subcooler.Q_tube / (feedwater_mass_flow * feedwater_specific_heat))) + (1 - alpha) * subcooler.feedwater_temp_out
+        subcooler.shell_water_temp = subcooler.shell_water_temp - ((subcooler.Q_shell * dT) / (subcooler.water_mass * subcooler_specific_heat))
+    end
+
+    -- feedwater flows from cooler to condensing & desuperheating section
+    condensing.feedwater_temp_in = subcooler.feedwater_temp_out
+
+
+    -- =========================================
+    -- == CONDENSING & DESUPERHEATING SECTION ==
+    -- =========================================    
+    do
+        local feedwater_temp_average = (condensing.feedwater_temp_in + condensing.feedwater_temp_out) / 2
+        local feedwater_specific_heat = (steam_properties.getWaterProperties(feedwater_temp_average, "specificheat"))
+
+        -- =============================
+        -- == FEEDWATER HEAT TRANSFER ==
+        -- =============================        
+        local feedwater_density = steam_properties.getWaterProperties(feedwater_temp_average, "density")
+        local feedwater_dynamic_viscosity = steam_properties.getWaterProperties(feedwater_temp_average, "viscosity")
+        local feedwater_thermal_conductivity = steam_properties.getWaterProperties(feedwater_temp_average, "conductivity")
+        local feedwater_flow_velocity = feedwater_mass_flow / (feedwater_density * steamgeo.tube_crosssection)  
+
+        local Reynold = (feedwater_density * feedwater_flow_velocity * steamgeo.tube_ID) / feedwater_dynamic_viscosity
+        local Prandtl = (feedwater_specific_heat * feedwater_dynamic_viscosity) / feedwater_thermal_conductivity    
+
+        -- Dittus–Boelter equation is most suitable for turbulent flow. Low (laminar) flow at Re < 10000 results in (supposedly) inaccurate heat transfer coefficients.
+        -- The Gnielinski correlation is preferable for laminar flow (supposedly) (not used)
+        local Nusselt = 0.023 * Reynold^0.8 * Prandtl^0.4
+        local tube_heat_transfer_coeff = Nusselt *
+            (feedwater_thermal_conductivity / steamgeo.tube_ID) 
+
+        -- Shell side heat transfer
+        local condensate_film_density = steam_properties.getWaterProperties(steam_satT, "density")
+        local steam_density = shell_steam_mass/steamgeo.shell_volume
+        local steam_specific_heat = steam_properties.getSpecificHeat(shell_pressure/1000)
+        local condensate_film_thermal_conductivity = steam_properties.getWaterProperties(steam_satT, "conductivity")
+        local condensate_film_viscosity = steam_properties.getWaterProperties(steam_satT, "viscosity")
+        local condensate_film_specific_heat = steam_properties.getWaterProperties(steam_satT, "specificheat")   
+
+        local min_dT = 2 -- minimum dT - prevent division by zero
+        local steam_sat_OD_dT = math.sqrt((steam_satT - condensing.tube_OD_temp)^2 + (min_dT)^2)   
+
+        local h_fg_eff = steam_latent_heat + 0.68 * (condensate_film_specific_heat/1000) * steam_sat_OD_dT
+        local density_difference = math.max(0.001, condensate_film_density-steam_density)
+        local steam_heat_transfer_coefficient = steamgeo.n_vertical_tubes^(-1/6) * 0.725 * ((condensate_film_density*(density_difference) * g_constant * h_fg_eff * 1000 * (condensate_film_thermal_conductivity)^3)/(condensate_film_viscosity*steamgeo.tube_OD*(steam_sat_OD_dT)))^(1/4)  
+
+
+
+        -- Shell & Tube side heat transfer coupling (Wall temp)
+        local Rshell = 1/(steam_heat_transfer_coefficient*steamgeo.tube_OD_area)
+        local Rtube = 1/(tube_heat_transfer_coeff*steamgeo.tube_ID_area)
+        local Rwall_half = steamgeo.R_wall / 2 -- 1/2 for each side - water & steam side    
+
+        condensing.tube_OD_temp = (steam_satT / Rshell + condensing.tube_temp / Rwall_half) / (1/Rshell + 1/Rwall_half)
+        condensing.tube_ID_temp = (feedwater_temp_average / Rtube + condensing.tube_temp / Rwall_half) / (1/Rtube + 1/Rwall_half) 
+
+
+        -- output transfer medium temperatures
+        condensing.Q_steam = math.max(0, (steam_satT - condensing.tube_OD_temp) / Rshell)
+        condensing.Q_water = math.max(0, (condensing.tube_ID_temp - feedwater_temp_average) / Rtube)    
+
+        condensing.tube_temp = condensing.tube_temp + (condensing.Q_steam - condensing.Q_water) / steamgeo.wall_thermal_mass * dT
+        condensing.tube_OD_temp = steam_satT - condensing.Q_steam * Rshell
+        condensing.tube_ID_temp = feedwater_temp_average + condensing.Q_water * Rtube 
+
+        local alpha = 0.1 -- damping factor
+        condensing.feedwater_temp_out = alpha * (condensing.feedwater_temp_in + (condensing.Q_water / (feedwater_mass_flow * feedwater_specific_heat))) + (1 - alpha) * condensing.feedwater_temp_out
+        local Q_superheat = steam_inflow_rate * steam_inflow_quality * steam_specific_heat * (shell_steam_temperature - steam_satT) 
+
+
+        -- mass balance
+        local alpha = 1 -- damping factor
+        condensing.steam_condensation_rate = math.max(0, (alpha * ((condensing.Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * condensing.steam_condensation_rate))  
+        subcooler.shell_water_temp = (subcooler.water_mass * subcooler.shell_water_temp 
+                                     + condensing.steam_condensation_rate * dT * steam_satT)
+                                     / (subcooler.water_mass + condensing.steam_condensation_rate * dT) -- WARN/TODO: ADD TEMPERATURE BALANCE FOR LOW QUALITY STEAM INFLOW
+
+        -- mass balance
+        subcooler.water_mass = subcooler.water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + condensing.steam_condensation_rate) * dT
+        shell_steam_mass = math.max(1, (shell_steam_mass + (((steam_inflow_rate*steam_inflow_quality)) - condensing.steam_condensation_rate) * dT))    
+
+        -- pressure update
+        shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/steamgeo.shell_volume -- mRT/V -> Pa
+        shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/steamgeo.shell_volume -- mRT/V -> Pa
+
+
+
+        -- debug
+        condensing.satT = steam_satT
+    end
 
 
     
     -- Output assignment
-    values.output.feedwater_temp_outflow   = feedwater_temp_outflow
     values.output.shell_pressure           = shell_pressure
     values.output.shell_satP               = shell_satP
     values.output.tube_ID_temp             = tube_ID_temp
     values.output.tube_temp                = tube_temp
     values.output.tube_OD_temp             = tube_OD_temp
     values.output.shell_steam_mass         = shell_steam_mass
-    values.output.steam_condensation_rate  = steam_condensation_rate
-    values.output.subcooler_water_mass     = subcooler_water_mass
 
-    values.output.feedwater_flow_velocity  = feedwater_flow_velocity
-    values.output.Q_steam                  = Q_steam
-    values.output.Q_water                  = Q_water
+    values.output.subcooler                = subcooler
+    values.output.condensing               = condensing
+
+    values.input.steam_inflow_rate         = steam_inflow_rate
+    values.input.drain_flow_rate           = drain_flow_rate
+
+    -- debug
+    values.output.subcooler_fill           = subcooler_fill
 end
 
 ---------------------
@@ -954,19 +1082,31 @@ function simLoop()
             print()
             print()
             print("=== PREHEATER SIM ===")
-            print("feedwater_temp_outflow: " .. preheaters.LP1.output.feedwater_temp_outflow)
-            print("feedwater mass flow: " .. preheaters.LP1.input.feedwater_mass_flow)
+            print("feedwater_temp_inflow: " .. preheaters.LP1.output.condensing.feedwater_temp_in)
+            print("feedwater_temp_outflow: " .. preheaters.LP1.output.condensing.feedwater_temp_out)
+            --print("feedwater mass flow: " .. preheaters.LP1.input.feedwater_mass_flow)
             print("shell_pressure: " .. preheaters.LP1.output.shell_pressure)
-            print("shell_satP: " .. preheaters.LP1.output.shell_satP)
-            print("tube_ID_temp: " .. preheaters.LP1.output.tube_ID_temp)
-            print("tube_OD_temp: " .. preheaters.LP1.output.tube_OD_temp)
-            print("tube_temp: " .. preheaters.LP1.output.tube_temp)
+            --print("shell_satP: " .. preheaters.LP1.output.shell_satP)
+            --print("tube_ID_temp: " .. preheaters.LP1.output.tube_ID_temp)
+            --print("tube_OD_temp: " .. preheaters.LP1.output.tube_OD_temp)
+            --print("tube_temp: " .. preheaters.LP1.output.tube_temp)
             print("shell_steam_mass: " .. preheaters.LP1.output.shell_steam_mass)
-            print("steam_condensation_rate: " .. preheaters.LP1.output.steam_condensation_rate)
-            print("subcooler_water_mass: " .. preheaters.LP1.output.subcooler_water_mass)
-            print("feedwater flow velocifty: " .. preheaters.LP1.output.feedwater_flow_velocity .. " m/s")
-            print("heat transfer rate stm: " .. preheaters.LP1.output.Q_steam / 1000000)
-            print("heat transfer rate wtr: " .. preheaters.LP1.output.Q_water / 1000000)
+            print("steam_condensation_rate: " .. preheaters.LP1.output.condensing.steam_condensation_rate)
+            --print("subcooler_water_mass: " .. preheaters.LP1.output.subcooler.water_mass)
+            --print("feedwater flow velocifty: " .. preheaters.LP1.output.feedwater_flow_velocity .. " m/s")
+            print("heat transfer rate stm: " .. preheaters.LP1.output.condensing.Q_steam / 1000000)
+            print("heat transfer rate wtr: " .. preheaters.LP1.output.condensing.Q_water / 1000000)
+            print("subcooler fill: " .. preheaters.LP1.output.subcooler_fill*100)
+            print(" === SUBCOOLER === ")
+            print("feed in: "..preheaters.LP1.output.subcooler.feedwater_temp_in)
+            print("feed out: "..preheaters.LP1.output.subcooler.feedwater_temp_out)
+            print("Q Tube: "..preheaters.LP1.output.subcooler.Q_tube / 1000000)
+            print("Q Shell: "..preheaters.LP1.output.subcooler.Q_shell / 1000000)
+            print("Sat temp: " .. preheaters.LP1.output.condensing.satT)
+            print("Shell temp: "..preheaters.LP1.output.subcooler.shell_water_temp)
+            print("===")
+            print("Steam inflow: "..preheaters.LP1.input.steam_inflow_rate)
+            print("Drain outflow: "..preheaters.LP1.input.drain_flow_rate)
         end
 
         sendValues()

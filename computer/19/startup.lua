@@ -57,7 +57,7 @@ function saveGraphSettings()
     log.writeLine("[" .. os.epoch("utc") .. "] AUTOSAVE")
     log.close()
 
-    modem.transmit(3, 0, "AUTOSAVE")
+    -- modem.transmit(3, 0, "AUTOSAVE") ------------- AUTOSAVE LOGGING
 end
 
 function loadGraphSettings()
