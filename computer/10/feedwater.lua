@@ -342,7 +342,7 @@ end
 
 
 
-preheaters.LP1.input.subcooler_fill_setpoint = 0.2
+preheaters.LP1.input.subcooler_fill_setpoint = 0.05
 
 function heater(values, GEOMETRY) -- "geometry" in caps for readability or something (seemed cool)
 
@@ -371,8 +371,8 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     local steam_satT = steam_properties.antoineT(shell_satP/1000)
     local shell_steam_temperature = steam_satT -- add superheated steam
 
-    local discharge_coeff = 0.7
-    local preheater_inlet_orifice_area = 0.2 -- m²
+    local discharge_coeff = 0.8
+    local preheater_inlet_orifice_area = 0.4 -- m²
     local gamma = 1.3
     steam_inflow_rate = math.max(0, discharge_coeff * preheater_inlet_orifice_area * stagnation_pressure *
     math.sqrt(
@@ -384,7 +384,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
     local rho = steam_properties.getWaterProperties(subcooler.shell_water_temp, "density")
     local subcooler_fill = math.min(1, math.max(0, subcooler.water_mass / (rho * GEOMETRY.shell_volume))) -- mass vs mass capacity
-    drain_flow_rate = math.max(0, (steam_inflow_rate - (values.input.subcooler_fill_setpoint - subcooler_fill) * 100)) -- temporary drain flow P controller
+    drain_flow_rate = math.max(0, (steam_inflow_rate - (values.input.subcooler_fill_setpoint - subcooler_fill) * 1000)) -- temporary drain flow P controller
 
     local steamgeo = {
         tube_crosssection = GEOMETRY.tube_crosssection, -- only used for feedwater flow velocity
@@ -1107,6 +1107,7 @@ function simLoop()
             print("===")
             print("Steam inflow: "..preheaters.LP1.input.steam_inflow_rate)
             print("Drain outflow: "..preheaters.LP1.input.drain_flow_rate)
+            print("Total Q: " .. (preheaters.LP1.output.subcooler.Q_tube + preheaters.LP1.output.condensing.Q_water)/ 1000000)
         end
 
         sendValues()
