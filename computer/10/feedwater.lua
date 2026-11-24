@@ -561,7 +561,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
 
         -- mass balance
-        local alpha = 1 -- damping factor
+        local alpha = 0.5 -- damping factor
         condensing.steam_condensation_rate = math.max(0, (alpha * ((condensing.Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * condensing.steam_condensation_rate))  
         subcooler.shell_water_temp = (subcooler.water_mass * subcooler.shell_water_temp 
                                      + condensing.steam_condensation_rate * dT * steam_satT)

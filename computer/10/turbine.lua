@@ -220,6 +220,39 @@ end
 ------------------------
 -- PHYSICS SIMULATION --
 ------------------------
+
+local function extractionSteam()
+    local P_target        = 500
+    local P_target2       = 300
+    local mass_flow_out   = 10
+    local P_upstream      = 1200
+    local P_downstream    = 5
+    local C_1             = 10
+    local C_2             = 10
+    local C_3             = 10
+    local T_upstream      = steam_properties.antoineT(P_upstream) + 273.15
+    local T_target        = steam_properties.antoineT(P_target) + 273.15
+    local T_target2       = steam_properties.antoineT(P_target2) + 273.15
+
+
+    local a = T_target / C_2^2 + T_upstream / C_1^2
+    local b = T_target * mass_flow_out / C_2^2
+    local c = P_target2^2 - P_upstream^2 + T_target * mass_flow_out^2 / C_2^2
+
+    local discriminant = b^2 - a * c
+
+    local mass_flow_1 = (b + math.sqrt(discriminant)) / a
+    local mass_flow_2 = mass_flow_1 - mass_flow_out
+
+    local P_target = math.sqrt(P_upstream^2 - ((T_upstream * mass_flow_1^2)/C_1^2))
+
+    local P_target2 = math.sqrt(P_target^2 - ((T_target * mass_flow_2^2)/C_2^2))
+
+    --...
+
+end
+
+
 function simLoop()
     while true do
         autoControlLoop()
@@ -317,15 +350,15 @@ function simLoop()
         
         lp_trb_outlet_pressure = condenser_pressure / 1000
         
-        crossover_pipe_inflow = trb_steam_inflow * hp_trb_outlet_steam_quality
+        crossover_pipe_inflow = trb_steam_inflow * hp_trb_outlet_steam_quality -- 100% efficient moisture separator
         
-        C = 14.2 -- turbine design coefficient
+        C = 11.2 -- turbine design coefficient
         local steam_T = steam_properties.antoineT(crossover_pipe_pressure) + 273.15
         
-        crossover_pipe_pressure = ((crossover_pipe_mass*steam_R*(steam_T))/crossover_pipe_volume)/1000 -- convert to kpa
+        crossover_pipe_pressure = ((crossover_pipe_mass*steam_R*(steam_T))/crossover_pipe_volume)/1000 -- convert to [ kpa ]
         if crossover_pipe_pressure < lp_trb_outlet_pressure then crossover_pipe_pressure = lp_trb_outlet_pressure end
         
-        crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T)
+        crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T) -- stodola law
         
         
         crossover_pipe_mass = math.max(1, (crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow - crossover_extraction) * dT))
@@ -423,6 +456,11 @@ function simLoop()
             print(flow_setpoint_raw_adjust)
             print("MSIV mdot: "..msiv_flow)
             print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
+            print()
+            print()
+            local a, b = extractionSteam()
+            print(a)
+            print(b)
         end
 
 

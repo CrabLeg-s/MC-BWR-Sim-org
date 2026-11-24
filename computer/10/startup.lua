@@ -1,8 +1,8 @@
 -- MAIN SIMULATION LOOP
 
-trbdata = 0
+trbdata = 1
 cnddata = 0
-fwpdata = 1
+fwpdata = 0
 rctdata = 0
 neutronsdata = 0
 
