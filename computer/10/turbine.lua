@@ -221,15 +221,18 @@ end
 -- PHYSICS SIMULATION --
 ------------------------
 
-local function extractionSteam(inlet_m, P0)
-    local m_extraction = {10, 10, 10, 10}
-    local C = {10, 10, 10, 10, 10}
+local file = fs.open("Geometry/turbine.txt", "r")
+local turbine_geometry = textutils.unserialise(file.readAll()) or {}
+file.close()
+
+local function extractionSteam(inlet_m, m_extraction, P0)
+    local C = turbine_geometry.C
     local P = {P0, 0, 0, 0, 0, 0}
 
     for i = 1, #C do
         local m_in = inlet_m
         for j = 1, i - 1 do
-            m_in = m_in - m_extraction[j]
+            m_in = math.max(0, (m_in - m_extraction[j]))
         end
         local T_in = steam_properties.antoineT(P[i]) + 273.15
         local P_target = math.sqrt(P[i]^2 - ((T_in*m_in^2)/C[i]^2))
@@ -251,7 +254,7 @@ local function extractionSteam(inlet_m, P0)
     return result
 end
 
-function extractionBisection(inletP, targetPd, previous_result)
+function extractionBisection(inletP, targetPd, m_extraction, previous_result)
     local P0 = inletP
     local Pd = targetPd 
 
@@ -267,7 +270,7 @@ function extractionBisection(inletP, targetPd, previous_result)
         iterations = iterations + 1
 
         local inlet_m = (lo + hi) / 2
-        result = extractionSteam(inlet_m, P0)
+        result = extractionSteam(inlet_m, m_extraction, P0)
 
         if result.Pd > Pd then
             lo = inlet_m
@@ -275,7 +278,7 @@ function extractionBisection(inletP, targetPd, previous_result)
             hi = inlet_m
         end
 
-        if math.abs(result.Pd - Pd) < 0.1 then
+        if math.abs(result.Pd - Pd) < 0.001 then
             break
         end
     end
@@ -490,12 +493,14 @@ function simLoop()
             print()
             print()
             test_pressure = math.max(5, (test_pressure - 5))
-            LP_pressures_result = extractionBisection(test_pressure, 5, LP_pressures_result)
+            m_extraction = {1, 2, 3, 4}
+            LP_pressures_result, iterations = extractionBisection(test_pressure, 5, m_extraction, LP_pressures_result)
             for i = 1, #LP_pressures_result.P do
                 print(LP_pressures_result.P[i])
             end
             print(LP_pressures_result.inlet_m)
             print(LP_pressures_result.outlet_m)
+            print("Iter.: "..iterations)
         end
 
 
