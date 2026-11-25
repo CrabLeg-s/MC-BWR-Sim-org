@@ -1,3 +1,19 @@
+----------------------------
+[REASON:] Manual trip
+[5:54] TURBINE TRIP 
+----------------------------
+[5:54] RPM_SET 2000 -> 0
+[5:51] RPM_SET 0 -> 2000
+[2:53] RPM_SET 2000 -> 0
+[2:52] ramp_rate 3 -> 1
+[2:52] RPM_SET 3005 -> 2000
+[2:50] sjae_3 false -> true
+[2:50] HWMU false -> true
+[2:50] cw_pump_3 true -> false
+[2:50] cp_1 false -> true
+[2:50] cw_pump_2 true -> false
+[2:50] cp_2 false -> true
+[2:50] sjae_B false -> true
 [11:04] RPM_SET 3002 -> 3005
 [11:02] ramp_rate 1 -> 3
 [11:02] RPM_SET 2000 -> 3002
@@ -86,19 +102,3 @@
 [17:17] cp_2 false -> true
 [17:17] sjae_B false -> true
 [17:17] AUTOSAVE
-[16:50] AUTOSAVE
-[15:38] AUTOSAVE
-[14:26] AUTOSAVE
-[13:14] AUTOSAVE
-[12:02] AUTOSAVE
-[10:50] AUTOSAVE
-[9:38] AUTOSAVE
-[8:26] AUTOSAVE
-[7:14] AUTOSAVE
-[6:02] AUTOSAVE
-[4:50] AUTOSAVE
-[3:38] AUTOSAVE
-[2:26] AUTOSAVE
-[1:14] AUTOSAVE
-[0:02] AUTOSAVE
-[22:50] AUTOSAVE

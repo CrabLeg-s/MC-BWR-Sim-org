@@ -222,7 +222,7 @@ end
 ------------------------
 
 local function extractionSteam(inlet_m, P0)
-    local m_extraction = {1, 1, 1, 1}
+    local m_extraction = {10, 10, 10, 10}
     local C = {10, 10, 10, 10, 10}
     local P = {P0, 0, 0, 0, 0, 0}
 
@@ -238,10 +238,10 @@ local function extractionSteam(inlet_m, P0)
 
     local outlet_m = inlet_m
     for i = 1, #m_extraction do
-        local outlet_m = outlet_m - m_extraction[i]
+        outlet_m = outlet_m - m_extraction[i]
     end 
 
-    result = {
+    local result = {
         P = P,
         Pd = P[6],
         inlet_m = inlet_m,
@@ -251,18 +251,23 @@ local function extractionSteam(inlet_m, P0)
     return result
 end
 
-function extractionBisection(inletP, targetPd)
+function extractionBisection(inletP, targetPd, previous_result)
     local P0 = inletP
     local Pd = targetPd 
-    local lo = -100000
-    local hi =  100000
+
+    local guess = previous_result and previous_result.inlet_m or 0
+    local step = 1000
+    local lo = guess - step
+    local hi = guess + step
+
+
     local result
     local iterations = 0
     for i = 1, 100 do
         iterations = iterations + 1
 
         local inlet_m = (lo + hi) / 2
-        result = turbineExtraction(inlet_m, P0)
+        result = extractionSteam(inlet_m, P0)
 
         if result.Pd > Pd then
             lo = inlet_m
@@ -276,6 +281,8 @@ function extractionBisection(inletP, targetPd)
     end
     return result, iterations
 end
+
+test_pressure = 1000
 
 function simLoop()
     while true do
@@ -482,12 +489,13 @@ function simLoop()
             print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
             print()
             print()
-            local result = extractionBisection(1000, 5)
-            for i = 1, #result.P do
-                print(result.P[i])
+            test_pressure = test_pressure - 0.1
+            LP_pressures_result = extractionBisection(test_pressure, 5, LP_pressures_result)
+            for i = 1, #LP_pressures_result.P do
+                print(LP_pressures_result.P[i])
             end
-            print(result.inlet_m)
-            print(result.outlet_m)
+            print(LP_pressures_result.inlet_m)
+            print(LP_pressures_result.outlet_m)
         end
 
 
