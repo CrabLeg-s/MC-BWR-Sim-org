@@ -90,6 +90,8 @@ fwp_pump_2_hp = initState.input_fwp_pump_2_hp
 fwp_1_lp_trb_steam_inflow = initState.fwp_1_lp_trb_steam_inflow
 fwp_2_lp_trb_steam_inflow = initState.fwp_2_lp_trb_steam_inflow
 
+LP_extraction_pressures = initState.LP_extraction_pressures
+
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 11
 
@@ -164,6 +166,8 @@ function readUpdates()
             fwp_pump_1_hp = state.input_fwp_pump_1_hp
             fwp_pump_2_lp = state.input_fwp_pump_2_lp
             fwp_pump_2_hp = state.input_fwp_pump_2_hp
+
+            LP_extraction_pressures = state.LP_extraction_pressures
         end
     end
 end
@@ -361,6 +365,8 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     local subcooler = values.output.subcooler
 
     local condensing = values.output.condensing
+
+    
     
     -- ==================
     -- == BASIC VALUES ==
@@ -371,16 +377,27 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     local steam_satT = steam_properties.antoineT(shell_satP/1000)
     local shell_steam_temperature = steam_satT -- add superheated steam
 
-    local discharge_coeff = 0.8
-    local preheater_inlet_orifice_area = 0.4 -- m²
+    local discharge_coeff = 0.7
+    local preheater_inlet_orifice_area = 0.2 -- m²
     local gamma = 1.3
-    steam_inflow_rate = math.max(0, discharge_coeff * preheater_inlet_orifice_area * stagnation_pressure *
-    math.sqrt(
-        (2 * gamma / ((gamma - 1) * steam_R * (steam_satT + 273.15))) *
-        ((shell_pressure / stagnation_pressure)^(2/gamma) -
-        (shell_pressure / stagnation_pressure)^((gamma + 1)/gamma))
-    ))
 
+    local steam_inflow_rate_raw
+    if stagnation_pressure < shell_pressure then
+        steam_inflow_rate_raw = 0
+    else
+        steam_inflow_rate_raw = math.max(0, discharge_coeff * preheater_inlet_orifice_area * stagnation_pressure *
+        math.sqrt(
+            (2 * gamma / ((gamma - 1) * steam_R * (steam_satT + 273.15))) *
+            ((shell_pressure / stagnation_pressure)^(2/gamma) -
+            (shell_pressure / stagnation_pressure)^((gamma + 1)/gamma))
+        ))
+    end
+
+    steam_inflow_rate = steam_inflow_rate_raw
+    --steam_inflow_rate = math.max(condensing.steam_condensation_rate - 1, math.min(condensing.steam_condensation_rate + 1, (steam_inflow_rate_raw)))
+
+    --local max_rate_change = 1 -- kg/s²
+    --steam_inflow_rate = steam_inflow_rate + math.max( -max_rate_change * dT, math.min(max_rate_change * dT, steam_inflow_rate_raw - steam_inflow_rate))
 
     local rho = steam_properties.getWaterProperties(subcooler.shell_water_temp, "density")
     local subcooler_fill = math.min(1, math.max(0, subcooler.water_mass / (rho * GEOMETRY.shell_volume))) -- mass vs mass capacity
@@ -421,7 +438,6 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
         -- n_vertical_tubes = GEOMETRY.n_vertical_tubes, -- not needed for water heat transfer
         shell_volume = GEOMETRY.shell_volume * (subcooler_fill), -- self explanatory
     }
-
 
     
 
@@ -490,16 +506,27 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
         -- OUTPUT: Heat balance
         local alpha = 0.1 -- damping factor
         subcooler.feedwater_temp_out = alpha * (subcooler.feedwater_temp_in + (subcooler.Q_tube / (feedwater_mass_flow * feedwater_specific_heat))) + (1 - alpha) * subcooler.feedwater_temp_out
-        subcooler.shell_water_temp = subcooler.shell_water_temp - ((subcooler.Q_shell * dT) / (subcooler.water_mass * subcooler_specific_heat))
+
+        if subcooler.water_mass == 0 then
+            subcooler.shell_water_temp = subcooler.shell_water_temp
+        else
+            subcooler.shell_water_temp = subcooler.shell_water_temp - ((subcooler.Q_shell * dT) / (subcooler.water_mass * subcooler_specific_heat))
+        end
     end
 
     -- feedwater flows from cooler to condensing & desuperheating section
     condensing.feedwater_temp_in = subcooler.feedwater_temp_out
 
 
+
     -- =========================================
     -- == CONDENSING & DESUPERHEATING SECTION ==
     -- =========================================    
+
+    -- pressure update is up here due to init issues
+    shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/steamgeo.shell_volume -- mRT/V -> Pa
+    shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/steamgeo.shell_volume -- mRT/V -> Pa
+
     do
         local feedwater_temp_average = (condensing.feedwater_temp_in + condensing.feedwater_temp_out) / 2
         local feedwater_specific_heat = (steam_properties.getWaterProperties(feedwater_temp_average, "specificheat"))
@@ -561,7 +588,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
 
         -- mass balance
-        local alpha = 0.5 -- damping factor
+        local alpha = 0.01 -- damping factor
         condensing.steam_condensation_rate = math.max(0, (alpha * ((condensing.Q_steam - (Q_superheat*1000)) / (steam_latent_heat * 1000)) + (1 - alpha) * condensing.steam_condensation_rate))  
         subcooler.shell_water_temp = (subcooler.water_mass * subcooler.shell_water_temp 
                                      + condensing.steam_condensation_rate * dT * steam_satT)
@@ -569,13 +596,9 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
         -- mass balance
         subcooler.water_mass = subcooler.water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + condensing.steam_condensation_rate) * dT
-        shell_steam_mass = math.max(1, (shell_steam_mass + (((steam_inflow_rate*steam_inflow_quality)) - condensing.steam_condensation_rate) * dT))    
 
-        -- pressure update
-        shell_satP = (shell_steam_mass*steam_R*(steam_satT + 273.15))/steamgeo.shell_volume -- mRT/V -> Pa
-        shell_pressure = (shell_steam_mass*steam_R*(shell_steam_temperature + 273.15))/steamgeo.shell_volume -- mRT/V -> Pa
-
-
+        local alpha = 0.1 -- AAAAAAAAAAAAAAA
+        shell_steam_mass = shell_steam_mass - alpha * (shell_steam_mass - (math.max(0.1, (shell_steam_mass + (((steam_inflow_rate*steam_inflow_quality)) - condensing.steam_condensation_rate) * dT))))
 
         -- debug
         condensing.satT = steam_satT
@@ -778,7 +801,9 @@ end
 function simLoop()
     while true do
 
-        preheaters.LP1.input.feedwater_mass_flow = math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
+        preheaters.LP1.input.feedwater_temp_inflow = 100
+        preheaters.LP1.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
+        preheaters.LP1.input.stagnation_pressure = LP_extraction_pressures[2] * 1000
 
         autoControlLoop()
 
@@ -1082,13 +1107,14 @@ function simLoop()
             print()
             print()
             print("=== PREHEATER SIM ===")
-            print("feedwater_temp_inflow: " .. preheaters.LP1.output.condensing.feedwater_temp_in)
-            print("feedwater_temp_outflow: " .. preheaters.LP1.output.condensing.feedwater_temp_out)
+            --print("feedwater_temp_inflow: " .. preheaters.LP1.output.condensing.feedwater_temp_in)
+            --print("feedwater_temp_outflow: " .. preheaters.LP1.output.condensing.feedwater_temp_out)
             --print("feedwater mass flow: " .. preheaters.LP1.input.feedwater_mass_flow)
             print("shell_pressure: " .. preheaters.LP1.output.shell_pressure)
-            --print("shell_satP: " .. preheaters.LP1.output.shell_satP)
-            --print("tube_ID_temp: " .. preheaters.LP1.output.tube_ID_temp)
-            --print("tube_OD_temp: " .. preheaters.LP1.output.tube_OD_temp)
+            print("shell_satP: " .. preheaters.LP1.output.shell_satP)
+            print("tube_ID_temp: " .. preheaters.LP1.output.condensing.tube_ID_temp)
+            print("tube_OD_temp: " .. preheaters.LP1.output.condensing.tube_OD_temp)
+            print("SatT: "..steam_properties.antoineT(preheaters.LP1.output.shell_satP / 1000))
             --print("tube_temp: " .. preheaters.LP1.output.tube_temp)
             print("shell_steam_mass: " .. preheaters.LP1.output.shell_steam_mass)
             print("steam_condensation_rate: " .. preheaters.LP1.output.condensing.steam_condensation_rate)
@@ -1096,18 +1122,19 @@ function simLoop()
             --print("feedwater flow velocifty: " .. preheaters.LP1.output.feedwater_flow_velocity .. " m/s")
             print("heat transfer rate stm: " .. preheaters.LP1.output.condensing.Q_steam / 1000000)
             print("heat transfer rate wtr: " .. preheaters.LP1.output.condensing.Q_water / 1000000)
-            print("subcooler fill: " .. preheaters.LP1.output.subcooler_fill*100)
+            --print("subcooler fill: " .. preheaters.LP1.output.subcooler_fill*100)
             print(" === SUBCOOLER === ")
             print("feed in: "..preheaters.LP1.output.subcooler.feedwater_temp_in)
-            print("feed out: "..preheaters.LP1.output.subcooler.feedwater_temp_out)
-            print("Q Tube: "..preheaters.LP1.output.subcooler.Q_tube / 1000000)
-            print("Q Shell: "..preheaters.LP1.output.subcooler.Q_shell / 1000000)
+            print("feed out: "..preheaters.LP1.output.condensing.feedwater_temp_out)
+            --print("Q Tube: "..preheaters.LP1.output.subcooler.Q_tube / 1000000)
+            --print("Q Shell: "..preheaters.LP1.output.subcooler.Q_shell / 1000000)
             print("Sat temp: " .. preheaters.LP1.output.condensing.satT)
             print("Shell temp: "..preheaters.LP1.output.subcooler.shell_water_temp)
             print("===")
             print("Steam inflow: "..preheaters.LP1.input.steam_inflow_rate)
             print("Drain outflow: "..preheaters.LP1.input.drain_flow_rate)
             print("Total Q: " .. (preheaters.LP1.output.subcooler.Q_tube + preheaters.LP1.output.condensing.Q_water)/ 1000000)
+            print("stagn pressure: "..preheaters.LP1.input.stagnation_pressure)
         end
 
         sendValues()

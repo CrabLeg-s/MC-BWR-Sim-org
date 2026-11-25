@@ -85,6 +85,8 @@ local function sendValues()
         angular_velocity = angular_velocity or 0,
         main_rpm_rate_setpoint = main_rpm_rate_setpoint or 0,
         main_rpm_rate = main_rpm_rate or 0,
+        
+        LP_extraction_pressures = LP_pressures_result.P,
     }
 
     modem.transmit(CHANNEL, 1, fields)
@@ -232,8 +234,11 @@ local function extractionSteam(inlet_m, m_extraction, P0)
     for i = 1, #C do
         local m_in = inlet_m
         for j = 1, i - 1 do
-            m_in = math.max(0, (m_in - m_extraction[j]))
+            m_in = m_in - m_extraction[j]
         end
+
+        m_in = math.max(0, m_in)
+
         local T_in = steam_properties.antoineT(P[i]) + 273.15
         local P_target = math.sqrt(P[i]^2 - ((T_in*m_in^2)/C[i]^2))
         P[i+1] = P_target
@@ -260,7 +265,7 @@ function extractionBisection(inletP, targetPd, m_extraction, previous_result)
 
     local guess = previous_result and previous_result.inlet_m or 0
     local step = 100
-    local lo = math.max(0, (guess - step))
+    local lo = guess - step
     local hi = guess + step
 
 
@@ -269,8 +274,14 @@ function extractionBisection(inletP, targetPd, m_extraction, previous_result)
     for i = 1, 100 do
         iterations = iterations + 1
 
-        local inlet_m = (lo + hi) / 2
-        result = extractionSteam(inlet_m, m_extraction, P0)
+        local inlet_m = math.max(0, ((lo + hi) / 2))
+        result = extractionSteam(inlet_m, m_extraction, P0) -- FUNCTION
+
+        if iterations > 1 then
+            local prev = previous_result and previous_result.Pd or 0
+            if prev == result.Pd then break end
+        end
+
 
         if result.Pd > Pd then
             lo = inlet_m
@@ -278,14 +289,14 @@ function extractionBisection(inletP, targetPd, m_extraction, previous_result)
             hi = inlet_m
         end
 
-        if math.abs(result.Pd - Pd) < 0.001 then
+        if math.abs(result.Pd - Pd) < 0.001 and math.abs(hi - lo) < 0.01 then
             break
         end
     end
     return result, iterations
 end
 
-test_pressure = 1000
+m_extraction = {0.1, 0.1, 0.1, 0.1}
 
 function simLoop()
     while true do
@@ -392,7 +403,11 @@ function simLoop()
         crossover_pipe_pressure = ((crossover_pipe_mass*steam_R*(steam_T))/crossover_pipe_volume)/1000 -- convert to [ kpa ]
         if crossover_pipe_pressure < lp_trb_outlet_pressure then crossover_pipe_pressure = lp_trb_outlet_pressure end
         
-        crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T) -- stodola law
+        LP_pressures_result, iterations = extractionBisection(crossover_pipe_pressure, lp_trb_outlet_pressure, m_extraction, LP_pressures_result)
+
+        crossover_pipe_outflow = LP_pressures_result.inlet_m
+
+        -- crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T) -- stodola law
         
         
         crossover_pipe_mass = math.max(1, (crossover_pipe_mass + (crossover_pipe_inflow - crossover_pipe_outflow - crossover_extraction) * dT))
@@ -490,17 +505,6 @@ function simLoop()
             print(flow_setpoint_raw_adjust)
             print("MSIV mdot: "..msiv_flow)
             print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
-            print()
-            print()
-            test_pressure = math.max(5, (test_pressure - 5))
-            m_extraction = {1, 2, 3, 4}
-            LP_pressures_result, iterations = extractionBisection(test_pressure, 5, m_extraction, LP_pressures_result)
-            for i = 1, #LP_pressures_result.P do
-                print(LP_pressures_result.P[i])
-            end
-            print(LP_pressures_result.inlet_m)
-            print(LP_pressures_result.outlet_m)
-            print("Iter.: "..iterations)
         end
 
 
