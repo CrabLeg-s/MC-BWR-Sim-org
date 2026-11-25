@@ -256,8 +256,8 @@ function extractionBisection(inletP, targetPd, previous_result)
     local Pd = targetPd 
 
     local guess = previous_result and previous_result.inlet_m or 0
-    local step = 1000
-    local lo = guess - step
+    local step = 100
+    local lo = math.max(0, (guess - step))
     local hi = guess + step
 
 
@@ -489,7 +489,7 @@ function simLoop()
             print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
             print()
             print()
-            test_pressure = test_pressure - 0.1
+            test_pressure = math.max(5, (test_pressure - 5))
             LP_pressures_result = extractionBisection(test_pressure, 5, LP_pressures_result)
             for i = 1, #LP_pressures_result.P do
                 print(LP_pressures_result.P[i])

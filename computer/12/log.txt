@@ -1,3 +1,8 @@
+[8:35] RPM_SET 2000 -> 0
+----------------------------
+[8:30] TURBINE TRIP CLEARED
+----------------------------
+[8:29] RPM_SET 0 -> 2000
 ----------------------------
 [REASON:] Manual trip
 [5:54] TURBINE TRIP 
@@ -97,8 +102,3 @@
 [17:17] sjae_3 false -> true
 [17:17] HWMU false -> true
 [17:17] cw_pump_3 true -> false
-[17:17] cp_1 false -> true
-[17:17] cw_pump_2 true -> false
-[17:17] cp_2 false -> true
-[17:17] sjae_B false -> true
-[17:17] AUTOSAVE
