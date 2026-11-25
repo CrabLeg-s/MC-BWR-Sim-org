@@ -236,9 +236,16 @@ local function extractionSteam(inlet_m, P0)
         P[i+1] = P_target
     end
 
+    local outlet_m = inlet_m
+    for i = 1, #m_extraction do
+        local outlet_m = outlet_m - m_extraction[i]
+    end 
+
     result = {
         P = P,
         Pd = P[6],
+        inlet_m = inlet_m,
+        outlet_m = outlet_m,
     }
 
     return result
@@ -475,9 +482,12 @@ function simLoop()
             print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
             print()
             print()
-            local a, b = extractionSteam()
-            print(a)
-            print(b)
+            local result = extractionBisection(1000, 5)
+            for i = 1, #result.P do
+                print(result.P[i])
+            end
+            print(result.inlet_m)
+            print(result.outlet_m)
         end
 
 
