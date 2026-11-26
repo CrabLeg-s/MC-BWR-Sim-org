@@ -6,7 +6,7 @@
         n_tubes = 900,
         n_vertical_tubes = 300, -- approximation for heat transfer degradation
         tube_length = 12,  
-        shell_volume = 16, -- m³
+        shell_volume = 35, -- m³
 
         wall_thermal_conductivity = 16, -- W/m*K | steel
         wall_specific_heat = 500, -- J/kg*K

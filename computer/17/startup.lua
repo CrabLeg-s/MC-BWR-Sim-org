@@ -6,7 +6,7 @@ modem.open(1)
 modem.open(2)
 
 ambience_sounds = false
-alarm_sounds = true
+alarm_sounds = false
 
 local NUM_WORKERS = 5
 

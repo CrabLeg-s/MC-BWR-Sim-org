@@ -347,6 +347,10 @@ end
 
 
 preheaters.LP1.input.subcooler_fill_setpoint = 0.05
+preheaters.LP2.input.subcooler_fill_setpoint = 0.05
+preheaters.LP3.input.subcooler_fill_setpoint = 0.05
+preheaters.LP4.input.subcooler_fill_setpoint = 0.05
+
 
 function heater(values, GEOMETRY) -- "geometry" in caps for readability or something (seemed cool)
 
@@ -801,9 +805,22 @@ end
 function simLoop()
     while true do
 
-        preheaters.LP1.input.feedwater_temp_inflow = 100
+        preheaters.LP1.input.feedwater_temp_inflow = preheaters.LP2.output.condensing.feedwater_temp_out
         preheaters.LP1.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
         preheaters.LP1.input.stagnation_pressure = LP_extraction_pressures[2] * 1000
+
+        preheaters.LP2.input.feedwater_temp_inflow = preheaters.LP3.output.condensing.feedwater_temp_out
+        preheaters.LP2.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
+        preheaters.LP2.input.stagnation_pressure = LP_extraction_pressures[3] * 1000
+
+        preheaters.LP3.input.feedwater_temp_inflow = preheaters.LP4.output.condensing.feedwater_temp_out
+        preheaters.LP3.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
+        preheaters.LP3.input.stagnation_pressure = LP_extraction_pressures[4] * 1000
+
+        preheaters.LP4.input.feedwater_temp_inflow = 30
+        preheaters.LP4.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
+        preheaters.LP4.input.stagnation_pressure = LP_extraction_pressures[5] * 1000
+
 
         autoControlLoop()
 
@@ -1076,6 +1093,9 @@ function simLoop()
 
 
         heater(preheaters.LP1, preheater_geometry.LP1)
+        heater(preheaters.LP2, preheater_geometry.LP2)
+        heater(preheaters.LP3, preheater_geometry.LP3)
+        heater(preheaters.LP4, preheater_geometry.LP4)
 
         if data == 1 then
             print()
@@ -1134,7 +1154,18 @@ function simLoop()
             print("Steam inflow: "..preheaters.LP1.input.steam_inflow_rate)
             print("Drain outflow: "..preheaters.LP1.input.drain_flow_rate)
             print("Total Q: " .. (preheaters.LP1.output.subcooler.Q_tube + preheaters.LP1.output.condensing.Q_water)/ 1000000)
-            print("stagn pressure: "..preheaters.LP1.input.stagnation_pressure)
+            print("stagn pressure 1: "..preheaters.LP1.input.stagnation_pressure)
+            print("stagn pressure 2: "..preheaters.LP2.input.stagnation_pressure)
+            print("stagn pressure 3: "..preheaters.LP3.input.stagnation_pressure)
+            print("stagn pressure 4: "..preheaters.LP4.input.stagnation_pressure)
+            print("shell_pressure 1: " .. preheaters.LP1.output.shell_pressure)
+            print("shell_pressure 2: " .. preheaters.LP2.output.shell_pressure)
+            print("shell_pressure 3: " .. preheaters.LP3.output.shell_pressure)
+            print("shell_pressure 4: " .. preheaters.LP4.output.shell_pressure)
+            print("feed out: "..preheaters.LP1.output.condensing.feedwater_temp_out)
+            print("feed out: "..preheaters.LP2.output.condensing.feedwater_temp_out)
+            print("feed out: "..preheaters.LP3.output.condensing.feedwater_temp_out)
+            print("feed out: "..preheaters.LP4.output.condensing.feedwater_temp_out)
         end
 
         sendValues()
