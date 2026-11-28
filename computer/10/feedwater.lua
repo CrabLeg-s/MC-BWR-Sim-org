@@ -382,26 +382,21 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     local shell_steam_temperature = steam_satT -- add superheated steam
 
     local discharge_coeff = 0.7
-    local preheater_inlet_orifice_area = 0.2 -- m²
+    local preheater_inlet_orifice_area = 0.4 -- m²
     local gamma = 1.3
 
-    local steam_inflow_rate_raw
+    local steam_inflow_rate
+    local new_inflow_rate
     if stagnation_pressure < shell_pressure then
-        steam_inflow_rate_raw = 0
+        steam_inflow_rate = 0
     else
-        steam_inflow_rate_raw = math.max(0, discharge_coeff * preheater_inlet_orifice_area * stagnation_pressure *
+        steam_inflow_rate = math.max(0, discharge_coeff * preheater_inlet_orifice_area * stagnation_pressure *
         math.sqrt(
             (2 * gamma / ((gamma - 1) * steam_R * (steam_satT + 273.15))) *
             ((shell_pressure / stagnation_pressure)^(2/gamma) -
             (shell_pressure / stagnation_pressure)^((gamma + 1)/gamma))
         ))
     end
-
-    steam_inflow_rate = steam_inflow_rate_raw
-    --steam_inflow_rate = math.max(condensing.steam_condensation_rate - 1, math.min(condensing.steam_condensation_rate + 1, (steam_inflow_rate_raw)))
-
-    --local max_rate_change = 1 -- kg/s²
-    --steam_inflow_rate = steam_inflow_rate + math.max( -max_rate_change * dT, math.min(max_rate_change * dT, steam_inflow_rate_raw - steam_inflow_rate))
 
     local rho = steam_properties.getWaterProperties(subcooler.shell_water_temp, "density")
     local subcooler_fill = math.min(1, math.max(0, subcooler.water_mass / (rho * GEOMETRY.shell_volume))) -- mass vs mass capacity
@@ -598,11 +593,19 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
                                      + condensing.steam_condensation_rate * dT * steam_satT)
                                      / (subcooler.water_mass + condensing.steam_condensation_rate * dT) -- WARN/TODO: ADD TEMPERATURE BALANCE FOR LOW QUALITY STEAM INFLOW
 
-        -- mass balance
-        subcooler.water_mass = subcooler.water_mass + ((steam_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + condensing.steam_condensation_rate) * dT
+        -- mass balance 
+        local alpha = 0.1
+        local net_flow = steam_inflow_rate * steam_inflow_quality
+            - condensing.steam_condensation_rate
+        new_inflow_rate = condensing.steam_condensation_rate -- real flow for upstream volume mass update (turbine extraction)
+            + alpha * net_flow
 
-        local alpha = 0.1 -- AAAAAAAAAAAAAAA
-        shell_steam_mass = shell_steam_mass - alpha * (shell_steam_mass - (math.max(0.1, (shell_steam_mass + (((steam_inflow_rate*steam_inflow_quality)) - condensing.steam_condensation_rate) * dT))))
+        shell_steam_mass = math.max(0.1,
+            shell_steam_mass + new_inflow_rate * dT
+                - condensing.steam_condensation_rate * dT
+            )
+
+        subcooler.water_mass = subcooler.water_mass + ((new_inflow_rate*(1-steam_inflow_quality)) - drain_flow_rate + condensing.steam_condensation_rate) * dT
 
         -- debug
         condensing.satT = steam_satT
@@ -621,7 +624,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     values.output.subcooler                = subcooler
     values.output.condensing               = condensing
 
-    values.input.steam_inflow_rate         = steam_inflow_rate
+    values.input.steam_inflow_rate         = new_inflow_rate
     values.input.drain_flow_rate           = drain_flow_rate
 
     -- debug
