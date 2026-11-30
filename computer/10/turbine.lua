@@ -259,11 +259,12 @@ local function extractionSteam(inlet_m, m_extraction, P0)
     return result
 end
 
-local function extractionEnthalpy(extractionP, initialP)
+local function extractionEnthalpy(extractionPressures, initialP)
     local outlet_enthalpy = {}
     local outlet_steam_quality = {}
 
-    for i = 2, #extractionP - 1 do -- exlude first and last pressure (inlet, outlet)
+    for i = 1, #extractionPressures do 
+        local extractionP = extractionPressures[i]
         local inlet_enthalpy = steam_properties.getVaporEnthalpy(initialP)
         local inlet_entropy = steam_properties.getSatVaporEntropy(initialP)
         local outlet_entropy = inlet_entropy --  the turbine is an isentropic process, so inlet and outlet entropy are equal
@@ -282,7 +283,7 @@ local function extractionEnthalpy(extractionP, initialP)
         outlet_enthalpy[i] = inlet_enthalpy - isentropic_efficiency * (inlet_enthalpy - outlet_enthalpy_isentropic)
 
         -- actual outlet quality
-        outlet_steam_quality[i] = (outlet_enthalpy - outlet_hf) / outlet_hfg
+        outlet_steam_quality[i] = (outlet_enthalpy[i] - outlet_hf) / outlet_hfg
     end
 
     return outlet_enthalpy, outlet_steam_quality
@@ -435,7 +436,7 @@ function simLoop()
         LP_pressures_result, iterations = extractionBisection(crossover_pipe_pressure, lp_trb_outlet_pressure, m_extraction, LP_pressures_result)
 
         crossover_pipe_outflow = LP_pressures_result.inlet_m
-        extraction_enthalpy, extraction_quality = extractionEnthalpy(LP_pressures_result.P, crossover_pipe_pressure)
+        local extraction_enthalpy, extraction_quality = extractionEnthalpy(LP_pressures_result.P, crossover_pipe_pressure)
 
 
         LP_pressures_result.H = extraction_enthalpy
@@ -539,6 +540,15 @@ function simLoop()
             print(flow_setpoint_raw_adjust)
             print("MSIV mdot: "..msiv_flow)
             print("rate setpoint vs actual: "..main_rpm_rate_setpoint.."   "..main_rpm_rate)
+
+            print()
+            print()
+
+            for i = 1, #LP_pressures_result.P do
+                print("Pressure ".. i ..": ".. LP_pressures_result.P[i])
+                print("Enthalpy ".. i ..": ".. LP_pressures_result.H[i])
+                print("Quality ".. i ..": ".. LP_pressures_result.X[i])
+            end
         end
 
 
