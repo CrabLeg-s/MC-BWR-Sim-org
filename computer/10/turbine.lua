@@ -259,7 +259,31 @@ local function extractionSteam(inlet_m, m_extraction, P0)
     return result
 end
 
-function extractionBisection(inletP, targetPd, m_extraction, previous_result)
+local function extractionEnthalpy(extractionP, initialP)
+    local inlet_enthalpy = steam_properties.getVaporEnthalpy(initialP)
+    local inlet_entropy = steam_properties.getSatVaporEntropy(initialP)
+    local outlet_entropy = inlet_entropy --  the turbine is an isentropic process, so inlet and outlet entropy are equal
+
+    -- isentropic outlet quality from entropy conservation
+    local outlet_sf = steam_properties.getSatLiquidEntropy(extractionP)
+    local outlet_sfg = steam_properties.getSatVaporEntropy(extractionP) - outlet_sf
+    local outlet_quality_isentropic = (inlet_entropy -  outlet_sf) / outlet_sfg
+
+    -- isentropic outlet enthalpy from that quality
+    local outlet_hf  = steam_properties.getSatLiquidEnthalpy(extractionP)
+    local outlet_hfg = steam_properties.getLatentHeat(extractionP)
+    local outlet_enthalpy_isentropic = outlet_hf + outlet_quality_isentropic * outlet_hfg
+
+    -- actual outlet enthalpy
+    local outlet_enthalpy = inlet_enthalpy - isentropic_efficiency * (inlet_enthalpy - outlet_enthalpy_isentropic)
+
+    -- actual outlet quality
+    local outlet_steam_quality = (outlet_enthalpy - outlet_hf) / outlet_hfg
+
+    return outlet_enthalpy, outlet_steam_quality
+end
+
+local function extractionBisection(inletP, targetPd, m_extraction, previous_result)
     local P0 = inletP
     local Pd = targetPd 
 
