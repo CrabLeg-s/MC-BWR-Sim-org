@@ -260,25 +260,30 @@ local function extractionSteam(inlet_m, m_extraction, P0)
 end
 
 local function extractionEnthalpy(extractionP, initialP)
-    local inlet_enthalpy = steam_properties.getVaporEnthalpy(initialP)
-    local inlet_entropy = steam_properties.getSatVaporEntropy(initialP)
-    local outlet_entropy = inlet_entropy --  the turbine is an isentropic process, so inlet and outlet entropy are equal
+    local outlet_enthalpy = {}
+    local outlet_steam_quality = {}
 
-    -- isentropic outlet quality from entropy conservation
-    local outlet_sf = steam_properties.getSatLiquidEntropy(extractionP)
-    local outlet_sfg = steam_properties.getSatVaporEntropy(extractionP) - outlet_sf
-    local outlet_quality_isentropic = (inlet_entropy -  outlet_sf) / outlet_sfg
+    for i = 2, #extractionP - 1 do -- exlude first and last pressure (inlet, outlet)
+        local inlet_enthalpy = steam_properties.getVaporEnthalpy(initialP)
+        local inlet_entropy = steam_properties.getSatVaporEntropy(initialP)
+        local outlet_entropy = inlet_entropy --  the turbine is an isentropic process, so inlet and outlet entropy are equal
 
-    -- isentropic outlet enthalpy from that quality
-    local outlet_hf  = steam_properties.getSatLiquidEnthalpy(extractionP)
-    local outlet_hfg = steam_properties.getLatentHeat(extractionP)
-    local outlet_enthalpy_isentropic = outlet_hf + outlet_quality_isentropic * outlet_hfg
+        -- isentropic outlet quality from entropy conservation
+        local outlet_sf = steam_properties.getSatLiquidEntropy(extractionP)
+        local outlet_sfg = steam_properties.getSatVaporEntropy(extractionP) - outlet_sf
+        local outlet_quality_isentropic = (inlet_entropy -  outlet_sf) / outlet_sfg
 
-    -- actual outlet enthalpy
-    local outlet_enthalpy = inlet_enthalpy - isentropic_efficiency * (inlet_enthalpy - outlet_enthalpy_isentropic)
+        -- isentropic outlet enthalpy from that quality
+        local outlet_hf  = steam_properties.getSatLiquidEnthalpy(extractionP)
+        local outlet_hfg = steam_properties.getLatentHeat(extractionP)
+        local outlet_enthalpy_isentropic = outlet_hf + outlet_quality_isentropic * outlet_hfg
 
-    -- actual outlet quality
-    local outlet_steam_quality = (outlet_enthalpy - outlet_hf) / outlet_hfg
+        -- actual outlet enthalpy
+        outlet_enthalpy[i] = inlet_enthalpy - isentropic_efficiency * (inlet_enthalpy - outlet_enthalpy_isentropic)
+
+        -- actual outlet quality
+        outlet_steam_quality[i] = (outlet_enthalpy - outlet_hf) / outlet_hfg
+    end
 
     return outlet_enthalpy, outlet_steam_quality
 end
@@ -430,6 +435,11 @@ function simLoop()
         LP_pressures_result, iterations = extractionBisection(crossover_pipe_pressure, lp_trb_outlet_pressure, m_extraction, LP_pressures_result)
 
         crossover_pipe_outflow = LP_pressures_result.inlet_m
+        extraction_enthalpy, extraction_quality = extractionEnthalpy(LP_pressures_result.P, crossover_pipe_pressure)
+
+
+        LP_pressures_result.H = extraction_enthalpy
+        LP_pressures_result.X = extraction_quality
 
         -- crossover_pipe_outflow = C * math.sqrt(((crossover_pipe_pressure^2) - (lp_trb_outlet_pressure^2))/steam_T) -- stodola law
         
