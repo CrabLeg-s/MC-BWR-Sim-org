@@ -1,3 +1,12 @@
+[1:03] ramp_rate 1 -> 3
+[1:02] RPM_SET 2000 -> 3000
+[0:59] cp_1 true -> false
+[0:58] HWMU true -> false
+[0:58] cp_2 true -> false
+[0:57] sjae_B true -> false
+[0:56] sjae_3 true -> false
+[0:56] cw_pump_3 false -> true
+[0:56] cw_pump_2 false -> true
 [18:43] ramp_rate 2 -> 3
 [18:41] ramp_rate 1 -> 2
 [18:40] RPM_SET 0 -> 3000
@@ -93,12 +102,3 @@
 [4:10] RPM_SET 3000 -> 3002
 [2:26] rr_2_drive false -> true
 [2:26] rr_1_drive false -> true
-[2:19] ramp_rate 1 -> 3
-[2:18] RPM_SET 2000 -> 3000
-[2:12] cp_1 true -> false
-[2:11] cp_2 true -> false
-[2:11] cp_1 false -> true
-[2:10] HWMU true -> false
-[2:09] sjae_B true -> false
-[2:09] cp_1 true -> false
-[2:07] sjae_3 true -> false

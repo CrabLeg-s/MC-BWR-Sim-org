@@ -87,6 +87,8 @@ local function sendValues()
         main_rpm_rate = main_rpm_rate or 0,
         
         LP_extraction_pressures = LP_pressures_result.P,
+        LP_extraction_enthalpies = LP_pressures_result.H,
+        LP_extraction_qualities = LP_pressures_result.X,
     }
 
     modem.transmit(CHANNEL, 1, fields)

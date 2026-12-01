@@ -91,6 +91,8 @@ fwp_1_lp_trb_steam_inflow = initState.fwp_1_lp_trb_steam_inflow
 fwp_2_lp_trb_steam_inflow = initState.fwp_2_lp_trb_steam_inflow
 
 LP_extraction_pressures = initState.LP_extraction_pressures
+LP_extraction_enthalpies = initState.LP_extraction_enthalpies
+LP_extraction_qualities = initState.LP_extraction_qualities
 
 -- SEND OUTPUT VALUES TO COMM SERVER
 local CHANNEL = 11
@@ -168,6 +170,8 @@ function readUpdates()
             fwp_pump_2_hp = state.input_fwp_pump_2_hp
 
             LP_extraction_pressures = state.LP_extraction_pressures
+            LP_extraction_enthalpies = state.LP_extraction_enthalpies
+            LP_extraction_qualities = state.LP_extraction_qualities
         end
     end
 end
@@ -364,8 +368,20 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     local shell_satP                = values.output.shell_satP
     local shell_steam_mass          = values.output.shell_steam_mass
 
-    local stagnation_pressure       = values.input.stagnation_pressure
+    local stagnation_pressure       = values.input.stagnation_pressure -- upstream pressure
+    local stagnation_enthalpy       = values.input.stagnation_enthalpy -- enthalpy upstream of the heater inlet
 
+    local hf  = steam_properties.getSatLiquidEnthalpy(shell_pressure)  
+    local hfg = steam_properties.getLatentHeat(shell_pressure)
+
+
+    local steam_inflow_quality      = math.max(0, math.min(1, (stagnation_enthalpy - hf) / hfg)) -- steam quality of the inflowing steam
+    local Q_superheat = math.max(0, (steam_inflow_rate * (stagnation_enthalpy - (hfg + hf)))) -- desuperheat energy required [kW]
+                                                                                              -- NO DESUPERHEAT SECTION, THIS JUST ADDS EXTRA ENERGY                                  
+                                                                                              -- heater steam properties (pressure, temperature) are assumed
+                                                                                              -- to be for saturated steam, this may cause issues in the future
+                                                                                              -- if steam quality > 1 (not what the preheater should usually
+                                                                                              -- be handling)
     local subcooler = values.output.subcooler
 
     local condensing = values.output.condensing
@@ -379,7 +395,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
     local steam_latent_heat = steam_properties.getLatentHeat(shell_pressure/1000)
     local steam_satT = steam_properties.antoineT(shell_satP/1000)
-    local shell_steam_temperature = steam_satT -- add superheated steam
+    local shell_steam_temperature = steam_satT 
 
     local discharge_coeff = 0.7
     local preheater_inlet_orifice_area = 0.4 -- m²
@@ -577,14 +593,12 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
         condensing.Q_steam = math.max(0, (steam_satT - condensing.tube_OD_temp) / Rshell)
         condensing.Q_water = math.max(0, (condensing.tube_ID_temp - feedwater_temp_average) / Rtube)    
 
-        condensing.tube_temp = condensing.tube_temp + (condensing.Q_steam - condensing.Q_water) / steamgeo.wall_thermal_mass * dT
-        condensing.tube_OD_temp = steam_satT - condensing.Q_steam * Rshell
+        condensing.tube_temp = condensing.tube_temp + (condensing.Q_steam + (Q_superheat*1000) - condensing.Q_water) / steamgeo.wall_thermal_mass * dT
+        condensing.tube_OD_temp = steam_satT - (condensing.Q_steam + (Q_superheat*1000)) * Rshell
         condensing.tube_ID_temp = feedwater_temp_average + condensing.Q_water * Rtube 
 
         local alpha = 0.1 -- damping factor
         condensing.feedwater_temp_out = alpha * (condensing.feedwater_temp_in + (condensing.Q_water / (feedwater_mass_flow * feedwater_specific_heat))) + (1 - alpha) * condensing.feedwater_temp_out
-        local Q_superheat = steam_inflow_rate * steam_inflow_quality * steam_specific_heat * (shell_steam_temperature - steam_satT) 
-
 
         -- mass balance
         local alpha = 0.01 -- damping factor
@@ -620,6 +634,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     values.output.tube_temp                = tube_temp
     values.output.tube_OD_temp             = tube_OD_temp
     values.output.shell_steam_mass         = shell_steam_mass
+    values.output.steam_inflow_quality     = steam_inflow_quality
 
     values.output.subcooler                = subcooler
     values.output.condensing               = condensing
@@ -629,6 +644,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
     -- debug
     values.output.subcooler_fill           = subcooler_fill
+    values.output.Q_superheat              = Q_superheat
 end
 
 ---------------------
@@ -811,18 +827,22 @@ function simLoop()
         preheaters.LP1.input.feedwater_temp_inflow = preheaters.LP2.output.condensing.feedwater_temp_out
         preheaters.LP1.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
         preheaters.LP1.input.stagnation_pressure = LP_extraction_pressures[2] * 1000
+        preheaters.LP1.input.stagnation_enthalpy = LP_extraction_enthalpies[2]
 
         preheaters.LP2.input.feedwater_temp_inflow = preheaters.LP3.output.condensing.feedwater_temp_out
         preheaters.LP2.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
         preheaters.LP2.input.stagnation_pressure = LP_extraction_pressures[3] * 1000
+        preheaters.LP2.input.stagnation_enthalpy = LP_extraction_enthalpies[3]
 
         preheaters.LP3.input.feedwater_temp_inflow = preheaters.LP4.output.condensing.feedwater_temp_out
         preheaters.LP3.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
         preheaters.LP3.input.stagnation_pressure = LP_extraction_pressures[4] * 1000
+        preheaters.LP3.input.stagnation_enthalpy = LP_extraction_enthalpies[4]
 
         preheaters.LP4.input.feedwater_temp_inflow = 30
         preheaters.LP4.input.feedwater_mass_flow = 600 -- math.min(600, (preheaters.LP1.input.feedwater_mass_flow + 10))
         preheaters.LP4.input.stagnation_pressure = LP_extraction_pressures[5] * 1000
+        preheaters.LP4.input.stagnation_enthalpy = LP_extraction_enthalpies[5]
 
 
         autoControlLoop()
@@ -1158,17 +1178,25 @@ function simLoop()
             print("Drain outflow: "..preheaters.LP1.input.drain_flow_rate)
             print("Total Q: " .. (preheaters.LP1.output.subcooler.Q_tube + preheaters.LP1.output.condensing.Q_water)/ 1000000)
             print("stagn pressure 1: "..preheaters.LP1.input.stagnation_pressure)
-            print("stagn pressure 2: "..preheaters.LP2.input.stagnation_pressure)
-            print("stagn pressure 3: "..preheaters.LP3.input.stagnation_pressure)
-            print("stagn pressure 4: "..preheaters.LP4.input.stagnation_pressure)
-            print("shell_pressure 1: " .. preheaters.LP1.output.shell_pressure)
-            print("shell_pressure 2: " .. preheaters.LP2.output.shell_pressure)
-            print("shell_pressure 3: " .. preheaters.LP3.output.shell_pressure)
-            print("shell_pressure 4: " .. preheaters.LP4.output.shell_pressure)
-            print("feed out: "..preheaters.LP1.output.condensing.feedwater_temp_out)
-            print("feed out: "..preheaters.LP2.output.condensing.feedwater_temp_out)
-            print("feed out: "..preheaters.LP3.output.condensing.feedwater_temp_out)
-            print("feed out: "..preheaters.LP4.output.condensing.feedwater_temp_out)
+            print("quality 1: "..preheaters.LP1.output.steam_inflow_quality)
+            print("quality 2: "..preheaters.LP2.output.steam_inflow_quality)
+            print("quality 3: "..preheaters.LP3.output.steam_inflow_quality)
+            print("quality 4: "..preheaters.LP4.output.steam_inflow_quality)
+            print("extraction quality 1: "..LP_extraction_qualities[2])
+            print("extraction quality 2: "..LP_extraction_qualities[3])
+            print("extraction quality 3: "..LP_extraction_qualities[4])
+            print("extraction quality 4: "..LP_extraction_qualities[5])
+            --print("stagn pressure 2: "..preheaters.LP2.input.stagnation_pressure)
+            --print("stagn pressure 3: "..preheaters.LP3.input.stagnation_pressure)
+            --print("stagn pressure 4: "..preheaters.LP4.input.stagnation_pressure)
+            --print("shell_pressure 1: " .. preheaters.LP1.output.shell_pressure)
+            --print("shell_pressure 2: " .. preheaters.LP2.output.shell_pressure)
+            --print("shell_pressure 3: " .. preheaters.LP3.output.shell_pressure)
+            --print("shell_pressure 4: " .. preheaters.LP4.output.shell_pressure)
+            --print("feed out: "..preheaters.LP1.output.condensing.feedwater_temp_out)
+            --print("feed out: "..preheaters.LP2.output.condensing.feedwater_temp_out)
+            --print("feed out: "..preheaters.LP3.output.condensing.feedwater_temp_out)
+            --print("feed out: "..preheaters.LP4.output.condensing.feedwater_temp_out)
         end
 
         sendValues()
