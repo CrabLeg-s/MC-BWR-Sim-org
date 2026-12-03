@@ -1,3 +1,31 @@
+----------------------------
+[3:53] TURBINE TRIP CLEARED
+----------------------------
+----------------------------
+[REASON:] Manual trip
+[3:40] TURBINE TRIP 
+----------------------------
+[3:40] ramp_rate 3 -> 1
+[3:40] RPM_SET 3000 -> 0
+[18:01] ramp_rate 1 -> 3
+[18:01] RPM_SET 2000 -> 3000
+[17:01] sjae_B true -> false
+[17:00] HWMU true -> false
+[17:00] cp_2 true -> false
+[16:59] cp_1 true -> false
+[16:58] sjae_3 true -> false
+[16:58] cw_pump_3 false -> true
+[16:58] cw_pump_2 false -> true
+[16:04] ramp_rate 3 -> 1
+[16:04] RPM_SET 3002 -> 2000
+[16:04] sjae_3 false -> true
+[16:04] HWMU false -> true
+[16:04] cp_2 false -> true
+[16:04] GEN_SYNC true -> false
+[16:04] cw_pump_3 true -> false
+[16:04] cp_1 false -> true
+[16:04] cw_pump_2 true -> false
+[16:04] sjae_B false -> true
 [18:58] GEN_SYNC false -> true
 [18:22] RPM_SET 3000 -> 3002
 [15:09] ramp_rate 1 -> 3
@@ -74,31 +102,3 @@
 [9:50] GEN_SYNC false -> true
 [9:50] rr_1_drive false -> true
 [9:50] cw_pump_3 false -> true
-[9:50] cp_1 true -> false
-[9:50] cw_pump_2 false -> true
-[9:50] cp_2 true -> false
-[9:50] sjae_B true -> false
-[14:56] GEN_SYNC false -> true
-[14:00] RPM_SET 3000 -> 3002
-[13:58] ramp_rate 1 -> 3
-[13:58] RPM_SET 2000 -> 3000
-[13:55] ramp_rate 3 -> 1
-[13:55] RPM_SET 2500 -> 2000
-[13:52] HWMU true -> false
-[13:51] cp_2 true -> false
-[13:51] cp_1 true -> false
-[13:51] sjae_B true -> false
-[13:50] sjae_3 true -> false
-[13:49] cw_pump_3 false -> true
-[13:49] cw_pump_2 false -> true
-[13:45] sjae_3 false -> true
-[13:45] HWMU false -> true
-[13:45] cw_pump_3 true -> false
-[13:45] cp_1 false -> true
-[13:45] cw_pump_2 true -> false
-[13:45] cp_2 false -> true
-[13:45] sjae_B false -> true
-[8:47] ramp_rate 1 -> 3
-[8:46] RPM_SET 0 -> 2500
-----------------------------
-[8:43] TURBINE TRIP CLEARED

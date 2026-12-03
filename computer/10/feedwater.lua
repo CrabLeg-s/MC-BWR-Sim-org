@@ -497,7 +497,6 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
 
         local Nusselt = (0.60 + (0.387 * Rayleigh^0.166667) / (1 + (0.559 / Prandtl)^0.5625)^0.296296)^2
         -- Nu = (0.60 + (0.387 * Ra^(1/6)) / (1 + (0.559 / Pr)^(9/16))^(8/27))^2
-        -- yeah...
 
         local shell_heat_transfer_coeff = (Nusselt * subcooler_thermal_conductivity) / subcoolgeo.tube_OD
 
@@ -643,7 +642,7 @@ function heater(values, GEOMETRY) -- "geometry" in caps for readability or somet
     -- debug
     values.output.subcooler_fill           = subcooler_fill
     values.output.Q_superheat              = Q_superheat
-    values.output.upstream_quality            = upstream_quality
+    values.output.upstream_quality         = upstream_quality
 end
 
 ---------------------
@@ -893,7 +892,7 @@ function simLoop()
             -- actual outlet enthalpy
             local hp_trb_outlet_enthalpy
             if tonumber(hp_trb_steam_inflow) > 0 then
-                hp_trb_outlet_enthalpy = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic)) - (hp_trb_steam_inflow)
+                hp_trb_outlet_enthalpy = (hp_trb_inlet_enthalpy - isentropic_efficiency * (hp_trb_inlet_enthalpy - hp_trb_outlet_enthalpy_isentropic)) -- (hp_trb_steam_inflow)
             else
                 hp_trb_outlet_enthalpy = hp_trb_outlet_enthalpy_ideal
             end
@@ -928,7 +927,7 @@ function simLoop()
             -- actual outlet enthalpy
             local lp_trb_outlet_enthalpy
             if tonumber(lp_trb_steam_inflow) > 0 then
-                lp_trb_outlet_enthalpy = (lp_trb_inlet_enthalpy - isentropic_efficiency * (lp_trb_inlet_enthalpy - lp_trb_outlet_enthalpy_isentropic)) - (lp_trb_steam_inflow)
+                lp_trb_outlet_enthalpy = (lp_trb_inlet_enthalpy - isentropic_efficiency * (lp_trb_inlet_enthalpy - lp_trb_outlet_enthalpy_isentropic)) -- (lp_trb_steam_inflow)
             else
                 lp_trb_outlet_enthalpy = lp_trb_outlet_enthalpy_ideal
             end
